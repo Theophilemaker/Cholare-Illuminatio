@@ -7,7 +7,8 @@ export function proxy(req: NextRequest) {
     const h = new Headers(req.headers);
     h.delete('x-cims-proxy');
     h.set('x-cims-client-ip', (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim());
-    if (process.env.PROXY_SECRET) h.set('x-cims-proxy', process.env.PROXY_SECRET);
+    const secret = process.env.PROXY_SECRET?.trim();
+    if (secret) h.set('x-cims-proxy', secret);
     return NextResponse.next({ request: { headers: h } });
   }
   const nonce = btoa(crypto.randomUUID());
