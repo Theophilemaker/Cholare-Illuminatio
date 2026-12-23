@@ -26,7 +26,7 @@ In Vercel choose **Add New > Project**, select the repository and set **Root Dir
 | `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` | from your storage |
 | `SMTP_...` | from your email service |
 
-If something required is missing, the server refuses to start and the Vercel log names it.
+If something required is missing, `/api/health` names it.
 
 Create the production tables from your own computer. Put the production connection strings in `.env` for a moment, then run `alembic upgrade head` and `app.cli seed` as in the setup guide. Do the same after each update that has a new migration, **before** you deploy it.
 

@@ -1,4 +1,5 @@
 """All configuration comes from environment variables (see .env.example)."""
+import re
 from functools import lru_cache
 
 from pydantic import model_validator
@@ -6,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     environment: str = "development"  # development | production
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/cims"
@@ -55,6 +56,24 @@ class Settings(BaseSettings):
                 return "postgresql+psycopg://" + url[len(prefix):]
         return url
 
+    @model_validator(mode="before")
+    @classmethod
+    def tidy(cls, data):
+        """Values pasted into a web form often bring spaces, quotes or Neon's "psql '...'" with them."""
+        if not isinstance(data, dict):
+            return data
+        out = {}
+        for k, v in data.items():
+            if isinstance(v, str):
+                v = v.strip().strip("\ufeff\u200b").strip("\"'").strip()
+                if k.lower().startswith("database_url"):
+                    found = re.search(r"postgres(?:ql)?(?:\+psycopg)?://[^\s'\"]+", v)
+                    v = found.group(0) if found else v
+                if k.lower() in ("environment", "storage_backend"):
+                    v = v.lower()
+            out[k] = v
+        return out
+
     @model_validator(mode="after")
     def check(self):
         self.app_url = self.app_url.rstrip("/")
@@ -62,6 +81,8 @@ class Settings(BaseSettings):
         self.database_url_direct = self.driver_url(self.database_url_direct or self.database_url)
         if self.is_production:
             problems = []
+            if not self.database_url.startswith("postgresql+psycopg://") or re.search(r"@(localhost|127\.0\.0\.1|HOST)\b", self.database_url):
+                problems.append("DATABASE_URL is missing or is not your Neon address")
             if not self.app_encryption_key:
                 problems.append("APP_ENCRYPTION_KEY is missing")
             if len(self.cron_secret) < 16:
