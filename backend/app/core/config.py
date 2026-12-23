@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     # Encrypts AI keys and 2FA secrets in the database. Generate with: python -m app.cli new-key
     app_encryption_key: str = ""
     cron_secret: str = ""
+    # Same value in the website project. It proves that the visitor's address was sent by our own website.
+    proxy_secret: str = ""
 
     google_client_id: str = ""
     google_client_secret: str = ""
@@ -29,7 +31,7 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_ssl: bool = False  # True for port 465
 
-    storage_backend: str = "local"  # local | s3
+    storage_backend: str = "local"  # local | database | s3
     local_storage_dir: str = "storage"
     s3_endpoint_url: str = ""
     s3_bucket: str = ""
@@ -64,10 +66,12 @@ class Settings(BaseSettings):
                 problems.append("APP_ENCRYPTION_KEY is missing")
             if len(self.cron_secret) < 16:
                 problems.append("CRON_SECRET must have at least 16 characters")
+            if len(self.proxy_secret) < 16:
+                problems.append("PROXY_SECRET must have at least 16 characters")
             if not self.app_url.startswith("https://"):
                 problems.append("APP_URL must start with https://")
-            if self.storage_backend != "s3":
-                problems.append("STORAGE_BACKEND must be s3 (Vercel's disk is temporary)")
+            if self.storage_backend not in ("s3", "database"):
+                problems.append("STORAGE_BACKEND must be s3 or database (Vercel's disk is temporary)")
             if problems:
                 raise ValueError("Production configuration is incomplete: " + "; ".join(problems))
         return self

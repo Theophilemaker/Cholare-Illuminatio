@@ -791,5 +791,16 @@ update roles set description = 'Records income, expenses and budgets. Another le
 
 UPDATE alembic_version SET version_num='0002' WHERE alembic_version.version_num = '0001';
 
+-- Running upgrade 0002 -> 0003
+
+CREATE TABLE stored_files (
+    key VARCHAR(300) NOT NULL, 
+    mime VARCHAR(60) NOT NULL, 
+    data BYTEA NOT NULL, 
+    CONSTRAINT pk_stored_files PRIMARY KEY (key)
+);
+
+UPDATE alembic_version SET version_num='0003' WHERE alembic_version.version_num = '0002';
+
 COMMIT;
 

@@ -1,4 +1,5 @@
 """Shared request helpers: who is calling, what may they do, how often, and the audit trail."""
+import hmac
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
@@ -7,6 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from ..models import AuditLog, LoginSession, User
+from .config import get_settings
 from .db import get_db
 from .permissions import PERMISSIONS
 from .security import token_hash
@@ -21,6 +23,10 @@ def now() -> datetime:
 
 
 def client_ip(request: Request) -> str:
+    """Behind the website, Vercel shows us the website's address. The website therefore sends the visitor's address with a shared secret."""
+    secret = get_settings().proxy_secret
+    if secret and hmac.compare_digest(request.headers.get("x-cims-proxy", "").encode(), secret.encode()):
+        return request.headers.get("x-cims-client-ip", "")[:60]
     fwd = request.headers.get("x-forwarded-for", "")
     return (fwd.split(",")[0].strip() or (request.client.host if request.client else ""))[:60]
 

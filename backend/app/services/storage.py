@@ -3,7 +3,11 @@ import shutil
 from pathlib import Path
 from typing import Protocol
 
+from sqlalchemy import delete, select
+
 from ..core.config import get_settings
+from ..core.db import SessionLocal
+from ..models import StoredFile
 
 
 class Storage(Protocol):
@@ -68,11 +72,31 @@ class S3Storage:
             self.client.delete_object(Bucket=self.bucket, Key=o["Key"])
 
 
+class DatabaseStorage:
+    """No extra account needed. Good for a trial site: pictures use the database's space, so move to S3 when the site grows.
+    Each picture remembers where it is stored, so old ones keep working after you switch."""
+    name = "database"
+
+    def put(self, key, data, mime):
+        with SessionLocal() as db:
+            db.merge(StoredFile(key=key, mime=mime, data=data))
+            db.commit()
+
+    def get(self, key):
+        with SessionLocal() as db:
+            return db.scalar(select(StoredFile.data).where(StoredFile.key == key))
+
+    def delete_folder(self, folder):
+        with SessionLocal() as db:
+            db.execute(delete(StoredFile).where(StoredFile.key.startswith(folder + "/", autoescape=True)))
+            db.commit()
+
+
 _cache: dict[str, Storage] = {}
 
 
 def get_storage(name: str | None = None) -> Storage:
     name = name or get_settings().storage_backend
     if name not in _cache:
-        _cache[name] = {"local": LocalStorage, "s3": S3Storage}[name]()
+        _cache[name] = {"local": LocalStorage, "s3": S3Storage, "database": DatabaseStorage}[name]()
     return _cache[name]

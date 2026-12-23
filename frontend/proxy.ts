@@ -2,6 +2,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 /** A fresh nonce for every page: only our own scripts can run (Content Security Policy). */
 export function proxy(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith('/api/')) {
+    // Tell FastAPI who the visitor is. Anything a visitor sends under these names is replaced or removed.
+    const h = new Headers(req.headers);
+    h.delete('x-cims-proxy');
+    h.set('x-cims-client-ip', (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim());
+    if (process.env.PROXY_SECRET) h.set('x-cims-proxy', process.env.PROXY_SECRET);
+    return NextResponse.next({ request: { headers: h } });
+  }
   const nonce = btoa(crypto.randomUUID());
   const dev = process.env.NODE_ENV === 'development';
   const csp = [
@@ -22,4 +30,4 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ['/((?!api|_next/static|_next/image|brand|icons|sw.js|favicon.ico).*)'] };
+export const config = { matcher: ['/api/:path*', '/((?!api|_next/static|_next/image|brand|icons|sw.js|favicon.ico).*)'] };

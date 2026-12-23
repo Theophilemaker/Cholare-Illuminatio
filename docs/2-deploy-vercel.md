@@ -8,7 +8,9 @@ Create a **private** repository and push this folder. `.gitignore` already leave
 
 ## 2. Picture storage
 
-Vercel's disk is temporary, so uploaded pictures need outside storage. Create a **private** bucket at Cloudflare R2, Supabase Storage or any S3-compatible service. Make an access key limited to that bucket.
+**Trial site:** set `STORAGE_BACKEND` to `database` and skip this section. Pictures are then kept in PostgreSQL and use its space, so change to `s3` when you have many. Pictures uploaded earlier keep working.
+
+**Permanent site:** Vercel's disk is temporary, so uploaded pictures need outside storage. Create a **private** bucket at Cloudflare R2, Supabase Storage or any S3-compatible service. Make an access key limited to that bucket.
 
 ## 3. Server project
 
@@ -19,8 +21,8 @@ In Vercel choose **Add New > Project**, select the repository and set **Root Dir
 | `ENVIRONMENT` | `production` |
 | `DATABASE_URL`, `DATABASE_URL_DIRECT` | from Neon |
 | `APP_URL` | the public website address, with `https://` |
-| `APP_ENCRYPTION_KEY`, `CRON_SECRET` | new values from `python -m app.cli new-key` |
-| `STORAGE_BACKEND` | `s3` |
+| `APP_ENCRYPTION_KEY`, `CRON_SECRET`, `PROXY_SECRET` | values from `python -m app.cli new-key`. For a database that is already in use, keep its `APP_ENCRYPTION_KEY` |
+| `STORAGE_BACKEND` | `s3`, or `database` for a trial |
 | `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` | from your storage |
 | `SMTP_...` | from your email service |
 
@@ -36,6 +38,7 @@ Add the same repository a second time with **Root Directory** `frontend`:
 | --- | --- |
 | `BACKEND_URL` | the address of the server project |
 | `SITE_URL` | the public website address |
+| `PROXY_SECRET` | the same value as in the server project |
 
 Connect your own domain to this project. `APP_URL` and `SITE_URL` must be exactly that address. Changing `BACKEND_URL` needs a new deployment.
 

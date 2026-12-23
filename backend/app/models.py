@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric,
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric,
                         String, Text, UniqueConstraint, func, text)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -202,6 +202,14 @@ class MediaAsset(Base, Stamped):
     widths: Mapped[list[int]] = mapped_column(JSONB)
     uploaded_by: Mapped[uuid.UUID | None] = fk("users.id", use_alter=True)
     deleted_at: Mapped[datetime | None] = ts()
+
+
+class StoredFile(Base):
+    """Picture files, used only when STORAGE_BACKEND=database (small or temporary sites). Never videos."""
+    __tablename__ = "stored_files"
+    key: Mapped[str] = mapped_column(String(300), primary_key=True)
+    mime: Mapped[str] = mapped_column(String(60))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class SiteSetting(Base):
