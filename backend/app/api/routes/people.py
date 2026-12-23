@@ -138,6 +138,17 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
         d["tasks"] = [{"id": t.id, "title": t.title, "due_on": t.due_on, "status": t.status, "overdue": bool(t.due_on and t.due_on < local_now(db).date())}
                       for t in db.scalars(select(T).join(A, A.task_id == T.id).where(A.user_id == user.id, T.status.in_(["pending", "in_progress"]))
                                           .order_by(T.due_on.nulls_last()).limit(5))]
+        answered = set(db.scalars(select(m.PollVoter.poll_id).where(m.PollVoter.user_id == user.id)))
+        d["polls"] = [{"id": p.id, "title": p.title, "closes_at": p.closes_at} for p in db.scalars(select(m.Poll).where(m.Poll.status == "open", or_(m.Poll.closes_at.is_(None), m.Poll.closes_at > now()),
+                                                                                                                  or_(m.Poll.family_id.is_(None), m.Poll.family_id == user.family_id))) if p.id not in answered]
+        d["awards"] = [{"title": a.title, "kind": a.kind, "awarded_on": a.awarded_on} for a in db.scalars(select(m.Award).where(m.Award.user_id == user.id).order_by(m.Award.awarded_on.desc()).limit(3))]
+    from .care import waiting
+    d["care_waiting"] = waiting(db, user)
+    if "documents.approve" in perms:
+        V = m.DocumentVersion
+        d["documents_waiting"] = db.scalar(select(func.count()).select_from(V).join(m.Document, m.Document.id == V.document_id).where(V.status == "review", ~m.Document.is_archived, V.created_by.is_distinct_from(user.id)))
+    if "inventory.manage" in perms:
+        d["loans_waiting"] = db.scalar(select(func.count()).select_from(m.InventoryLoan).where(m.InventoryLoan.status == "requested"))
     if "finance.approve" in perms:
         E = m.FinanceEntry
         d["finance_waiting"] = db.scalar(select(func.count()).select_from(E).where(E.status == "pending", E.created_by.is_distinct_from(user.id)))
@@ -146,7 +157,8 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
             "pending": db.scalar(select(func.count()).select_from(User).where(User.membership_status.in_(["pending", "info_requested"]), User.email_verified_at.is_not(None))),
             "members": db.scalar(select(func.count()).select_from(User).where(User.membership_status == "approved", User.account_status == "active")),
             "messages": db.scalar(select(func.count()).select_from(m.Submission).where(m.Submission.status == "new")) if "submissions.manage" in perms else None,
-            "alumni": db.scalar(select(func.count()).select_from(m.AlumniProfile).where(m.AlumniProfile.status == "pending")) if "alumni.manage" in perms else None}
+            "alumni": db.scalar(select(func.count()).select_from(m.AlumniProfile).where(m.AlumniProfile.status == "pending")) if "alumni.manage" in perms else None,
+            "guestbook": db.scalar(select(func.count()).select_from(m.GuestbookEntry).where(m.GuestbookEntry.status == "pending")) if "submissions.manage" in perms else None}
     if is_full_access(user):
         c = get_settings()
         d["setup"] = {"Email delivery (SMTP)": c.smtp_configured, "Google sign-in": bool(c.google_client_id), "Microsoft sign-in": bool(c.microsoft_client_id),

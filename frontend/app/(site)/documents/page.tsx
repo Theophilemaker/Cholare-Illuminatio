@@ -1,0 +1,10 @@
+import { Download } from 'lucide-react';
+import { Empty } from '@/components/ui';
+import { day } from '@/lib/format';
+import { get, getTx } from '@/lib/server';
+export const metadata = { title: 'Documents' };
+export default async function PublicDocuments() { const tx = await getTx();
+  const d = (await get<{ items: any[] }>('/documents'))!;
+  return <div className="wrap max-w-4xl py-12"><h1 className="text-4xl">{tx('Documents')}</h1><p className="mt-2 text-lg text-muted">{tx('Documents that the choir shares with everyone.')}</p>
+    <div className="mt-8">{d.items.length ? <ul className="divide-y divide-line border-y border-line">{d.items.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-4 py-5"><div className="min-w-56 flex-1"><h2 className="text-xl">{x.title}</h2>{x.description && <p>{x.description}</p>}<p className="text-sm text-muted">{day(x.current.date, tx.lang)}</p></div><a className="btn-gold btn-sm" href={`/api/documents/files/${x.current.id}`} target="_blank" rel="noopener"><Download size={16} aria-hidden />{tx('Open file')}<span className="sr-only">: {x.title}</span></a></li>)}</ul> : <Empty>{tx('No documents are published yet.')}</Empty>}</div></div>;
+}

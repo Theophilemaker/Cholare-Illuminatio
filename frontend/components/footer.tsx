@@ -22,7 +22,7 @@ export function Footer() {
           {social.length > 0 && <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2">{social.map(([n, u]) => <li key={n}><a href={u} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline underline-offset-4 hover:text-gold">{n}</a></li>)}</ul>}</div>
         <Col title="quick" links={[['home', '/'], ['about', '/about/our-story'], ['choir', '/our-choir/leadership'], ['activities', '/activities/events'], ['music', '/music/repertoire'], ['media', '/media/gallery'], ['news', '/news'], ['alumni', '/alumni'], ['contact', '/contact']]} />
         <Col title="services" links={[['membership', '/our-choir/membership'], ['development', '/music/development'], ['events', '/activities/events'], ['calendar', '/activities/calendar'], ['mentorship', '/alumni/mentorship'], ['help', '/help']]} />
-        <Col title="resources" links={[['repertoire', '/music/repertoire'], ['videos', '/media/videos'], ['gallery', '/media/gallery'], ['learning', '/music/learning'], ['announcements', '/news/announcements'], ['faq', '/faq']]} />
+        <Col title="resources" links={[['repertoire', '/music/repertoire'], ['videos', '/media/videos'], ['gallery', '/media/gallery'], ['learning', '/music/learning'], ['announcements', '/news/announcements'], ['documents', '/documents'], ['guestbook', '/guestbook'], ['faq', '/faq']]} />
         <div><h2 className="mb-3 font-sans text-base font-bold text-white">{t('connected')}</h2>
           <ul className="mb-4 space-y-2.5 text-[15px]">
             {c.email && <li><a href={`mailto:${c.email}`} className="flex items-center gap-2.5 break-all hover:text-gold"><Mail size={18} className="shrink-0 text-gold" aria-hidden />{c.email}</a></li>}

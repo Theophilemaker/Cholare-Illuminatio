@@ -2,6 +2,7 @@
 import { useParams } from 'next/navigation';
 import type { ComponentType } from 'react';
 import { RES } from '@/components/admin/config';
+import { GuestbookAdmin } from '@/components/guestbook';
 import { Languages } from '@/components/admin/languages';
 import { Members, Staff } from '@/components/admin/people';
 import { Resource } from '@/components/admin/resource';
@@ -11,7 +12,7 @@ import { Notice, useTx } from '@/components/ui';
 
 const PAGES: Record<string, [string, ComponentType]> = {
   design: ['content.manage', Design], media: ['media.manage', MediaLibrary], members: ['members.view', Members], users: ['users.manage', Staff], messages: ['submissions.manage', Messages], reports: ['reports.view', Reports],
-  events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings],
+  events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings],
 };
 const NEED: Record<string, string> = { pages: 'content.manage', news: 'content.manage', faqs: 'content.manage', leaders: 'content.manage', songs: 'music.manage', videos: 'music.manage', families: 'families.manage', alumni: 'alumni.manage' };
 

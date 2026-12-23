@@ -1019,5 +1019,308 @@ update pages set body = replace(body, 'Learning paths, practice plans and quizze
 
 UPDATE alembic_version SET version_num='0004' WHERE alembic_version.version_num = '0003';
 
+-- Running upgrade 0004 -> 0005
+
+CREATE TABLE awards (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    awarded_on DATE NOT NULL, 
+    is_shared BOOLEAN DEFAULT true NOT NULL, 
+    text TEXT DEFAULT '' NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_awards PRIMARY KEY (id), 
+    CONSTRAINT fk_awards_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_awards_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_awards_user_id ON awards (user_id);
+
+CREATE TABLE care_requests (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    reference VARCHAR(20) NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    subject VARCHAR(160) NOT NULL, 
+    message TEXT NOT NULL, 
+    user_id UUID, 
+    code_hash VARCHAR(64) DEFAULT '' NOT NULL, 
+    hidden_from UUID, 
+    status VARCHAR(20) DEFAULT 'new' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    closed_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_care_requests PRIMARY KEY (id), 
+    CONSTRAINT ck_care_requests_kind CHECK (kind in ('suggestion','concern','complaint','prayer','welfare','safeguarding')), 
+    CONSTRAINT ck_care_requests_status CHECK (status in ('new','in_progress','closed')), 
+    CONSTRAINT fk_care_requests_hidden_from FOREIGN KEY(hidden_from) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_care_requests_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_care_requests_reference UNIQUE (reference)
+);
+
+CREATE INDEX ix_care_requests_kind ON care_requests (kind);
+
+CREATE INDEX ix_care_requests_user_id ON care_requests (user_id);
+
+CREATE TABLE documents (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    category VARCHAR(30) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    audience VARCHAR(10) DEFAULT 'leaders' NOT NULL, 
+    is_archived BOOLEAN DEFAULT false NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_documents PRIMARY KEY (id), 
+    CONSTRAINT ck_documents_audience CHECK (audience in ('people','leaders','members','public')), 
+    CONSTRAINT fk_documents_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_documents_category ON documents (category);
+
+CREATE TABLE guestbook_entries (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(120) NOT NULL, 
+    place VARCHAR(120) DEFAULT '' NOT NULL, 
+    event_id UUID, 
+    message TEXT NOT NULL, 
+    status VARCHAR(10) DEFAULT 'pending' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_guestbook_entries PRIMARY KEY (id), 
+    CONSTRAINT ck_guestbook_entries_status CHECK (status in ('pending','approved','hidden')), 
+    CONSTRAINT fk_guestbook_entries_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_guestbook_entries_status ON guestbook_entries (status);
+
+CREATE TABLE inventory_items (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    code VARCHAR(30) NOT NULL, 
+    name VARCHAR(160) NOT NULL, 
+    category VARCHAR(20) NOT NULL, 
+    quantity INTEGER DEFAULT '1' NOT NULL, 
+    in_repair INTEGER DEFAULT '0' NOT NULL, 
+    missing INTEGER DEFAULT '0' NOT NULL, 
+    condition VARCHAR(10) DEFAULT 'good' NOT NULL, 
+    location VARCHAR(160) DEFAULT '' NOT NULL, 
+    serial_number VARCHAR(80) DEFAULT '' NOT NULL, 
+    bought_on DATE, 
+    value NUMERIC(14, 2), 
+    keeper_id UUID, 
+    can_request BOOLEAN DEFAULT true NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    notes TEXT DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_inventory_items PRIMARY KEY (id), 
+    CONSTRAINT ck_inventory_items_numbers CHECK (quantity >= 0 and in_repair >= 0 and missing >= 0), 
+    CONSTRAINT fk_inventory_items_keeper_id FOREIGN KEY(keeper_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_inventory_items_code UNIQUE (code)
+);
+
+CREATE INDEX ix_inventory_items_category ON inventory_items (category);
+
+CREATE TABLE polls (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    family_id UUID, 
+    is_anonymous BOOLEAN DEFAULT true NOT NULL, 
+    results VARCHAR(10) DEFAULT 'closed' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'draft' NOT NULL, 
+    closes_at TIMESTAMP WITH TIME ZONE, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_polls PRIMARY KEY (id), 
+    CONSTRAINT ck_polls_results CHECK (results in ('voted','closed','leaders')), 
+    CONSTRAINT ck_polls_status CHECK (status in ('draft','open','closed')), 
+    CONSTRAINT fk_polls_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_polls_family_id FOREIGN KEY(family_id) REFERENCES choir_families (id) ON DELETE SET NULL
+);
+
+CREATE TABLE care_notes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    request_id UUID NOT NULL, 
+    author_id UUID, 
+    from_sender BOOLEAN DEFAULT false NOT NULL, 
+    to_sender BOOLEAN DEFAULT false NOT NULL, 
+    text TEXT NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_care_notes PRIMARY KEY (id), 
+    CONSTRAINT fk_care_notes_author_id FOREIGN KEY(author_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_care_notes_request_id FOREIGN KEY(request_id) REFERENCES care_requests (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_care_notes_request_id ON care_notes (request_id);
+
+CREATE TABLE care_views (
+    request_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    first_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    last_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_care_views PRIMARY KEY (request_id, user_id), 
+    CONSTRAINT fk_care_views_request_id FOREIGN KEY(request_id) REFERENCES care_requests (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_care_views_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE document_opens (
+    id BIGSERIAL NOT NULL, 
+    document_id UUID NOT NULL, 
+    number INTEGER NOT NULL, 
+    user_id UUID, 
+    opened_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_document_opens PRIMARY KEY (id), 
+    CONSTRAINT fk_document_opens_document_id FOREIGN KEY(document_id) REFERENCES documents (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_document_opens_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_document_opens_document_id ON document_opens (document_id);
+
+CREATE TABLE document_people (
+    document_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    CONSTRAINT pk_document_people PRIMARY KEY (document_id, user_id), 
+    CONSTRAINT fk_document_people_document_id FOREIGN KEY(document_id) REFERENCES documents (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_document_people_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE document_versions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    document_id UUID NOT NULL, 
+    number INTEGER NOT NULL, 
+    status VARCHAR(10) DEFAULT 'draft' NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    file_backend VARCHAR(20) NOT NULL, 
+    file_key VARCHAR(300) NOT NULL, 
+    file_name VARCHAR(200) NOT NULL, 
+    file_mime VARCHAR(100) NOT NULL, 
+    file_size INTEGER NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    submitted_at TIMESTAMP WITH TIME ZONE, 
+    decided_by UUID, 
+    decided_at TIMESTAMP WITH TIME ZONE, 
+    decision_note TEXT DEFAULT '' NOT NULL, 
+    CONSTRAINT pk_document_versions PRIMARY KEY (id), 
+    CONSTRAINT ck_document_versions_status CHECK (status in ('draft','review','returned','approved')), 
+    CONSTRAINT fk_document_versions_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_document_versions_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_document_versions_document_id FOREIGN KEY(document_id) REFERENCES documents (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_document_versions_number UNIQUE (document_id, number)
+);
+
+CREATE TABLE inventory_events (
+    id BIGSERIAL NOT NULL, 
+    item_id UUID NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    quantity INTEGER DEFAULT '0' NOT NULL, 
+    person VARCHAR(120) DEFAULT '' NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    actor_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_inventory_events PRIMARY KEY (id), 
+    CONSTRAINT fk_inventory_events_actor_id FOREIGN KEY(actor_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_inventory_events_item_id FOREIGN KEY(item_id) REFERENCES inventory_items (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_inventory_events_item_id ON inventory_events (item_id);
+
+CREATE TABLE inventory_loans (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    item_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    quantity INTEGER NOT NULL, 
+    status VARCHAR(10) DEFAULT 'requested' NOT NULL, 
+    reason VARCHAR(500) DEFAULT '' NOT NULL, 
+    out_on DATE, 
+    due_on DATE, 
+    returned_on DATE, 
+    decision_note VARCHAR(500) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_inventory_loans PRIMARY KEY (id), 
+    CONSTRAINT ck_inventory_loans_status CHECK (status in ('requested','out','returned','refused','cancelled')), 
+    CONSTRAINT ck_inventory_loans_quantity CHECK (quantity > 0), 
+    CONSTRAINT fk_inventory_loans_item_id FOREIGN KEY(item_id) REFERENCES inventory_items (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_inventory_loans_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_inventory_loans_item_id ON inventory_loans (item_id);
+
+CREATE INDEX ix_inventory_loans_user_id ON inventory_loans (user_id);
+
+CREATE TABLE poll_questions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    poll_id UUID NOT NULL, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    prompt VARCHAR(500) NOT NULL, 
+    options JSONB DEFAULT '[]' NOT NULL, 
+    is_required BOOLEAN DEFAULT true NOT NULL, 
+    CONSTRAINT pk_poll_questions PRIMARY KEY (id), 
+    CONSTRAINT fk_poll_questions_poll_id FOREIGN KEY(poll_id) REFERENCES polls (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_poll_questions_poll_id ON poll_questions (poll_id);
+
+CREATE TABLE poll_responses (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    poll_id UUID NOT NULL, 
+    user_id UUID, 
+    answers JSONB NOT NULL, 
+    CONSTRAINT pk_poll_responses PRIMARY KEY (id), 
+    CONSTRAINT fk_poll_responses_poll_id FOREIGN KEY(poll_id) REFERENCES polls (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_poll_responses_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_poll_responses_poll_id ON poll_responses (poll_id);
+
+CREATE TABLE poll_voters (
+    poll_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    CONSTRAINT pk_poll_voters PRIMARY KEY (poll_id, user_id), 
+    CONSTRAINT fk_poll_voters_poll_id FOREIGN KEY(poll_id) REFERENCES polls (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_poll_voters_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+insert into role_permissions (role_code, permission) select code, 'documents.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'documents.approve' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'recognition.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'polls.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'inventory.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'care.feedback' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'care.welfare' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'documents.manage' from roles where code = 'maestro' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'recognition.manage' from roles where code = 'maestro' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'polls.manage' from roles where code = 'maestro' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'inventory.manage' from roles where code = 'maestro' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'documents.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'recognition.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'polls.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'inventory.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'care.feedback' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'inventory.manage' from roles where code = 'treasurer' on conflict do nothing;
+
+UPDATE alembic_version SET version_num='0005' WHERE alembic_version.version_num = '0004';
+
 COMMIT;
 

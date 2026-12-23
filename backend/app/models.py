@@ -757,6 +757,217 @@ class Translation(Base, Stamped):
 
 
 # ---------------------------------------------------------------- finance
+# ---------------------------------------------------------------- documents
+class Document(Base, Stamped):
+    """Members read the approved version. A newer version stays with the people who prepare it until another leader approves it."""
+    __tablename__ = "documents"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(30), index=True)
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    audience: Mapped[str] = mapped_column(String(10), default="leaders", server_default="leaders")
+    is_archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    people: Mapped[list[DocumentPerson]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+    versions: Mapped[list[DocumentVersion]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="DocumentVersion.number")
+    __table_args__ = (CheckConstraint("audience in ('people','leaders','members','public')", name="ck_documents_audience"),)
+
+
+class DocumentPerson(Base):
+    __tablename__ = "document_people"
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class DocumentVersion(Base):
+    __tablename__ = "document_versions"
+    id: Mapped[uuid.UUID] = pk()
+    document_id: Mapped[uuid.UUID] = fk("documents.id", "CASCADE", False)
+    number: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    file_backend: Mapped[str] = mapped_column(String(20))
+    file_key: Mapped[str] = mapped_column(String(300))
+    file_name: Mapped[str] = mapped_column(String(200))
+    file_mime: Mapped[str] = mapped_column(String(100))
+    file_size: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    submitted_at: Mapped[datetime | None] = ts()
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    decided_at: Mapped[datetime | None] = ts()
+    decision_note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    __table_args__ = (UniqueConstraint("document_id", "number", name="uq_document_versions_number"),
+                      CheckConstraint("status in ('draft','review','returned','approved')", name="ck_document_versions_status"))
+
+
+class DocumentOpen(Base):
+    """Who opened which version, for documents that are not public."""
+    __tablename__ = "document_opens"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    document_id: Mapped[uuid.UUID] = fk("documents.id", "CASCADE", False, index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", "CASCADE")
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- recognition
+class Award(Base, Stamped):
+    __tablename__ = "awards"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(160))
+    awarded_on: Mapped[date] = mapped_column(Date)
+    is_shared: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))  # the member decides who sees it
+    text: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+# ---------------------------------------------------------------- feedback, prayer, welfare and safeguarding
+class CareRequest(Base):
+    """Private requests. An anonymous one has no user at all, and only the day is kept, not the hour."""
+    __tablename__ = "care_requests"
+    id: Mapped[uuid.UUID] = pk()
+    reference: Mapped[str] = mapped_column(String(20), unique=True)
+    kind: Mapped[str] = mapped_column(String(20), index=True)
+    subject: Mapped[str] = mapped_column(String(160))
+    message: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", "CASCADE", index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), default="", server_default="")  # lets an anonymous sender read the answer
+    hidden_from: Mapped[uuid.UUID | None] = fk("users.id")
+    status: Mapped[str] = mapped_column(String(20), default="new", server_default="new")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    closed_at: Mapped[datetime | None] = ts()
+    notes: Mapped[list[CareNote]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="CareNote.created_at")
+    __table_args__ = (CheckConstraint("kind in ('suggestion','concern','complaint','prayer','welfare','safeguarding')", name="ck_care_requests_kind"),
+                      CheckConstraint("status in ('new','in_progress','closed')", name="ck_care_requests_status"))
+
+
+class CareNote(Base):
+    __tablename__ = "care_notes"
+    id: Mapped[uuid.UUID] = pk()
+    request_id: Mapped[uuid.UUID] = fk("care_requests.id", "CASCADE", False, index=True)
+    author_id: Mapped[uuid.UUID | None] = fk("users.id")
+    from_sender: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    to_sender: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CareView(Base):
+    """Every leader who opened a private request."""
+    __tablename__ = "care_views"
+    request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("care_requests.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- polls and surveys
+class Poll(Base, Stamped):
+    __tablename__ = "polls"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
+    is_anonymous: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    results: Mapped[str] = mapped_column(String(10), default="closed", server_default="closed")
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    closes_at: Mapped[datetime | None] = ts()
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    questions: Mapped[list[PollQuestion]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="PollQuestion.position")
+    __table_args__ = (CheckConstraint("results in ('voted','closed','leaders')", name="ck_polls_results"), CheckConstraint("status in ('draft','open','closed')", name="ck_polls_status"))
+
+
+class PollQuestion(Base):
+    __tablename__ = "poll_questions"
+    id: Mapped[uuid.UUID] = pk()
+    poll_id: Mapped[uuid.UUID] = fk("polls.id", "CASCADE", False, index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    kind: Mapped[str] = mapped_column(String(10))
+    prompt: Mapped[str] = mapped_column(String(500))
+    options: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    is_required: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+
+
+class PollVoter(Base):
+    """Who has answered. It never says what: answers of an anonymous poll have no link to a person."""
+    __tablename__ = "poll_voters"
+    poll_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class PollResponse(Base):
+    __tablename__ = "poll_responses"
+    id: Mapped[uuid.UUID] = pk()
+    poll_id: Mapped[uuid.UUID] = fk("polls.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", "CASCADE")
+    answers: Mapped[dict] = mapped_column(JSONB)
+
+
+# ---------------------------------------------------------------- inventory
+class InventoryItem(Base, Stamped):
+    __tablename__ = "inventory_items"
+    id: Mapped[uuid.UUID] = pk()
+    code: Mapped[str] = mapped_column(String(30), unique=True)
+    name: Mapped[str] = mapped_column(String(160))
+    category: Mapped[str] = mapped_column(String(20), index=True)
+    quantity: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    in_repair: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    missing: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    condition: Mapped[str] = mapped_column(String(10), default="good", server_default="good")
+    location: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    serial_number: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    bought_on: Mapped[date | None] = mapped_column(Date)
+    value: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    keeper_id: Mapped[uuid.UUID | None] = fk("users.id")
+    can_request: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    __table_args__ = (CheckConstraint("quantity >= 0 and in_repair >= 0 and missing >= 0", name="ck_inventory_items_numbers"),)
+
+
+class InventoryLoan(Base, Stamped):
+    __tablename__ = "inventory_loans"
+    id: Mapped[uuid.UUID] = pk()
+    item_id: Mapped[uuid.UUID] = fk("inventory_items.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    quantity: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="requested", server_default="requested")
+    reason: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    out_on: Mapped[date | None] = mapped_column(Date)
+    due_on: Mapped[date | None] = mapped_column(Date)
+    returned_on: Mapped[date | None] = mapped_column(Date)
+    decision_note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    __table_args__ = (CheckConstraint("status in ('requested','out','returned','refused','cancelled')", name="ck_inventory_loans_status"), CheckConstraint("quantity > 0", name="ck_inventory_loans_quantity"))
+
+
+class InventoryEvent(Base):
+    """Every movement, repair and correction of an item."""
+    __tablename__ = "inventory_events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    item_id: Mapped[uuid.UUID] = fk("inventory_items.id", "CASCADE", False, index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    quantity: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    person: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    actor_id: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class GuestbookEntry(Base):
+    __tablename__ = "guestbook_entries"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120))
+    place: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    event_id: Mapped[uuid.UUID | None] = fk("events.id")
+    message: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("status in ('pending','approved','hidden')", name="ck_guestbook_entries_status"),)
+
+
 class FinanceCategory(Base, Stamped):
     __tablename__ = "finance_categories"
     id: Mapped[uuid.UUID] = pk()

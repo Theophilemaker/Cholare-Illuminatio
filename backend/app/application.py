@@ -6,7 +6,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .api.routes import ai, auth, birthdays, finance, forms, languages, music, oauth, people, resources, site, work
+from .api.routes import (ai, auth, birthdays, care, documents, finance, forms, guestbook, inventory, languages, music, oauth, people, polls, recognition, resources,
+                         site, work)
 from .core.config import get_settings
 from .core.db import engine
 
@@ -62,7 +63,7 @@ def health():
     """Says what is wrong in plain words, without showing any address or password."""
     try:
         with engine.connect() as c:
-            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.stored_files') is not null")).scalar()
+            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.guestbook_entries') is not null")).scalar()
     except Exception as e:
         log.error("Health check failed", exc_info=e)
         t = str(e).lower()
@@ -75,5 +76,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router):
+for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router):
     app.include_router(r, prefix="/api")

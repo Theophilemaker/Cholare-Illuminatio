@@ -133,6 +133,10 @@ class System(In):
     ai_public_assistant: bool = True
     ai_daily_per_user: int = Field(default=30, ge=0, le=1000)
     ai_daily_public: int = Field(default=200, ge=0, le=10000)
+    guestbook_open: bool = True
+    anonymous_requests: bool = True
+    care_keep_months: int = Field(default=24, ge=1, le=120)
+    safety_note: S(600) = "If someone is in danger now, do not wait for an answer here. In Rwanda, call 112 (police), 3512 (gender-based violence) or 116 (child helpline)."
 
     @field_validator("timezone")
     @classmethod

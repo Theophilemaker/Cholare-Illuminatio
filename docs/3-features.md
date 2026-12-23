@@ -26,6 +26,12 @@
 | Meetings, attendance, minutes with approval, decisions, actions | 2 | Tested | |
 | Members answer "Can you come?" for each activity | 2 | Tested | |
 | Finance: income, expenses, receipts, approval, budget, export | 4 | Tested | Receipts are photos; PDF receipts are planned |
+| Documents: versions, approval by a second leader, five kinds of readers, archive, list of who opened | 4 | Tested | |
+| Recognition by leaders, personal milestones, ideas from the records | 4 | Tested | |
+| Suggestions, concerns, complaints, prayer, welfare, safeguarding; with or without a name | 4 | Tested | The leadership decides who may read safeguarding reports |
+| Polls and surveys, four question types, with or without names, results, export | 4 | Tested | Not for official elections |
+| Inventory: items, requests, lending, return, repair, missing, history, export | 4 | Tested | |
+| Guestbook, checked by a leader before it is public | 4 | Tested | |
 | Notifications in the app, next-day reminders | 2 | Implemented; notifications tested | |
 | Song list, YouTube video list (by link) | 3 | Implemented | |
 | Learning materials for all voices or one family: lessons, sheet music, recordings, lyrics, exercises, videos | 3 | Tested | Permission for each work |
@@ -37,7 +43,6 @@
 
 ## Planned, not in this version
 
-- **Phase 4:** inventory, document centre with approvals, welfare, recognition, polls and surveys
 - **Phase 5:** alumni dashboard, mentorship matching, history timeline, certificates, leadership handover
 - **Phase 6:** remaining AI assistants (documents, reports, feedback analysis, history)
 - **Phase 7:** Automation Centre with editable workflows

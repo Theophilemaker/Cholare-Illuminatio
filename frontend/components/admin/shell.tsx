@@ -14,12 +14,13 @@ type Item = [label: string, href: string, need?: string | ((u: ReturnType<typeof
 const GROUPS: [string, Item[]][] = [
   ['My CIMS', [['Dashboard', '/dashboard'], ['My profile', '/dashboard/profile'], ['Events and rehearsals', '/dashboard/events', (u) => u.user.is_member], ['Tasks', '/dashboard/tasks', (u) => u.user.is_member], ['Meetings', '/dashboard/meetings', (u) => u.user.is_member], ['Committees', '/dashboard/committees', (u) => u.user.is_member],
     ['Music learning', '/dashboard/music', (u) => u.user.is_member],
-    ['Birthdays', '/dashboard/birthdays', (u) => u.user.is_member],
+    ['Documents', '/dashboard/documents'], ['Polls and surveys', '/dashboard/polls', (u) => u.user.is_member], ['Recognition', '/dashboard/recognition', (u) => u.user.is_member], ['Inventory', '/dashboard/inventory', (u) => u.user.is_member],
+    ['Feedback and care', '/dashboard/care', (u) => u.user.is_member], ['Birthdays', '/dashboard/birthdays', (u) => u.user.is_member],
     ['AI assistants', '/dashboard/ai', (u) => u.user.is_member || u.can('ai.use')], ['Notifications', '/dashboard/notifications'], ['Security', '/dashboard/security']]],
   ['Website', [['Design and banner', '/dashboard/admin/design', 'content.manage'], ['Pictures', '/dashboard/admin/media', 'media.manage'], ['Pages', '/dashboard/admin/pages', 'content.manage'], ['News', '/dashboard/admin/news', 'content.manage'],
     ['Leadership page', '/dashboard/admin/leaders', 'content.manage'], ['Questions and answers', '/dashboard/admin/faqs', 'content.manage'], ['Songs', '/dashboard/admin/songs', 'music.manage'], ['Videos', '/dashboard/admin/videos', 'music.manage']]],
   ['Choir', [['Members', '/dashboard/admin/members', 'members.view'], ['Choir families', '/dashboard/admin/families', 'families.manage'], ['Manage activities', '/dashboard/admin/events', 'events.manage'],
-    ['Attendance', '/dashboard/attendance', (u) => u.can('attendance.manage') || u.user.roles.some((r) => r.code === 'family_leader')], ['Messages', '/dashboard/admin/messages', 'submissions.manage'], ['Alumni', '/dashboard/admin/alumni', 'alumni.manage'],
+    ['Attendance', '/dashboard/attendance', (u) => u.can('attendance.manage') || u.user.roles.some((r) => r.code === 'family_leader')], ['Messages', '/dashboard/admin/messages', 'submissions.manage'], ['Guestbook', '/dashboard/admin/guestbook', 'submissions.manage'], ['Alumni', '/dashboard/admin/alumni', 'alumni.manage'],
     ['Birthday greetings', '/dashboard/admin/greetings', 'birthdays.manage'], ['Finance', '/dashboard/finance', 'finance.view'], ['Reports', '/dashboard/admin/reports', 'reports.view']]],
   ['Control', [['Staff accounts and roles', '/dashboard/admin/users', 'users.manage'], ['Languages', '/dashboard/admin/languages', 'translations.manage'], ['AI settings', '/dashboard/admin/ai', 'ai.configure'], ['System settings', '/dashboard/admin/system', 'settings.manage'], ['Activity log and undo', '/dashboard/admin/activity', 'audit.view']]],
 ];

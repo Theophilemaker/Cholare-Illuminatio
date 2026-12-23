@@ -20,6 +20,10 @@ from ...services.notify import active_members, notify
 from ...services.site import get_group, local_now
 from ...services.texts import say
 
+from .care import forget_old
+from .inventory import due_loans
+from .polls import not_answered
+
 router = APIRouter(tags=["Birthdays"])
 
 
@@ -109,6 +113,20 @@ def remind_practice(db: Session) -> int:
     return sent
 
 
+def remind_loans_and_polls(db: Session) -> int:
+    today, sent = local_now(db).date(), 0
+    for x, item, who in due_loans(db, today):
+        late = x.due_on < today
+        if once(db, f"job:loan:{x.id}:{x.due_on}:{late}"):
+            sent += notify(db, [who], f"{'Overdue' if late else 'Bring back tomorrow'}: {item}", "", "/dashboard/inventory")
+            db.commit()
+    for p, people in not_answered(db, now(), now() + timedelta(hours=36)):
+        if once(db, f"job:poll:{p.id}"):
+            sent += notify(db, people, f"Poll closes soon: {p.title}", "", "/dashboard/polls")
+            db.commit()
+    return sent
+
+
 def run_daily(db: Session, trigger: str) -> dict:
     status, detail = "ok", {}
     try:
@@ -127,6 +145,8 @@ def run_daily(db: Session, trigger: str) -> dict:
         detail["reminders"] = sent
         detail["task_reminders"] = remind_tasks(db)
         detail["practice_reminders"] = remind_practice(db)
+        detail["loan_and_poll_reminders"] = remind_loans_and_polls(db)
+        detail["old_requests_deleted"] = forget_old(db)
         for t, col, keep in ((m.LoginSession, m.LoginSession.expires_at, 0), (m.OneTimeToken, m.OneTimeToken.expires_at, 7), (m.RateLimit, m.RateLimit.window_start, 7)):
             db.execute(delete(t).where(col < now() - timedelta(days=keep)))
     except Exception as e:  # the failure is recorded so that a leader can see it and run the job again

@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 3.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 4.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -17,7 +17,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 8 Installable app | Done | Offline page only; data needs internet |
 | 9 Registration, sign-in, profile, approval | Done | Google and Microsoft need your client IDs |
 | 10 Roles and permissions | Done | Admin, President and Super Admin are equal, as you asked |
-| 11 Member dashboard | Partly | Missing: personal achievements |
+| 11 Member dashboard | Done | Achievements, music progress, tasks, polls, birthdays |
 | 12 Choir families | Partly | Leader, members, attendance, practice materials and family activities work. Missing: family announcements, family development report |
 | 13 Attendance | Partly | Missing: trend analysis, reminder for leaders who did not record |
 | 14 Rehearsals | Done | Schedule, plan, songs, families, evaluation, reminders |
@@ -26,16 +26,16 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 17 Birthdays | Partly | Privacy, card, daily greeting in the member's language, history, 29 February rule work. Missing: wishes from other members |
 | 18 Tasks | Done | Proof of completion is a note or a link, not a file |
 | 19 Committees | Partly | Missing: committee report |
-| 20 Meetings and decisions | Partly | Missing: files attached to a meeting |
+| 20 Meetings and decisions | Partly | Missing: files attached to a meeting. They can be kept under Documents |
 | 21 Leadership | Partly | Overview, tasks, decisions and activity log work. Missing: handover, annual report |
 | 22 Finance | Done | Receipts are photos; PDF receipts are planned |
-| 23 Recognition and welfare | Planned | Next version |
+| 23 Recognition and welfare | Done | Recognition, milestones, feedback (also anonymous), prayer, welfare, safeguarding, polls, surveys, guestbook |
 | 24 Alumni | Partly | Registration, approval, directory and search work. Missing: alumni dashboard, mentorship matching, support records |
-| 25 Documents | Planned | Next version |
-| 26 Knowledge base and history | Partly | Questions and answers, history page. Missing: timeline and searchable policies |
+| 25 Documents | Done | Categories, search, versions, approval, five kinds of readers, archive, access list. One file can be up to 4 MB. Certificates come later (section 28) |
+| 26 Knowledge base and history | Partly | Questions and answers, history page, searchable policies under Documents. Missing: timeline, AI answers from documents |
 | 27 Media | Partly | Gallery and YouTube by link work. Missing: upload to YouTube from CIMS, private videos |
 | 28 Certificates and reports | Partly | Member, attendance and finance exports work. Missing: certificates, annual report |
-| 29 Inventory | Planned | |
+| 29 Inventory | Done | |
 | 30 Transport and accommodation | Planned | |
 | 31 Configurable forms | Planned | The fixed forms (registration, events, alumni, contact) work |
 | 32 Search and reports | Partly | Website search and filters work. Missing: one search for the whole dashboard, report builder, arranging the dashboard |
@@ -44,7 +44,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 35 Automation Centre | Partly | The daily job greets birthdays and sends reminders for tomorrow, tasks and practice, without repeats. Missing: the screen with editable workflows, approvals and history |
 | 36 Notifications and email | Partly | In-app notices, read status and the most important emails work. Missing: personal choice for each type, emails for each new activity |
 | 37 Four languages | Done | Needs review by fluent speakers. A new text written by a leader stays in English until somebody translates it under **Languages** |
-| 38 Security and privacy | Partly | Missing: automatic deletion rules (retention), member's own data export |
+| 38 Security and privacy | Partly | Closed private requests are deleted after a time you choose. Missing: deletion rules for other records, member's own data export |
 | 41 Testing | Done | Automatic server tests and browser walkthroughs for what is built |
 
 ## Extra points of the SRS
@@ -61,14 +61,13 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | Countdown to the next event | Planned |
 | Attendance and other reports as PDF | Planned; CSV today, and minutes print as PDF |
 | Rename and order video categories | Planned; seven fixed categories today |
-| Polls, surveys, guestbook, prayer requests, safeguarding | Planned |
+| Polls, surveys, guestbook, prayer requests, safeguarding | Done |
 | Livestream page | Planned; needs a provider |
 | Elections and voting | Not started; the choir must first approve the rules |
 | Member-to-member messages | Not built, because the Version 5.0 prompt forbids it |
 
 ## Order of the next versions
 
-1. Documents with approval, recognition, welfare, polls and surveys, inventory (rest of phases 2 and 4)
-2. Alumni dashboard, mentorship, history timeline, certificates, handover (phase 5)
-3. Remaining AI assistants, Automation Centre (phases 6 and 7)
-4. YouTube upload, private videos, travel, advanced reports (phase 8)
+1. Alumni dashboard, mentorship, history timeline, certificates, handover (phase 5)
+2. Remaining AI assistants, Automation Centre (phases 6 and 7)
+3. YouTube upload, private videos, travel, advanced reports (phase 8)

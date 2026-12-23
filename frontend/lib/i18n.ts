@@ -58,6 +58,8 @@ const W = {
   subscribe: ['Subscribe', 'Iyandikishe', "S'abonner", 'Jisajili'],
   yourEmail: ['Your email address', 'Imeri yawe', 'Votre adresse e-mail', 'Barua pepe yako'],
   install: ['Install App', 'Shyiramo porogaramu', "Installer l'application", 'Sakinisha programu'],
+  documents: ['Documents', 'Inyandiko za korali', 'Documents', 'Nyaraka'],
+  guestbook: ['Guestbook', 'Igitabo cy’abashyitsi', 'Livre d’or', 'Kitabu cha wageni'],
   faq: ['FAQ', 'Ibibazo bikunze kubazwa', 'FAQ', 'Maswali ya kawaida'],
   help: ['Help Centre', 'Ubufasha', "Centre d'aide", 'Kituo cha msaada'],
   privacy: ['Privacy Policy', 'Politiki y’ibanga', 'Confidentialité', 'Sera ya faragha'],
@@ -87,7 +89,7 @@ export type Words = Record<string, string>;
 export type Tx = ((en: string, ...values: unknown[]) => string) & { lang: Lang };
 /** Messages from the server that carry a name or a number inside. */
 const PATTERNS = ['{0} is waiting for review.', "Today is {0}'s birthday", 'Happy birthday, {0}!', 'You are responsible for decision {0}', 'You joined the committee {0}', 'Written by {0}', 'From {0}', 'Due {0}', 'The AI service is not available. {0}',
-  'This picture is too large. The longest side can be {0} pixels.', 'You cannot give the role {0}, because it can do more than you can.', '{0} sign-in is not set up yet.', '{0} waiting', 'Show: {0}', '{0} was approved', '{0} was returned', '{0} was voided']
+  'This picture is too large. The longest side can be {0} pixels.', 'You cannot give the role {0}, because it can do more than you can.', '{0} sign-in is not set up yet.', '{0} waiting', 'Show: {0}', 'This can be {0} at most.', '{0} was approved', '{0} was returned', '{0} was voided']
   .map((en) => [en, new RegExp('^' + en.split('{0}').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+)') + '$', 's')] as const);
 
 export function makeTx(lang: Lang, words: Words): Tx {
