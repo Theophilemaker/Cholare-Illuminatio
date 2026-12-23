@@ -12,11 +12,12 @@ from ...core.deps import (audit, current_user, is_member, jsonable, now, optiona
 from ...models import User
 from ...schemas import SETTING_GROUPS
 from ...services import images
+from ...services.localize import LocalizedRoute
 from ...services.site import get_group, local_now, media_by_id, media_out
 from ...services.storage import get_storage
 from .resources import RESOURCES, out, parse, save
 
-router = APIRouter(tags=["Website"])
+router = APIRouter(tags=["Website"], route_class=LocalizedRoute)
 PRIVATE = ("profile", "receipt")  # never shown in the shared picture library
 
 

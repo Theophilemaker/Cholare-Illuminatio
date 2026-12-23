@@ -1,4 +1,5 @@
 from datetime import timedelta
+from typing import Literal
 from uuid import UUID
 
 import pyotp
@@ -29,6 +30,7 @@ class RegisterIn(BaseModel):
     password: str
     accept_terms: bool
     email_updates: bool = False
+    language: Literal["en", "rw", "fr", "sw"] = "en"
 
     @field_validator("full_name")
     @classmethod
@@ -55,7 +57,7 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(409, {"field": "email", "message": "This email already has an account. Sign in or reset your password."})
     user = User(email=email, full_name=body.full_name, phone=body.phone, password_hash=hash_password(body.password),
-                email_updates=body.email_updates, terms_accepted_at=now(), profile=MemberProfile())
+                email_updates=body.email_updates, language=body.language, terms_accepted_at=now(), profile=MemberProfile())
     db.add(user)
     try:
         db.commit()

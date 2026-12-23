@@ -60,13 +60,13 @@ PAGES = [
     ("activities/calendar", "Choir Calendar", "All public activities by month", ""),
     ("music/repertoire", "Song Repertoire", "Songs that we sing", ""),
     ("music/library", "Music Library", "Recordings and materials",
-     "Sheet music and practice recordings are for approved members, in line with the rights of composers and publishers. The member library arrives in a later phase."),
+     "Sheet music and practice recordings are for approved members, in line with the rights of composers and publishers. Members find them under **Music learning** in their dashboard."),
     ("music/learning", "Music Learning Resources", "First steps for every singer",
      "## Before you sing\n\n- Stand tall, with relaxed shoulders and knees.\n- Breathe low and quietly, so that your ribs open to the sides.\n- Warm up for five minutes with gentle humming and lip trills.\n\n"
      "## Reading the page\n\n- The **treble clef** marks the G above middle C. Sopranos and altos read from it.\n- The **bass clef** marks the F below middle C.\n- Tenors usually read a treble clef and sing one octave lower.\n\n"
      "## Practise well\n\nShort daily practice helps more than one long session. Learn the rhythm first, then the notes, then the words."),
     ("music/development", "Musical Development", "How we grow as musicians",
-     "Members grow through regular rehearsals, work in their own family and guidance from the Maestro. Learning paths, practice plans and quizzes are planned for a later phase."),
+     "Members grow through regular rehearsals, work in their own family and guidance from the Maestro. In their dashboard they find lessons, a practice planner, quizzes and feedback from the Maestro."),
     ("media/gallery", "Photo Gallery", "Moments of song and service", ""),
     ("media/videos", "Videos", "Watch and listen", ""),
     ("news", "News & Updates", "The latest from the choir", ""),

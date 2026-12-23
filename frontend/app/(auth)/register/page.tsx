@@ -3,11 +3,11 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Check as Tick, UserPlus } from 'lucide-react';
 import { AuthShell, AuthTitle, SocialButtons } from '@/components/auth';
-import { Check, Field, Notice, PasswordInput, useSite, useT } from '@/components/ui';
+import { Check, Field, Notice, PasswordInput, useSite, useT, useTx } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 
-export default function Register() {
-  const { site } = useSite();
+export default function Register() { const tx = useTx();
+  const { site, lang } = useSite();
   const p = site.register_page;
   const t = useT();
   const [terms, setTerms] = useState(false);
@@ -21,27 +21,27 @@ export default function Register() {
     const fail = (x: ApiError) => { setErr(x); (form.elements.namedItem(x.field) as HTMLElement | null)?.focus?.(); };
     if (f.password !== f.confirm) return fail(new ApiError('The two passwords are different.', 0, 'confirm'));
     setBusy(true);
-    try { const r = await api('/auth/register', 'POST', { full_name: f.full_name, email: f.email, phone: f.phone, password: f.password, accept_terms: terms, email_updates: updates }); setDone(r.email_status); }
+    try { const r = await api('/auth/register', 'POST', { full_name: f.full_name, email: f.email, phone: f.phone, password: f.password, accept_terms: terms, email_updates: updates, language: lang }); setDone(r.email_status); }
     catch (x) { fail(x as ApiError); }
     setBusy(false);
   };
   const left = <div><h2 className="text-4xl text-white">{p.headline}</h2><p className="mt-3 max-w-md text-lg leading-relaxed">{p.text}</p><ul className="mt-5 space-y-2.5">{p.benefits.map((b) => <li key={b} className="flex items-center gap-3"><Tick size={20} className="shrink-0 text-gold" aria-hidden />{b}</li>)}</ul></div>;
   return (
     <AuthShell look={p} fallback="/brand/register.webp" left={left} wide photo="lg:top-[10%] lg:h-[56%]">
-      {!site.registration_open ? <><AuthTitle title="Registration is closed" /><p className="text-center">We are not taking new requests at the moment. Please <Link href="/contact" className="link">contact us</Link> for more information.</p></>
-        : done !== null ? <><AuthTitle title="Your account is created" />{done === 'accepted' ? <Notice kind="good">We sent a link to your email address. Open it to confirm your account.</Notice> : <Notice kind="warn">Your account is saved, but our email service could not send the link. Please contact the choir so a leader can confirm your address.</Notice>}
-          <ol className="prose mt-5 list-decimal pl-6"><li>Confirm your email address.</li><li>Sign in and complete your profile.</li><li>A choir leader reviews your request and you receive the decision.</li></ol><Link href="/login" className="btn-gold mt-4 w-full rounded-lg">{t('signIn')}</Link></>
+      {!site.registration_open ? <><AuthTitle title={tx('Registration is closed')} /><p className="text-center">{tx('We are not taking new requests at the moment. Please')}{' '}<Link href="/contact" className="link">{tx('contact us')}</Link> {tx('for more information.')}</p></>
+        : done !== null ? <><AuthTitle title={tx('Your account is created')} />{done === 'accepted' ? <Notice kind="good">{tx('We sent a link to your email address. Open it to confirm your account.')}</Notice> : <Notice kind="warn">{tx('Your account is saved, but our email service could not send the link. Please contact the choir so a leader can confirm your address.')}</Notice>}
+          <ol className="prose mt-5 list-decimal pl-6"><li>{tx('Confirm your email address.')}</li><li>{tx('Sign in and complete your profile.')}</li><li>{tx('A choir leader reviews your request and you receive the decision.')}</li></ol><Link href="/login" className="btn-gold mt-4 w-full rounded-lg">{t('signIn')}</Link></>
           : <><AuthTitle title={p.title} sub={p.subtitle} />
             <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2"><Field label={t('fullName')} required error={on('full_name')}>{(x) => <input {...x} name="full_name" autoComplete="name" maxLength={120} className="input" />}</Field></div>
               <Field label={t('email')} required error={on('email')}>{(x) => <input {...x} name="email" type="email" autoComplete="email" placeholder="you@example.com" className="input" />}</Field>
               <Field label={t('phone')} required error={on('phone')}>{(x) => <input {...x} name="phone" type="tel" autoComplete="tel" placeholder="+250 78X XXX XXX" className="input" />}</Field>
-              <Field label={t('password')} required error={on('password')} hint="At least 10 characters, with a number or symbol">{(x) => <PasswordInput {...x} name="password" autoComplete="new-password" />}</Field>
+              <Field label={t('password')} required error={on('password')} hint={tx('At least 10 characters, with a number or symbol')}>{(x) => <PasswordInput {...x} name="password" autoComplete="new-password" />}</Field>
               <Field label={t('confirm')} required error={on('confirm')}>{(x) => <PasswordInput {...x} name="confirm" autoComplete="new-password" />}</Field>
-              <div className="sm:col-span-2"><Check checked={terms} onChange={setTerms} required error={on('accept_terms')} label={<>I agree to the <Link href="/terms" target="_blank" className="link">Terms and Conditions</Link> and <Link href="/privacy" target="_blank" className="link">Privacy Policy</Link>. <span className="text-bad">*</span></>} />
-                <Check checked={updates} onChange={setUpdates} label="I would like to receive choir updates and event notices by email." /></div>
+              <div className="sm:col-span-2"><Check checked={terms} onChange={setTerms} required error={on('accept_terms')} label={<>{tx('I agree to the')}{' '}<Link href="/terms" target="_blank" className="link">{tx('Terms and Conditions')}</Link>{' '}{tx('and')}{' '}<Link href="/privacy" target="_blank" className="link">{tx('Privacy Policy')}</Link>. <span className="text-bad">*</span></>} />
+                <Check checked={updates} onChange={setUpdates} label={tx('I would like to receive choir updates and event notices by email.')} /></div>
               {err && !err.field && <div className="sm:col-span-2"><Notice kind="bad">{err.message}</Notice></div>}
-              <button disabled={busy} className="btn-gold rounded-lg text-lg sm:col-span-2"><UserPlus size={21} aria-hidden />{busy ? 'Creating…' : t('createAccount')}</button></form>
+              <button disabled={busy} className="btn-gold rounded-lg text-lg sm:col-span-2"><UserPlus size={21} aria-hidden />{busy ? tx('Creating…') : t('createAccount')}</button></form>
             <SocialButtons /><p className="mt-6 text-center">{t('haveAccount')} <Link href="/login" className="link inline-block py-1">{t('signIn')}</Link></p></>}
     </AuthShell>
   );

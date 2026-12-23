@@ -1,7 +1,7 @@
 export type Media = { id: string; alt: string; title: string; caption: string; width: number; height: number; widths: number[]; category: string; in_gallery: boolean; is_public: boolean; size_bytes: number; created_at: string };
 export type Highlight = { icon: string; title: string; text: string; url: string };
 export type Site = {
-  identity: { name: string; motto: string; phrase: string; slogan: string; description: string; logo: Media | null; navy: string; gold: string };
+  identity: { name: string; motto: string; phrase: string; slogan: string; description: string; logo: Media | null; navy: string; gold: string; default_theme: string };
   login_page: { title: string; subtitle: string; caption: string; caption_highlight: string; image: Media | null; focal_x: number; focal_y: number; overlay: number };
   register_page: { title: string; subtitle: string; headline: string; text: string; benefits: string[]; image: Media | null; focal_x: number; focal_y: number; overlay: number };
   home: {
@@ -21,5 +21,5 @@ export type VideoItem = { id: string; title: string; description: string; catego
 export type User = {
   id: string; email: string; full_name: string; phone: string; preferred_name: string; photo_id: string | null; account_status: string; membership_status: string; membership_number: string | null;
   joined_on: string | null; email_verified: boolean; family: { id: string; name: string } | null; roles: { code: string; name: string }[]; permissions: string[]; is_full_access: boolean;
-  is_leader: boolean; is_member: boolean; must_change_password: boolean; totp_enabled: boolean; has_password: boolean; created_at?: string; last_login_at?: string | null;
+  is_leader: boolean; is_member: boolean; must_change_password: boolean; totp_enabled: boolean; has_password: boolean; language: string; created_at?: string; last_login_at?: string | null;
 };

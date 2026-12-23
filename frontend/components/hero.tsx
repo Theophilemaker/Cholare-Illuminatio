@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import type { Slide } from '@/lib/types';
-import { Pic, useSite } from './ui';
+import { Pic, useSite, useTx } from './ui';
 
-export function Hero({ slides }: { slides: Slide[] }) {
+export function Hero({ slides }: { slides: Slide[] }) { const tx = useTx();
   const { slide_seconds, transition } = useSite().site.home;
   const [i, setI] = useState(0);
   const [play, setPlay] = useState(true);
@@ -20,10 +20,10 @@ export function Hero({ slides }: { slides: Slide[] }) {
   if (!n) return null;
   const go = (d: number) => setI((i + d + n) % n);
   return (
-    <section aria-roledescription="carousel" aria-label="Welcome" className={`hero-${transition} relative isolate overflow-hidden bg-navy text-white`} onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+    <section aria-roledescription="carousel" aria-label={tx('Welcome')} className={`hero-${transition} relative isolate overflow-hidden bg-navy text-white`} onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
       <div className="relative h-[660px] md:h-[clamp(480px,42vw,680px)]">
         {slides.map((s, k) => (
-          <div key={s.id} className="slide" data-on={k === i} aria-hidden={k !== i} inert={k !== i} role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}`}>
+          <div key={s.id} className="slide" data-on={k === i} aria-hidden={k !== i} inert={k !== i} role="group" aria-roledescription="slide" aria-label={tx('{0} of {1}', k + 1, n)}>
             <div className="absolute inset-x-0 top-0 h-[300px] overflow-hidden md:inset-y-0 md:left-[38%] md:h-auto">
               <Pic media={s.image} fallback={s.fallback_image || '/brand/login.webp'} x={s.focal_x} y={s.focal_y} eager={k === 0} sizes="(min-width:768px) 66vw, 100vw" className="hero-photo size-full object-cover" />
               <div className="absolute inset-0 hidden md:block" style={{ background: `linear-gradient(to right, color-mix(in srgb, var(--navy) ${s.overlay}%, transparent), transparent 55%)` }} />
@@ -42,10 +42,10 @@ export function Hero({ slides }: { slides: Slide[] }) {
             </div>
           </div>))}
         {n > 1 && <div className="absolute inset-x-0 bottom-10 z-10 md:bottom-12"><div className="wrap flex items-center justify-center gap-1 md:justify-end">
-          <button type="button" onClick={() => go(-1)} aria-label="Previous picture" className="grid size-11 place-items-center rounded-full hover:bg-white/20"><ChevronLeft /></button>
-          {slides.map((s, k) => <button key={s.id} type="button" onClick={() => setI(k)} aria-label={`Picture ${k + 1}: ${s.title}`} aria-current={k === i} className="grid h-11 w-8 place-items-center"><span className={`block h-2.5 rounded-full transition-all ${k === i ? 'w-7 bg-gold' : 'w-2.5 bg-white/75'}`} /></button>)}
-          <button type="button" onClick={() => go(1)} aria-label="Next picture" className="grid size-11 place-items-center rounded-full hover:bg-white/20"><ChevronRight /></button>
-          <button type="button" onClick={() => setPlay(!play)} aria-label={play ? 'Stop the moving pictures' : 'Play the moving pictures'} className="grid size-11 place-items-center rounded-full hover:bg-white/20">{play ? <Pause size={19} /> : <Play size={19} />}</button>
+          <button type="button" onClick={() => go(-1)} aria-label={tx('Previous picture')} className="grid size-11 place-items-center rounded-full hover:bg-white/20"><ChevronLeft /></button>
+          {slides.map((s, k) => <button key={s.id} type="button" onClick={() => setI(k)} aria-label={tx('Picture {0}: {1}', k + 1, s.title)} aria-current={k === i} className="grid h-11 w-8 place-items-center"><span className={`block h-2.5 rounded-full transition-all ${k === i ? 'w-7 bg-gold' : 'w-2.5 bg-white/75'}`} /></button>)}
+          <button type="button" onClick={() => go(1)} aria-label={tx('Next picture')} className="grid size-11 place-items-center rounded-full hover:bg-white/20"><ChevronRight /></button>
+          <button type="button" onClick={() => setPlay(!play)} aria-label={play ? tx('Stop the moving pictures') : tx('Play the moving pictures')} className="grid size-11 place-items-center rounded-full hover:bg-white/20">{play ? <Pause size={19} /> : <Play size={19} />}</button>
         </div></div>}
       </div>
       <Ribbon />

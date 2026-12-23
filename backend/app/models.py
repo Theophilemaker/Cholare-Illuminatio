@@ -90,6 +90,7 @@ class User(Base, Stamped):
     failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = ts()
     last_login_at: Mapped[datetime | None] = ts()
+    language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")  # for emails: en, rw, fr, sw
     email_updates: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     terms_accepted_at: Mapped[datetime | None] = ts()
     roles: Mapped[list[UserRole]] = relationship(cascade="all, delete-orphan", lazy="selectin")
@@ -598,6 +599,161 @@ class TaskUpdate(Base):
     status: Mapped[str] = mapped_column(String(20))
     note: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- music learning
+class MusicResource(Base, Stamped):
+    """Sheet music, practice recordings, lyrics, lessons and exercises for members."""
+    __tablename__ = "music_resources"
+    id: Mapped[uuid.UUID] = pk()
+    kind: Mapped[str] = mapped_column(String(20), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")  # Markdown, for lessons, lyrics and exercises
+    objectives: Mapped[str] = mapped_column(Text, default="", server_default="")
+    topic: Mapped[str] = mapped_column(String(20), default="song", server_default="song")
+    level: Mapped[str] = mapped_column(String(10), default="easy", server_default="easy")
+    song_id: Mapped[uuid.UUID | None] = fk("songs.id", index=True)
+    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id", index=True)  # empty = for every voice
+    youtube_id: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    is_assigned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # everyone in the family should complete it
+    due_on: Mapped[date | None] = mapped_column(Date)
+    rights_note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    file_backend: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    file_key: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    file_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    file_mime: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    file_size: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (
+        CheckConstraint("kind in ('sheet','audio','lyrics','video','lesson','exercise')", name="ck_music_resources_kind"),
+        CheckConstraint("level in ('easy','medium','hard')", name="ck_music_resources_level"),
+    )
+
+
+class ResourceUse(Base):
+    """One row for each member and resource: how often it was opened, and whether it is completed."""
+    __tablename__ = "resource_use"
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("music_resources.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    opened: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_opened_at: Mapped[datetime | None] = ts()
+    done_at: Mapped[datetime | None] = ts()
+
+
+class PracticeGoal(Base, Stamped):
+    __tablename__ = "practice_goals"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    target_on: Mapped[date | None] = mapped_column(Date)
+    progress: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    __table_args__ = (CheckConstraint("progress between 0 and 100", name="ck_practice_goals_progress"),)
+
+
+class PracticeSlot(Base):
+    """The weekly practice plan. The daily job reminds the member on these days."""
+    __tablename__ = "practice_slots"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    weekday: Mapped[int] = mapped_column(Integer)  # 0 = Monday
+    minutes: Mapped[int] = mapped_column(Integer)
+    focus: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    __table_args__ = (CheckConstraint("weekday between 0 and 6 and minutes between 5 and 300", name="ck_practice_slots_values"),)
+
+
+class PracticeSession(Base):
+    __tablename__ = "practice_sessions"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    practised_on: Mapped[date] = mapped_column(Date)
+    minutes: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("minutes between 1 and 600", name="ck_practice_sessions_minutes"),)
+
+
+class Quiz(Base, Stamped):
+    __tablename__ = "quizzes"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    category: Mapped[str] = mapped_column(String(20), default="theory", server_default="theory")
+    level: Mapped[str] = mapped_column(String(10), default="easy", server_default="easy")
+    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    questions: Mapped[list[QuizQuestion]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="QuizQuestion.position")
+
+
+class QuizQuestion(Base):
+    __tablename__ = "quiz_questions"
+    id: Mapped[uuid.UUID] = pk()
+    quiz_id: Mapped[uuid.UUID] = fk("quizzes.id", "CASCADE", False, index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[str] = mapped_column(String(10))  # choice | truefalse | short
+    prompt: Mapped[str] = mapped_column(String(500))
+    options: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    answers: Mapped[list[str]] = mapped_column(JSONB)  # accepted answers; never sent before the quiz is handed in
+    explanation: Mapped[str] = mapped_column(String(800), default="", server_default="")
+
+
+class QuizAttempt(Base):
+    __tablename__ = "quiz_attempts"
+    id: Mapped[uuid.UUID] = pk()
+    quiz_id: Mapped[uuid.UUID] = fk("quizzes.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    score: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RehearsalItem(Base):
+    """One line of the Maestro's rehearsal plan."""
+    __tablename__ = "rehearsal_items"
+    id: Mapped[uuid.UUID] = pk()
+    event_id: Mapped[uuid.UUID] = fk("events.id", "CASCADE", False, index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    minutes: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(200))
+    song_id: Mapped[uuid.UUID | None] = fk("songs.id")
+    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
+    instructions: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+
+
+class RehearsalReview(Base, Stamped):
+    __tablename__ = "rehearsal_reviews"
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    objectives: Mapped[str] = mapped_column(Text, default="", server_default="")
+    went_well: Mapped[str] = mapped_column(Text, default="", server_default="")
+    to_improve: Mapped[str] = mapped_column(Text, default="", server_default="")
+    next_steps: Mapped[str] = mapped_column(Text, default="", server_default="")
+    share_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    updated_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+class MusicFeedback(Base):
+    """Personal feedback from the Maestro. Only the member and music leaders can read it."""
+    __tablename__ = "music_feedback"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    author_id: Mapped[uuid.UUID | None] = fk("users.id")
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- languages
+class Translation(Base, Stamped):
+    """The English text is the key. When it is edited, its translation no longer matches and is listed as missing."""
+    __tablename__ = "translations"
+    lang: Mapped[str] = mapped_column(String(2), primary_key=True)
+    source_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10), index=True)  # content | interface
+    source: Mapped[str] = mapped_column(Text)
+    target: Mapped[str] = mapped_column(Text)
+    updated_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("lang in ('fr','rw','sw')", name="ck_translations_lang"),)
 
 
 # ---------------------------------------------------------------- finance

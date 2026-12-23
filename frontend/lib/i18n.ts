@@ -1,5 +1,5 @@
 /** Interface words in four languages, in the order English, Kinyarwanda, French, Kiswahili.
- *  A fluent speaker should review each translation. Page texts written in the dashboard are not translated. */
+ *  A fluent speaker should review each translation. Leaders correct them in the dashboard, under Languages. */
 export const LANGS = { en: 'English', rw: 'Kinyarwanda', fr: 'Français', sw: 'Kiswahili' } as const;
 export type Lang = keyof typeof LANGS;
 
@@ -81,3 +81,29 @@ export type Word = keyof typeof W;
 const order: Lang[] = ['en', 'rw', 'fr', 'sw'];
 export const translate = (lang: Lang) => (k: Word) => W[k][order.indexOf(lang)] || W[k][0];
 export const asLang = (v?: string): Lang => (v && v in LANGS ? (v as Lang) : 'en');
+
+/* ---------- all other interface texts: the English sentence is the key ---------- */
+export type Words = Record<string, string>;
+export type Tx = ((en: string, ...values: unknown[]) => string) & { lang: Lang };
+/** Messages from the server that carry a name or a number inside. */
+const PATTERNS = ['{0} is waiting for review.', "Today is {0}'s birthday", 'Happy birthday, {0}!', 'You are responsible for decision {0}', 'You joined the committee {0}', 'Written by {0}', 'From {0}', 'Due {0}', 'The AI service is not available. {0}',
+  'This picture is too large. The longest side can be {0} pixels.', 'You cannot give the role {0}, because it can do more than you can.', '{0} sign-in is not set up yet.', '{0} waiting', 'Show: {0}', '{0} was approved', '{0} was returned', '{0} was voided']
+  .map((en) => [en, new RegExp('^' + en.split('{0}').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+)') + '$', 's')] as const);
+
+export function makeTx(lang: Lang, words: Words): Tx {
+  const lookup = (en: string) => {
+    if (lang === 'en' || words[en]) return words[en] ?? en;
+    for (const [k, re] of PATTERNS) {
+      const m = re.exec(en);
+      if (m && words[k]) return words[k].replace('{0}', () => words[m[1]] ?? m[1]);
+    }
+    return en;
+  };
+  const f = (en: string, ...v: unknown[]) => {
+    const s = typeof en === 'string' ? lookup(en) : en;
+    return v.length ? s.replace(/\{(\d)\}/g, (_, i) => String(v[+i] ?? '')) : s;
+  };
+  return Object.assign(f, { lang });
+}
+const LOAD: Record<string, () => Promise<{ default: unknown }>> = { fr: () => import('./locales/fr.json'), rw: () => import('./locales/rw.json'), sw: () => import('./locales/sw.json') };
+export const loadWords = async (lang: string): Promise<Words> => (LOAD[lang] ? ((await LOAD[lang]()).default as Words) : {});

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { CircleCheck, Download } from 'lucide-react';
-import { Modal, useSite, useT } from './ui';
+import { Modal, useSite, useT, useTx } from './ui';
 
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 let saved: PromptEvent | null = null;
@@ -22,7 +22,7 @@ export function PwaBoot() {
   return null;
 }
 
-export function InstallCard() {
+export function InstallCard() { const tx = useTx();
   const { footer } = useSite().site;
   const t = useT();
   const [, redraw] = useState(0);
@@ -46,15 +46,15 @@ export function InstallCard() {
   return (
     <section aria-label={footer.install_title} className="rounded-xl border-2 border-gold p-4 text-center">
       <h2 className="flex items-center justify-center gap-2 font-sans text-base font-bold text-gold"><Download size={20} className="shrink-0" aria-hidden />{footer.install_title}</h2>
-      {inApp || justInstalled ? <p className="mt-3 flex items-center justify-center gap-2 text-sm"><CircleCheck size={18} aria-hidden />{inApp ? 'You are using the CIMS app.' : 'CIMS is installed. Open it from your home screen or apps list.'}</p> : <>
+      {inApp || justInstalled ? <p className="mt-3 flex items-center justify-center gap-2 text-sm"><CircleCheck size={18} aria-hidden />{inApp ? tx('You are using the CIMS app.') : tx('CIMS is installed. Open it from your home screen or apps list.')}</p> : <>
         <p className="my-3 text-sm text-white/85">{footer.install_text}</p>
         <button type="button" onClick={install} className="btn-gold w-full rounded-lg"><Download size={19} aria-hidden />{t('install')}</button></>}
       <Modal open={help} onClose={() => setHelp(false)} title={t('install')}>
         <div className="prose text-left">
-          {ios ? <ol><li>Open this website in <strong>Safari</strong>.</li><li>Tap the <strong>Share</strong> button.</li><li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol> : <>
-            <p>Your browser has not offered a direct installation. You can do it from its menu:</p>
-            <ul><li><strong>Chrome or Edge on a computer:</strong> choose the install icon at the right side of the address bar.</li><li><strong>Chrome on Android:</strong> open the menu (three dots) and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li><li><strong>iPhone or iPad:</strong> open the site in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li><li><strong>Firefox on a computer:</strong> use Chrome or Edge to install.</li></ul>
-            <p>If CIMS is already installed, open it from your apps list.</p></>}
+          {ios ? <ol><li>{tx('Open this website in')}{' '}<strong>{tx('Safari')}</strong>.</li><li>{tx('Tap the')}{' '}<strong>{tx('Share')}</strong>.</li><li>{tx('Choose')}{' '}<strong>{tx('Add to Home Screen')}</strong>, {tx('then')}{' '}<strong>{tx('Add')}</strong>.</li></ol> : <>
+            <p>{tx('Your browser has not offered a direct installation. You can do it from its menu:')}</p>
+            <ul><li><strong>{tx('Chrome or Edge on a computer:')}</strong> {tx('choose the install icon at the right side of the address bar.')}</li><li><strong>{tx('Chrome on Android:')}</strong> {tx('open the menu (three dots) and choose')}{' '}<strong>{tx('Install app')}</strong>{' '}{tx('or')}{' '}<strong>{tx('Add to Home screen')}</strong>.</li><li><strong>{tx('iPhone or iPad:')}</strong> {tx('open the site in Safari, tap')}{' '}<strong>{tx('Share')}</strong>, {tx('then')}{' '}<strong>{tx('Add to Home Screen')}</strong>.</li><li><strong>{tx('Firefox on a computer:')}</strong> {tx('use Chrome or Edge to install.')}</li></ul>
+            <p>{tx('If CIMS is already installed, open it from your apps list.')}</p></>}
         </div>
       </Modal>
     </section>

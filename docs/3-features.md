@@ -1,10 +1,13 @@
 # Feature register
 
-**Tested** means automatic tests or a browser walkthrough passed on a real PostgreSQL database. Nothing has been tested on your live Vercel, Neon, email, Google, Microsoft or AI accounts, because they do not exist yet.
+**Tested** means automatic tests or a browser walkthrough passed on a real PostgreSQL database. On your live website only the homepage and the server check were opened. Email, Google, Microsoft and AI services were tested with simulated answers, not with your real accounts. The complete list of requirements is in `6-requirements-checklist.md`.
 
 | Feature | Phase | Status | Needs |
 | --- | --- | --- | --- |
-| Website, menus, search, 4 interface languages, light and dark | 1 | Tested | Review of translations |
+| Website, menus, search | 1 | Tested | |
+| English, French, Kinyarwanda and Kiswahili on every screen, in the first website texts and in the most important emails | 1 | Tested | Review by fluent speakers |
+| Leaders correct translations in the dashboard, with an AI suggestion | 1 | Tested; AI simulated | API key for suggestions |
+| Five themes (light, dark, candlelight, high contrast, same as device), standard theme, 7 colour pairs for the Church year | 1 | Tested | |
 | Moving banner with editable pictures, titles, captions, buttons, order | 1 | Tested | |
 | Logo, colours, sign-in and registration pictures and texts | 1 | Tested | |
 | Pages, news, leadership, questions and answers | 1 | Tested | Real choir history and leaders |
@@ -25,13 +28,15 @@
 | Finance: income, expenses, receipts, approval, budget, export | 4 | Tested | Receipts are photos; PDF receipts are planned |
 | Notifications in the app, next-day reminders | 2 | Implemented; notifications tested | |
 | Song list, YouTube video list (by link) | 3 | Implemented | |
+| Learning materials for all voices or one family: lessons, sheet music, recordings, lyrics, exercises, videos | 3 | Tested | Permission for each work |
+| Personal goals, weekly practice plan, reminders, practice history | 3 | Tested | Daily job online |
+| Quizzes with three question types, results and AI draft questions | 3 | Tested; AI simulated | API key for drafts |
+| Rehearsal plan, evaluation after the rehearsal, feedback and progress of members | 3 | Tested | |
 | Alumni registration, approval, directory with consent | 5 | Tested | |
 | AI services in the dashboard, website assistant, 10 assistants, limits | 6 | Implemented; tested with simulated answers | API key |
 
 ## Planned, not in this version
 
-- **Phase 2:** family practice resources
-- **Phase 3:** sheet music and recordings for members, SATB lessons, practice planner, quizzes, evaluations
 - **Phase 4:** inventory, document centre with approvals, welfare, recognition, polls and surveys
 - **Phase 5:** alumni dashboard, mentorship matching, history timeline, certificates, leadership handover
 - **Phase 6:** remaining AI assistants (documents, reports, feedback analysis, history)

@@ -1,4 +1,4 @@
-# Move from the first version to this one
+# Move from an older version to this one
 
 Your members, pictures and texts stay. Make a backup first (see the deployment guide, section 8).
 

@@ -62,7 +62,7 @@ Put the client IDs and secrets in the server project and deploy again. The butto
 
 ## 7. Daily job
 
-`backend/vercel.json` runs birthdays, activity reminders and task reminders at 04:00 UTC, which is 06:00 in Kigali. On Vercel's Hobby plan a job runs at most once a day, at any minute of that hour. If a run is missed, open **Birthday greetings > Run now**. It never greets the same person twice in a year.
+`backend/vercel.json` runs birthdays, activity, task and practice reminders at 04:00 UTC, which is 06:00 in Kigali. On Vercel's Hobby plan a job runs at most once a day, at any minute of that hour. If a run is missed, open **Birthday greetings > Run now**. It never greets the same person twice in a year.
 
 ## 8. Backup, restore and rollback
 

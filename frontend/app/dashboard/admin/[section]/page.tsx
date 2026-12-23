@@ -2,23 +2,24 @@
 import { useParams } from 'next/navigation';
 import type { ComponentType } from 'react';
 import { RES } from '@/components/admin/config';
+import { Languages } from '@/components/admin/languages';
 import { Members, Staff } from '@/components/admin/people';
 import { Resource } from '@/components/admin/resource';
 import { Activity, AISettings, Design, EventsAdmin, Greetings, MediaLibrary, Messages, Reports, System } from '@/components/admin/sections';
 import { useUser } from '@/components/session';
-import { Notice } from '@/components/ui';
+import { Notice, useTx } from '@/components/ui';
 
 const PAGES: Record<string, [string, ComponentType]> = {
   design: ['content.manage', Design], media: ['media.manage', MediaLibrary], members: ['members.view', Members], users: ['users.manage', Staff], messages: ['submissions.manage', Messages], reports: ['reports.view', Reports],
-  events: ['events.manage', EventsAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings],
+  events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings],
 };
 const NEED: Record<string, string> = { pages: 'content.manage', news: 'content.manage', faqs: 'content.manage', leaders: 'content.manage', songs: 'music.manage', videos: 'music.manage', families: 'families.manage', alumni: 'alumni.manage' };
 
-export default function Section() {
+export default function Section() { const tx = useTx();
   const { section } = useParams<{ section: string }>(); const { can } = useUser();
   const need = PAGES[section]?.[0] ?? NEED[section];
-  if (!need) return <Notice kind="bad">This page does not exist.</Notice>;
-  if (!can(need)) return <Notice kind="bad">Your role does not allow this page. An Admin or the President can change your role.</Notice>;
+  if (!need) return <Notice kind="bad">{tx('This page does not exist.')}</Notice>;
+  if (!can(need)) return <Notice kind="bad">{tx('Your role does not allow this page. An Admin or the President can change your role.')}</Notice>;
   if (PAGES[section]) { const C = PAGES[section][1]; return <C />; }
   return <Resource key={section} r={RES[section]} />;
 }

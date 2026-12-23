@@ -4,8 +4,8 @@ import { cookies } from 'next/headers';
 import type { CSSProperties, ReactNode } from 'react';
 import { PwaBoot } from '@/components/pwa';
 import { SiteProvider } from '@/components/ui';
-import { asLang } from '@/lib/i18n';
-import { getSite } from '@/lib/server';
+import { asTheme } from '@/lib/themes';
+import { getLang, getSite, getWords } from '@/lib/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { identity: i } = await getSite();
@@ -21,10 +21,10 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function Root({ children }: { children: ReactNode }) {
   const [site, jar] = [await getSite(), await cookies()];
-  const lang = asLang(jar.get('cims_lang')?.value);
+  const [lang, words] = [await getLang(), await getWords()];
   return (
-    <html lang={lang} data-theme={jar.get('cims_theme')?.value === 'dark' ? 'dark' : 'light'} style={{ '--navy': site.identity.navy, '--gold': site.identity.gold } as CSSProperties} suppressHydrationWarning>
-      <body><SiteProvider value={{ site, lang }}><PwaBoot />{children}</SiteProvider></body>
+    <html lang={lang} data-theme={asTheme(jar.get('cims_theme')?.value, site.identity.default_theme)} style={{ '--navy': site.identity.navy, '--gold': site.identity.gold } as CSSProperties} suppressHydrationWarning>
+      <body><SiteProvider site={site} lang={lang} words={words}><PwaBoot />{children}</SiteProvider></body>
     </html>
   );
 }

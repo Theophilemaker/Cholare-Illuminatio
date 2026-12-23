@@ -38,6 +38,7 @@ class Identity(In):
     logo_id: UUID | None = None
     navy: Color = "#071C46"
     gold: Color = "#F5B51B"
+    default_theme: Literal["light", "dark", "candle", "contrast", "auto"] = "light"
 
 
 class LoginPage(In):

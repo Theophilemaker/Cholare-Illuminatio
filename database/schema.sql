@@ -802,5 +802,222 @@ CREATE TABLE stored_files (
 
 UPDATE alembic_version SET version_num='0003' WHERE alembic_version.version_num = '0002';
 
+-- Running upgrade 0003 -> 0004
+
+CREATE TABLE music_feedback (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    author_id UUID, 
+    text TEXT NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_music_feedback PRIMARY KEY (id), 
+    CONSTRAINT fk_music_feedback_author_id FOREIGN KEY(author_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_music_feedback_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_music_feedback_user_id ON music_feedback (user_id);
+
+CREATE TABLE music_resources (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    body TEXT DEFAULT '' NOT NULL, 
+    objectives TEXT DEFAULT '' NOT NULL, 
+    topic VARCHAR(20) DEFAULT 'song' NOT NULL, 
+    level VARCHAR(10) DEFAULT 'easy' NOT NULL, 
+    song_id UUID, 
+    family_id UUID, 
+    youtube_id VARCHAR(20) DEFAULT '' NOT NULL, 
+    is_assigned BOOLEAN DEFAULT false NOT NULL, 
+    due_on DATE, 
+    rights_note VARCHAR(300) DEFAULT '' NOT NULL, 
+    is_published BOOLEAN DEFAULT false NOT NULL, 
+    file_backend VARCHAR(20) DEFAULT '' NOT NULL, 
+    file_key VARCHAR(300) DEFAULT '' NOT NULL, 
+    file_name VARCHAR(200) DEFAULT '' NOT NULL, 
+    file_mime VARCHAR(60) DEFAULT '' NOT NULL, 
+    file_size INTEGER DEFAULT '0' NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_music_resources PRIMARY KEY (id), 
+    CONSTRAINT ck_music_resources_kind CHECK (kind in ('sheet','audio','lyrics','video','lesson','exercise')), 
+    CONSTRAINT ck_music_resources_level CHECK (level in ('easy','medium','hard')), 
+    CONSTRAINT fk_music_resources_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_music_resources_family_id FOREIGN KEY(family_id) REFERENCES choir_families (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_music_resources_song_id FOREIGN KEY(song_id) REFERENCES songs (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_music_resources_family_id ON music_resources (family_id);
+
+CREATE INDEX ix_music_resources_kind ON music_resources (kind);
+
+CREATE INDEX ix_music_resources_song_id ON music_resources (song_id);
+
+CREATE TABLE practice_goals (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    target_on DATE, 
+    progress INTEGER DEFAULT '0' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_practice_goals PRIMARY KEY (id), 
+    CONSTRAINT ck_practice_goals_progress CHECK (progress between 0 and 100), 
+    CONSTRAINT fk_practice_goals_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_practice_goals_user_id ON practice_goals (user_id);
+
+CREATE TABLE practice_sessions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    practised_on DATE NOT NULL, 
+    minutes INTEGER NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_practice_sessions PRIMARY KEY (id), 
+    CONSTRAINT ck_practice_sessions_minutes CHECK (minutes between 1 and 600), 
+    CONSTRAINT fk_practice_sessions_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_practice_sessions_user_id ON practice_sessions (user_id);
+
+CREATE TABLE practice_slots (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    weekday INTEGER NOT NULL, 
+    minutes INTEGER NOT NULL, 
+    focus VARCHAR(200) DEFAULT '' NOT NULL, 
+    CONSTRAINT pk_practice_slots PRIMARY KEY (id), 
+    CONSTRAINT ck_practice_slots_values CHECK (weekday between 0 and 6 and minutes between 5 and 300), 
+    CONSTRAINT fk_practice_slots_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_practice_slots_user_id ON practice_slots (user_id);
+
+CREATE TABLE quizzes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    category VARCHAR(20) DEFAULT 'theory' NOT NULL, 
+    level VARCHAR(10) DEFAULT 'easy' NOT NULL, 
+    family_id UUID, 
+    is_published BOOLEAN DEFAULT false NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_quizzes PRIMARY KEY (id), 
+    CONSTRAINT fk_quizzes_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_quizzes_family_id FOREIGN KEY(family_id) REFERENCES choir_families (id) ON DELETE SET NULL
+);
+
+CREATE TABLE rehearsal_items (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    event_id UUID NOT NULL, 
+    position INTEGER NOT NULL, 
+    minutes INTEGER NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    song_id UUID, 
+    family_id UUID, 
+    instructions VARCHAR(1000) DEFAULT '' NOT NULL, 
+    CONSTRAINT pk_rehearsal_items PRIMARY KEY (id), 
+    CONSTRAINT fk_rehearsal_items_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_rehearsal_items_family_id FOREIGN KEY(family_id) REFERENCES choir_families (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_rehearsal_items_song_id FOREIGN KEY(song_id) REFERENCES songs (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_rehearsal_items_event_id ON rehearsal_items (event_id);
+
+CREATE TABLE rehearsal_reviews (
+    event_id UUID NOT NULL, 
+    objectives TEXT DEFAULT '' NOT NULL, 
+    went_well TEXT DEFAULT '' NOT NULL, 
+    to_improve TEXT DEFAULT '' NOT NULL, 
+    next_steps TEXT DEFAULT '' NOT NULL, 
+    share_review BOOLEAN DEFAULT false NOT NULL, 
+    updated_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_rehearsal_reviews PRIMARY KEY (event_id), 
+    CONSTRAINT fk_rehearsal_reviews_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_rehearsal_reviews_updated_by FOREIGN KEY(updated_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE translations (
+    lang VARCHAR(2) NOT NULL, 
+    source_hash VARCHAR(64) NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    source TEXT NOT NULL, 
+    target TEXT NOT NULL, 
+    updated_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_translations PRIMARY KEY (lang, source_hash), 
+    CONSTRAINT ck_translations_lang CHECK (lang in ('fr','rw','sw')), 
+    CONSTRAINT fk_translations_updated_by FOREIGN KEY(updated_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_translations_kind ON translations (kind);
+
+CREATE TABLE quiz_attempts (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    quiz_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    score INTEGER NOT NULL, 
+    total INTEGER NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_quiz_attempts PRIMARY KEY (id), 
+    CONSTRAINT fk_quiz_attempts_quiz_id FOREIGN KEY(quiz_id) REFERENCES quizzes (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_quiz_attempts_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_quiz_attempts_quiz_id ON quiz_attempts (quiz_id);
+
+CREATE INDEX ix_quiz_attempts_user_id ON quiz_attempts (user_id);
+
+CREATE TABLE quiz_questions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    quiz_id UUID NOT NULL, 
+    position INTEGER NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    prompt VARCHAR(500) NOT NULL, 
+    options JSONB DEFAULT '[]' NOT NULL, 
+    answers JSONB NOT NULL, 
+    explanation VARCHAR(800) DEFAULT '' NOT NULL, 
+    CONSTRAINT pk_quiz_questions PRIMARY KEY (id), 
+    CONSTRAINT fk_quiz_questions_quiz_id FOREIGN KEY(quiz_id) REFERENCES quizzes (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_quiz_questions_quiz_id ON quiz_questions (quiz_id);
+
+CREATE TABLE resource_use (
+    resource_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    opened INTEGER DEFAULT '0' NOT NULL, 
+    last_opened_at TIMESTAMP WITH TIME ZONE, 
+    done_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_resource_use PRIMARY KEY (resource_id, user_id), 
+    CONSTRAINT fk_resource_use_resource_id FOREIGN KEY(resource_id) REFERENCES music_resources (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_resource_use_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_resource_use_user_id ON resource_use (user_id);
+
+ALTER TABLE users ADD COLUMN language VARCHAR(2) DEFAULT 'en' NOT NULL;
+
+insert into role_permissions (role_code, permission) select code, 'music.teach' from roles where code = 'maestro' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'translations.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'translations.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+update pages set body = replace(body, 'The member library arrives in a later phase.', 'Members find them under **Music learning** in their dashboard.') where body like '%' || 'The member library arrives in a later phase.' || '%';
+
+update pages set body = replace(body, 'Learning paths, practice plans and quizzes are planned for a later phase.', 'In their dashboard they find lessons, a practice planner, quizzes and feedback from the Maestro.') where body like '%' || 'Learning paths, practice plans and quizzes are planned for a later phase.' || '%';
+
+UPDATE alembic_version SET version_num='0004' WHERE alembic_version.version_num = '0003';
+
 COMMIT;
 

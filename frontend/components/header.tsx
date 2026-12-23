@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Mail, MapPin, Menu, Phone, Search, UserRound, Users, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { NAV, type NavItem } from '@/lib/nav';
-import { LangSelect, ThemeToggle } from './controls';
-import { Logo, useSite, useT } from './ui';
+import { LangSelect, ThemeSelect } from './controls';
+import { Logo, useSite, useT, useTx } from './ui';
 
 const isIn = (item: NavItem, path: string) => item.href === path || (item.href !== '/' && path.startsWith('/' + item.href.split('/')[1])) && !(item.key === 'media' && path.startsWith('/activities'));
 
@@ -42,7 +42,7 @@ function Drop({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
-function Drawer({ open, onClose, signedIn }: { open: boolean; onClose: () => void; signedIn: boolean }) {
+function Drawer({ open, onClose, signedIn }: { open: boolean; onClose: () => void; signedIn: boolean }) { const tx = useTx();
   const t = useT();
   const path = usePathname();
   const ref = useRef<HTMLDialogElement>(null);
@@ -51,7 +51,7 @@ function Drawer({ open, onClose, signedIn }: { open: boolean; onClose: () => voi
   return (
     <dialog ref={ref} aria-label={t('menu')} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} className="m-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-navy p-0 text-white">
       <div className="flex min-h-full flex-col gap-4 p-5">
-        <div className="flex items-center justify-between"><LangSelect /><ThemeToggle /><button type="button" onClick={onClose} aria-label="Close" className="grid size-11 place-items-center rounded-full hover:bg-white/12"><X /></button></div>
+        <div className="flex items-center justify-between"><LangSelect /><ThemeSelect /><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-white/12"><X /></button></div>
         <SearchBox />
         <nav aria-label={t('menu')}><ul>
           {NAV.map((n) => <li key={n.key} className="border-b border-white/15">{n.children ? (
@@ -66,7 +66,7 @@ function Drawer({ open, onClose, signedIn }: { open: boolean; onClose: () => voi
   );
 }
 
-export function Header() {
+export function Header() { const tx = useTx();
   const { site, lang } = useSite();
   const t = useT();
   const path = usePathname();
@@ -77,13 +77,13 @@ export function Header() {
   const long = lang !== 'en'; // longer words need a wider screen before the full menu fits
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:bg-gold focus:px-4 focus:py-2 focus:text-navy">Skip to content</a>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:bg-gold focus:px-4 focus:py-2 focus:text-navy">{tx('Skip to content')}</a>
       <div className="hidden bg-navy text-white xl:block">
-        <div className="wrap flex h-12 items-center gap-6 text-sm">
+        <div className="wrap flex h-12 items-center gap-5 whitespace-nowrap text-sm">
           {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-2 hover:underline"><Mail size={17} className="text-gold" aria-hidden />{c.email}</a>}
           {c.phone && <a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`} className="flex items-center gap-2 hover:underline"><Phone size={17} className="text-gold" aria-hidden />{c.phone}</a>}
-          {c.location && <span className="flex items-center gap-2"><MapPin size={17} className="text-gold" aria-hidden />{c.location}</span>}
-          <div className="ml-auto flex items-center gap-5"><LangSelect /><ThemeToggle /><SearchBox className="w-52" />
+          {c.location && <span className="hidden items-center gap-2 min-[1400px]:flex"><MapPin size={17} className="text-gold" aria-hidden />{c.location}</span>}
+          <div className="ml-auto flex items-center gap-5"><LangSelect /><ThemeSelect /><SearchBox className="w-44 min-[1400px]:w-52" />
             <Link href={signedIn ? '/dashboard' : '/login'} className="btn-gold btn-sm"><UserRound size={17} aria-hidden />{t(signedIn ? 'dashboard' : 'login')}</Link></div>
         </div>
       </div>

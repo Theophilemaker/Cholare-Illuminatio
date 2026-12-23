@@ -15,8 +15,10 @@ from ...core.db import get_db
 from ...core.deps import audit, current_user, is_member, jsonable, member, now, permissions_of, require
 from ...models import User
 from ...services.emailer import send
+from ...services.localize import in_language
 from ...services.notify import active_members, notify
 from ...services.site import get_group, local_now
+from ...services.texts import say
 
 router = APIRouter(tags=["Birthdays"])
 
@@ -61,7 +63,7 @@ def run_birthdays(db: Session) -> dict:
         if not p or not p.date_of_birth or celebrated_on(p.date_of_birth, today.year, cfg.leap_day_policy) != today:
             continue
         name = p.preferred_name or u.full_name.split(" ")[0]
-        greeting = random.choice(templates).replace("{name}", name)
+        greeting = in_language(db, random.choice(templates), u.language).replace("{name}", name)
         public = p.birthday_visibility == "choir"
         # The unique (user, year) rule decides who goes on: a repeated or parallel run inserts nothing and stops here.
         new = db.execute(insert(m.BirthdayCelebration).values(user_id=u.id, year=today.year, greeting=greeting, announced=public)
@@ -74,7 +76,7 @@ def run_birthdays(db: Session) -> dict:
             announced += notify(db, [x for x in people if x.id != u.id], f"Today is {u.full_name}'s birthday", "Celebrate with us!", "/dashboard/birthdays")
         db.commit()
         done += 1
-        if cfg.birthday_emails and send(db, u.email, "birthday", f"Happy birthday, {name}!", [greeting, ident.motto]) == "accepted":
+        if cfg.birthday_emails and send(db, u.email, "birthday", say(u.language, "birthday", name=name), [greeting, ident.motto]) == "accepted":
             emailed += 1
     return {"celebrated": done, "emails_accepted": emailed, "choir_notices": announced}
 
@@ -97,6 +99,16 @@ def remind_tasks(db: Session) -> int:
     return sent
 
 
+def remind_practice(db: Session) -> int:
+    today, sent = local_now(db).date(), 0
+    people = {u.id: u for u in active_members(db)}
+    for s in db.scalars(select(m.PracticeSlot).where(m.PracticeSlot.weekday == today.weekday())):
+        if s.user_id in people and once(db, f"job:practice:{s.id}:{today}"):
+            sent += notify(db, [people[s.user_id]], "Practice today", f"{s.minutes} min. {s.focus}".strip(), "/dashboard/music")
+            db.commit()
+    return sent
+
+
 def run_daily(db: Session, trigger: str) -> dict:
     status, detail = "ok", {}
     try:
@@ -114,6 +126,7 @@ def run_daily(db: Session, trigger: str) -> dict:
                 db.commit()
         detail["reminders"] = sent
         detail["task_reminders"] = remind_tasks(db)
+        detail["practice_reminders"] = remind_practice(db)
         for t, col, keep in ((m.LoginSession, m.LoginSession.expires_at, 0), (m.OneTimeToken, m.OneTimeToken.expires_at, 7), (m.RateLimit, m.RateLimit.window_start, 7)):
             db.execute(delete(t).where(col < now() - timedelta(days=keep)))
     except Exception as e:  # the failure is recorded so that a leader can see it and run the job again

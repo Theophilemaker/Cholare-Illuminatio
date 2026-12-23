@@ -21,6 +21,7 @@ from ...core.security import hash_password
 from ...models import User
 from ...services.accounts import end_sessions, full_access_count, give_role, send_verification, user_out
 from ...services.emailer import send
+from ...services.texts import say
 from ...services.notify import notify
 from ...services.site import local_now
 from .site import read_upload, store
@@ -34,6 +35,7 @@ class ProfileIn(BaseModel):
     full_name: str = Field(min_length=3, max_length=120)
     phone: str = Field(default="", max_length=30, pattern=r"^(|\+?[0-9 ()\-]{7,30})$")
     email_updates: bool = False
+    language: Literal["en", "rw", "fr", "sw"] = "en"
     preferred_name: str = Field(default="", max_length=80)
     date_of_birth: date | None = None
     birthday_visibility: Literal["choir", "leadership", "private"] = "private"
@@ -73,7 +75,7 @@ class ProfileIn(BaseModel):
         return self
 
 
-USER_FIELDS = ("full_name", "phone", "email_updates")
+USER_FIELDS = ("full_name", "phone", "email_updates", "language")
 
 
 def completion(u: User) -> dict:
@@ -245,14 +247,11 @@ def decide(uid: UUID, body: DecisionIn, request: Request, actor: User = Depends(
             last = db.scalar(select(func.max(User.membership_number)).where(User.membership_number.like(f"CI-{year}-%")))
             u.membership_number = f"CI-{year}-{(int(last.rsplit('-', 1)[1]) if last else 0) + 1:04d}"
     db.add(m.MembershipEvent(user_id=u.id, actor_id=actor.id, from_status=old, to_status=body.decision, note=body.note))
-    texts = {"approved": ("Welcome to Chorale Illuminatio!", "Your membership is approved. Your member area is open."),
-             "rejected": ("About your membership application", "Your application was not accepted this time."),
-             "info_requested": ("We need a little more information", "Please update your profile so we can continue with your application.")}
-    title, line = texts[body.decision]
+    title, line = say(u.language, body.decision + ".title"), say(u.language, body.decision)
     notify(db, [u], title, " ".join(x for x in (line, body.note) if x), "/dashboard/profile" if body.decision == "info_requested" else "/dashboard")
     audit(db, actor, f"member.{body.decision}", "user", u.id, u.full_name, before={"membership_status": old}, after={"membership_status": body.decision}, request=request)
     db.commit()
-    status = send(db, u.email, "membership", title, [f"Hello {u.full_name},", line] + ([body.note] if body.note else []), ("Open CIMS", get_settings().app_url + "/dashboard"))
+    status = send(db, u.email, "membership", title, [say(u.language, "hello", name=u.full_name), line] + ([body.note] if body.note else []), (say(u.language, "open"), get_settings().app_url + "/dashboard"))
     return {"user": user_out(u), "email_status": status}
 
 

@@ -1,3 +1,4 @@
+import { getTx } from '@/lib/server';
 import Link from 'next/link';
 import { CalendarDays, MapPin } from 'lucide-react';
 import { day, when } from '@/lib/format';
@@ -5,20 +6,20 @@ import type { EventItem, Family, LeaderItem, Media, NewsItem, VideoItem } from '
 import { Badge, Pic } from './ui';
 import { VideoCard } from './video';
 
-export const EventRow = ({ e, tz }: { e: EventItem; tz: string }) => (
+export const EventRow = async ({ e, tz }: { e: EventItem; tz: string }) => { const tx = await getTx(); return (
   <article className="flex gap-4 border-b border-line py-5 last:border-0">
-    <div className="grid h-20 w-16 shrink-0 content-center rounded-lg bg-navy text-center text-white"><span className="text-sm font-semibold text-gold">{when(e.starts_at, tz, { month: 'short' })}</span><span className="font-serif text-2xl leading-none">{when(e.starts_at, tz, { day: 'numeric' })}</span></div>
-    <div className="min-w-0"><h3 className="font-serif text-xl font-semibold"><Link href={`/activities/events/${e.id}`} className="hover:underline">{e.title}</Link> {e.status === 'cancelled' && <Badge kind="bad">Cancelled</Badge>}</h3>
-      <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-muted"><span className="flex items-center gap-1.5"><CalendarDays size={16} aria-hidden />{when(e.starts_at, tz)}</span>{e.venue && <span className="flex items-center gap-1.5"><MapPin size={16} aria-hidden />{e.venue}</span>}</p>
+    <div className="grid h-20 w-16 shrink-0 content-center rounded-lg bg-navy text-center text-white"><span className="text-sm font-semibold text-gold">{when(e.starts_at, tz, 'monthshort', tx.lang)}</span><span className="font-serif text-2xl leading-none">{when(e.starts_at, tz, 'daynumber')}</span></div>
+    <div className="min-w-0"><h3 className="font-serif text-xl font-semibold"><Link href={`/activities/events/${e.id}`} className="hover:underline">{e.title}</Link> {e.status === 'cancelled' && <Badge kind="bad">{tx('Cancelled')}</Badge>}</h3>
+      <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-muted"><span className="flex items-center gap-1.5"><CalendarDays size={16} aria-hidden />{when(e.starts_at, tz, 'full', tx.lang)}</span>{e.venue && <span className="flex items-center gap-1.5"><MapPin size={16} aria-hidden />{e.venue}</span>}</p>
       {e.summary && <p className="mt-1.5">{e.summary}</p>}</div>
   </article>
-);
-export const NewsRow = ({ n }: { n: NewsItem }) => (
+); };
+export const NewsRow = async ({ n }: { n: NewsItem }) => { const tx = await getTx(); return (
   <article className="flex gap-4 border-b border-line py-5 last:border-0">
     {n.image && <Pic media={n.image} sizes="160px" className="h-24 w-32 shrink-0 rounded-lg object-cover sm:w-40" />}
-    <div className="min-w-0"><h3 className="font-serif text-xl font-semibold"><Link href={`/news/${n.slug}`} className="hover:underline">{n.title}</Link></h3><p className="mt-0.5 text-sm text-muted">{day(n.published_on ?? n.created_at)}</p>{n.summary && <p className="mt-1.5">{n.summary}</p>}</div>
+    <div className="min-w-0"><h3 className="font-serif text-xl font-semibold"><Link href={`/news/${n.slug}`} className="hover:underline">{n.title}</Link></h3><p className="mt-0.5 text-sm text-muted">{day(n.published_on ?? n.created_at, tx.lang)}</p>{n.summary && <p className="mt-1.5">{n.summary}</p>}</div>
   </article>
-);
+); };
 export const Families = ({ items }: { items: Family[] }) => (
   <ul className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">{items.map((f) => (
     <li key={f.id} className="bg-card">{f.image && <Pic media={f.image} sizes="(min-width:1024px) 25vw, 50vw" className="aspect-[4/3] w-full object-cover" />}<div className="p-6"><h3 className="font-serif text-2xl font-semibold">{f.name}</h3><p className="mt-2 text-muted">{f.description}</p></div></li>))}</ul>

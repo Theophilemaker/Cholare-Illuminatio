@@ -8,6 +8,8 @@ Admin, President and Super Admin have exactly the same control. It cannot be red
 | Change the speed or movement of the banner | Design and banner > Homepage sections |
 | Change or delete the logo, name, motto or colours | Design and banner > Logo and colours |
 | Change the picture and words of the sign-in or registration page | Design and banner > Sign-in page or Registration page |
+| Choose the theme that new visitors see, or the colours of Advent, Lent, Easter and others | Design and banner > Logo and colours |
+| Correct a French, Kinyarwanda or Kiswahili text | Languages |
 | Hide or show a part of the homepage | Design and banner > Homepage sections |
 | Change phone, email, map or social links | Design and banner > Contact and social links |
 | Change the text of any page | Pages |
@@ -23,6 +25,23 @@ Admin, President and Super Admin have exactly the same control. It cannot be red
 - The chairperson of a committee can create tasks and meetings for that committee only. The Secretary, Vice President and full-control roles can do it for the whole choir. The Maestro can create tasks.
 - The person doing a task chooses **Ready to check**. The organiser then marks it as completed or sends it back.
 - Minutes stay hidden until a second leader approves them. Approved minutes are locked. Admin, President or Super Admin can open them again with a reason.
+
+## Languages
+
+CIMS comes with French, Kinyarwanda and Kiswahili translations. They were written by AI, so ask a fluent speaker to read them. Open **Languages**, choose the language, correct the text and save. It is live at once.
+
+When you write a new page or change an English text, open **Languages** and tick **Only missing**. Until you translate it, visitors see it in English. News and activities work the same way.
+
+## Music learning
+
+The Maestro, and the full-control roles, open **Music learning**:
+
+- **Library > Add material**: sheet music (PDF), practice recordings (MP3 is best), lyrics, exercises, videos and lessons, for all voices or one family. A file can be up to 4 MB. Tick **Give this to members as a lesson** to put it on their list with a due date.
+- **Quizzes**: write questions, or let AI suggest some and check them. A quiz that members have taken can be hidden, not deleted.
+- **Rehearsal plans**: the plan appears for members at once. The evaluation stays with music leaders until you share it.
+- **Progress of members**: lessons, practice minutes and quiz results. Goals and practice notes stay private.
+
+Share only music that the choir may use.
 
 ## Finance
 

@@ -5,13 +5,13 @@ import { Hero } from '@/components/hero';
 import { EventRow, Families, Gallery, Leaders, NewsRow, Videos } from '@/components/lists';
 import { NewsletterForm } from '@/components/forms';
 import { asLang, translate } from '@/lib/i18n';
-import { get, getSite } from '@/lib/server';
+import { get, getSite, getTx } from '@/lib/server';
 import type { EventItem, Family, LeaderItem, Media, NewsItem, Slide, VideoItem } from '@/lib/types';
 
 const ICONS: Record<string, LucideIcon> = { music: Music, users: Users, heart: HeartHandshake, trophy: Trophy, book: BookOpen, calendar: CalendarDays, star: Star, mic: Mic, church: Church, sparkles: Sparkles };
 type Home = { slides: Slide[]; events: EventItem[]; news: NewsItem[]; families: Family[]; leaders: LeaderItem[]; gallery: Media[]; videos: VideoItem[] };
 
-export default async function HomePage() {
+export default async function HomePage() { const tx = await getTx();
   const [site, d, jar] = [await getSite(), (await get<Home>('/site/home'))!, await cookies()];
   const t = translate(asLang(jar.get('cims_lang')?.value));
   const h = site.home;
@@ -24,12 +24,12 @@ export default async function HomePage() {
         return <li key={x.title} className="border-line px-3 text-center xl:border-r xl:last:border-0">{x.url ? <Link href={x.url} className="block rounded-lg py-1 hover:underline">{body}</Link> : body}</li>; })}</ul>}
     {(h.show_events || h.show_news) && <div className="wrap grid gap-6 pb-14 lg:grid-cols-[1fr_1.05fr_1fr]">
       {h.show_events && <section className="card flex flex-col overflow-hidden"><div className="flex items-center justify-between bg-navy px-5 py-2 text-white"><h2 className="flex items-center gap-2.5 font-sans text-lg font-bold text-white"><CalendarDays size={22} className="text-gold" aria-hidden />{t('upcoming')}</h2><Link href="/activities/events" className="flex min-h-11 items-center text-sm font-semibold hover:underline">{t('viewAll')}</Link></div>
-        <div className="px-5">{d.events.length ? d.events.slice(0, 2).map((e) => <EventRow key={e.id} e={e} tz={site.timezone} />) : <p className="py-10 text-center text-muted">New dates will appear here as soon as they are confirmed.</p>}</div></section>}
+        <div className="px-5">{d.events.length ? d.events.slice(0, 2).map((e) => <EventRow key={e.id} e={e} tz={site.timezone} />) : <p className="py-10 text-center text-muted">{tx('New dates will appear here as soon as they are confirmed.')}</p>}</div></section>}
       <section className="relative overflow-hidden rounded-xl bg-navy p-7 text-white"><div className="grid h-full gap-6 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-gold/70">
         <div className="sm:pr-6"><h2 className="flex items-center gap-2 whitespace-nowrap text-xl text-gold"><Target size={24} aria-hidden />{t('ourMission')}</h2><p className="mt-3 leading-relaxed">{h.mission}</p></div>
         <div className="sm:pl-6"><h2 className="flex items-center gap-2 whitespace-nowrap text-xl text-gold"><Eye size={24} aria-hidden />{t('ourVision')}</h2><p className="mt-3 leading-relaxed">{h.vision}</p></div></div></section>
       {h.show_news && <section className="card overflow-hidden"><div className="flex items-center justify-between border-b border-line px-5 py-2"><h2 className="font-sans text-lg font-bold">{t('latest')}</h2><Link href="/news" className="flex min-h-11 items-center text-sm font-semibold text-link hover:underline">{t('viewAll')}</Link></div>
-        <div className="px-5">{d.news.length ? d.news.slice(0, 2).map((n) => <NewsRow key={n.id} n={n} />) : <p className="py-10 text-center text-muted">The choir has not published news yet.</p>}</div></section>}
+        <div className="px-5">{d.news.length ? d.news.slice(0, 2).map((n) => <NewsRow key={n.id} n={n} />) : <p className="py-10 text-center text-muted">{tx('The choir has not published news yet.')}</p>}</div></section>}
     </div>}
     {h.show_intro && <section className="border-y border-line bg-card"><div className="wrap grid items-center gap-8 py-16 lg:grid-cols-[1.3fr_1fr] lg:gap-16">
       <div><h2 className="text-[clamp(2rem,3.4vw,3rem)] leading-tight">{h.intro_title}</h2><p className="mt-4 max-w-[60ch] text-lg leading-relaxed">{h.intro_text}</p><Link href="/about/our-story" className="btn-gold mt-6">{t('story')}<ArrowRight size={18} aria-hidden /></Link></div>
