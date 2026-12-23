@@ -1,0 +1,7 @@
+import Link from 'next/link';
+import { get } from '@/lib/server';
+export const metadata = { title: 'Sitemap' };
+export default async function SiteMap() {
+  const p = (await get<{ slug: string; title: string }[]>('/site/page-list'))!;
+  return <div className="wrap py-12"><h1 className="mb-6 text-4xl">Sitemap</h1><ul className="columns-1 sm:columns-2 lg:columns-3"><li><Link href="/" className="link inline-block py-2">Home</Link></li>{p.map((x) => <li key={x.slug}><Link href={'/' + x.slug} className="link inline-block py-2">{x.title}</Link></li>)}</ul></div>;
+}

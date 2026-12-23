@@ -1,0 +1,24 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..core.deps import is_member, permissions_of
+from ..models import Notification, User
+
+
+def notify(db: Session, users, title: str, body: str = "", url: str = "") -> int:
+    n = 0
+    for u in users:
+        db.add(Notification(user_id=u.id, title=title[:160], body=body, url=url))
+        n += 1
+    return n
+
+
+def users_with(db: Session, permission: str) -> list[User]:
+    return [u for u in db.scalars(select(User).where(User.account_status == "active")) if permission in permissions_of(u)]
+
+
+def active_members(db: Session, family_id=None) -> list[User]:
+    q = select(User).where(User.account_status == "active", User.membership_status == "approved")
+    if family_id:
+        q = q.where(User.family_id == family_id)
+    return [u for u in db.scalars(q) if is_member(u)]

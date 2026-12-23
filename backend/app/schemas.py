@@ -1,0 +1,294 @@
+"""Validation for everything that can be edited in the dashboard."""
+import re
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def _safe_url(v: str) -> str:
+    v = v.strip()
+    if v and not (re.match(r"^(https://|http://|mailto:|tel:|#)", v) or (v.startswith("/") and not v.startswith("//") and "\\" not in v)):
+        raise ValueError("Use a page address such as /join, or a full address that starts with https://")
+    return v
+
+
+Url = Annotated[str, Field(max_length=300), AfterValidator(_safe_url)]
+Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
+Pct = Annotated[int, Field(ge=0, le=100)]
+Slug = Annotated[str, Field(min_length=2, max_length=120, pattern=r"^[a-z0-9]+([-/][a-z0-9]+)*$")]
+
+
+def S(n: int, required: bool = False):
+    return Annotated[str, Field(max_length=n, min_length=1 if required else 0)]
+
+
+class In(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+# ---------------------------------------------------------------- site settings, one class per group
+class Identity(In):
+    name: S(80, True) = "Chorale Illuminatio"
+    motto: S(120) = "Cantabo Domino in vita mea"
+    phrase: S(120) = "Together in Song, Closer to God."
+    slogan: S(160) = "Sing in Faith. Grow Together. Serve with Love."
+    description: S(400) = "A vibrant choir community that sings in faith, grows in musical excellence, and serves with love."
+    logo_id: UUID | None = None
+    navy: Color = "#071C46"
+    gold: Color = "#F5B51B"
+
+
+class LoginPage(In):
+    title: S(80, True) = "Welcome Back!"
+    subtitle: S(160) = "Sign in to your CIMS account"
+    caption: S(160) = "Sing in Faith. Grow Together."
+    caption_highlight: S(160) = "Serve with Love."
+    image_id: UUID | None = None
+    focal_x: Pct = 35
+    focal_y: Pct = 40
+    overlay: Pct = 45
+
+
+class RegisterPage(In):
+    title: S(80, True) = "Create Your CIMS Account"
+    subtitle: S(160) = "Start your journey with Chorale Illuminatio"
+    headline: S(120) = "Join the Illuminatio Family!"
+    text: S(400) = ("Be part of a vibrant choir community that sings in faith, grows in musical excellence, serves the Church, "
+                    "and builds lasting fellowship.")
+    benefits: list[S(80, True)] = Field(default=["Develop your musical talent", "Grow in faith and leadership", "Access learning and choir resources",
+                                                 "Participate in concerts and events", "Be part of a caring choir family"], max_length=8)
+    image_id: UUID | None = None
+    focal_x: Pct = 35
+    focal_y: Pct = 30
+    overlay: Pct = 55
+
+
+class Highlight(In):
+    icon: Literal["music", "users", "heart", "trophy", "book", "calendar", "star", "mic", "church", "sparkles"] = "music"
+    title: S(40, True)
+    text: S(80) = ""
+    url: Url = ""
+
+
+class Home(In):
+    slide_seconds: int = Field(default=7, ge=3, le=30)
+    transition: Literal["fade", "slide", "zoom"] = "zoom"
+    notice: S(200) = ""
+    notice_url: Url = ""
+    intro_title: S(120) = "Voices raised together in faith"
+    intro_text: S(1200) = ("Chorale Illuminatio brings together students, graduates and friends who love to sing. We rehearse, learn and serve "
+                           "as one choir of four families: Soprano, Alto, Tenor and Bass.")
+    mission: S(400) = "To glorify God through choral music, build a united community, and inspire others with our song."
+    vision: S(400) = "A vibrant, united and inspiring choir for a better world."
+    values: list[S(80, True)] = Field(default=["Faith", "Unity", "Musical excellence", "Service", "Love"], max_length=10)
+    highlights: list[Highlight] = Field(max_length=8, default=[
+        Highlight(icon="music", title="Musical Excellence", text="Grow your talent", url="/music/development"),
+        Highlight(icon="users", title="Strong Community", text="Together always", url="/our-choir/families"),
+        Highlight(icon="heart", title="Faith & Service", text="Serve with love", url="/about/motto-and-values"),
+        Highlight(icon="trophy", title="Our Achievements", text="Celebrate success", url="/news/achievements"),
+        Highlight(icon="book", title="Learning Resources", text="Learn and improve", url="/music/learning"),
+        Highlight(icon="calendar", title="Our Events", text="Be part of our activities", url="/activities/events")])
+    alumni_title: S(120) = "Once Illuminatio, always family"
+    alumni_text: S(600) = "Former members stay close through reunions, mentorship and shared song. Register to stay connected."
+    join_title: S(120) = "There is a place for your voice"
+    join_text: S(600) = "Students, graduates and other friends of the choir can apply. Create an account, confirm your email, and our leaders will review your request."
+    show_intro: bool = True
+    show_families: bool = True
+    show_events: bool = True
+    show_news: bool = True
+    show_leadership: bool = True
+    show_gallery: bool = True
+    show_videos: bool = True
+    show_alumni: bool = True
+
+
+class Contact(In):
+    email: S(254) = "info@choraleilluminatio.rw"
+    phone: S(40) = "+250 788 123 456"
+    location: S(160) = "Kigali, Rwanda"
+    map_url: Url = ""
+    facebook: Url = ""
+    youtube: Url = ""
+    x: Url = ""
+    instagram: Url = ""
+    linkedin: Url = ""
+
+
+class Footer(In):
+    copyright: S(160) = "Chorale Illuminatio. All rights reserved."
+    install_title: S(60, True) = "Install CIMS App"
+    install_text: S(200) = "Get the best experience by installing our web app."
+
+
+class System(In):
+    registration_open: bool = True
+    timezone: S(60, True) = "Africa/Kigali"
+    leap_day_policy: Literal["feb28", "mar1"] = "feb28"
+    birthdays_enabled: bool = True
+    birthday_emails: bool = True
+    ai_public_assistant: bool = True
+    ai_daily_per_user: int = Field(default=30, ge=0, le=1000)
+    ai_daily_public: int = Field(default=200, ge=0, le=10000)
+
+    @field_validator("timezone")
+    @classmethod
+    def tz(cls, v):
+        from zoneinfo import available_timezones
+        if v not in available_timezones():
+            raise ValueError("Use a time zone name such as Africa/Kigali")
+        return v
+
+
+SETTING_GROUPS: dict[str, type[In]] = {"identity": Identity, "login_page": LoginPage, "register_page": RegisterPage, "home": Home,
+                                       "contact": Contact, "footer": Footer, "system": System}
+
+
+# ---------------------------------------------------------------- content records
+class HeroSlideIn(In):
+    eyebrow: S(80) = ""
+    title: S(120, True)
+    subtitle: S(160) = ""
+    caption: S(400) = ""
+    primary_label: S(40) = ""
+    primary_url: Url = ""
+    secondary_label: S(40) = ""
+    secondary_url: Url = ""
+    image_id: UUID | None = None
+    fallback_image: Annotated[str, Field(pattern=r"^(|/brand/[a-z0-9-]+\.webp)$")] = ""
+    focal_x: Pct = 50
+    focal_y: Pct = 40
+    overlay: Pct = 70
+    position: int = Field(default=0, ge=0, le=999)
+    is_active: bool = True
+
+
+class PageIn(In):
+    slug: Slug
+    title: S(160, True)
+    subtitle: S(300) = ""
+    body: S(40000) = ""
+    image_id: UUID | None = None
+    is_published: bool = True
+
+
+class NewsIn(In):
+    slug: Slug
+    kind: Literal["news", "announcement", "achievement", "story"] = "news"
+    audience: Literal["public", "members"] = "public"
+    title: S(160, True)
+    summary: S(400) = ""
+    body: S(40000) = ""
+    image_id: UUID | None = None
+    is_published: bool = False
+    published_on: date | None = None
+    expires_on: date | None = None
+
+    @field_validator("slug")
+    @classmethod
+    def one_part(cls, v):
+        if "/" in v or v in ("announcements", "achievements", "upcoming"):
+            raise ValueError("Choose another web address")
+        return v
+
+
+class FaqIn(In):
+    question: S(300, True)
+    answer: S(4000, True)
+    position: int = Field(default=0, ge=0, le=999)
+    is_published: bool = True
+
+
+class SongIn(In):
+    title: S(200, True)
+    composer: S(160) = ""
+    arranger: S(160) = ""
+    language: S(60) = ""
+    category: S(80) = ""
+    difficulty: Literal["", "easy", "medium", "hard"] = ""
+    voice_parts: S(80) = "SATB"
+    learning_status: Literal["planned", "learning", "ready"] = "planned"
+    notes: S(4000) = ""
+    is_public: bool = True
+
+
+class VideoIn(In):
+    title: S(200, True)
+    description: S(4000) = ""
+    category: Literal["performance", "worship", "rehearsal", "family_practice", "tutorial", "special_event", "other"] = "performance"
+    youtube_id: str
+    recorded_on: date | None = None
+    is_featured: bool = False
+    is_published: bool = False
+
+    @field_validator("youtube_id")
+    @classmethod
+    def yt(cls, v):
+        m = re.search(r"(?:youtu\.be/|v=|embed/|shorts/|live/)([\w-]{11})", v) or re.fullmatch(r"([\w-]{11})", v)
+        if not m:
+            raise ValueError("Paste a YouTube link")
+        return m.group(1)
+
+
+class LeaderIn(In):
+    name: S(120, True)
+    role_title: S(80, True)
+    message: S(2000) = ""
+    image_id: UUID | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    position: int = Field(default=0, ge=0, le=999)
+    is_published: bool = False
+
+
+class FamilyIn(In):
+    name: S(60, True)
+    description: S(2000) = ""
+    image_id: UUID | None = None
+    leader_id: UUID | None = None
+    position: int = Field(default=0, ge=0, le=999)
+
+
+class GreetingIn(In):
+    style: Literal["spiritual", "friendly", "formal", "short"] = "spiritual"
+    body: S(600, True)
+    is_active: bool = True
+
+
+class EventIn(In):
+    kind: Literal["rehearsal", "event", "concert", "mass", "prayer", "workshop", "meeting", "outreach", "reunion"] = "event"
+    title: S(160, True)
+    summary: S(300) = ""
+    description: S(10000) = ""
+    starts_at: datetime
+    ends_at: datetime | None = None
+    venue: S(200) = ""
+    audience: Literal["public", "members"] = "public"
+    family_id: UUID | None = None
+    image_id: UUID | None = None
+    status: Literal["draft", "published", "cancelled", "archived"] = "draft"
+    registration_open: bool = False
+    capacity: int | None = Field(default=None, ge=1, le=100000)
+
+    @model_validator(mode="after")
+    def times(self):
+        if self.starts_at.tzinfo is None or (self.ends_at and self.ends_at.tzinfo is None):
+            raise ValueError("Times need a time zone")
+        if self.ends_at and self.ends_at < self.starts_at:
+            raise ValueError("The end time must be after the start time")
+        return self
+
+
+class AlumniIn(In):
+    email: S(254, True)
+    full_name: S(120, True)
+    phone: S(30) = ""
+    years_active: S(40) = ""
+    voice_family: S(30) = ""
+    occupation: S(160) = ""
+    location: S(120) = ""
+    story: S(4000) = ""
+    offers_mentorship: bool = False
+    consent_directory: bool = False
+    status: Literal["pending", "approved", "rejected"] = "pending"

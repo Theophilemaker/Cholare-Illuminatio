@@ -1,0 +1,356 @@
+"""Public website data, site settings, pictures and undo."""
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from ... import models as m
+from ...core.db import get_db
+from ...core.deps import (audit, current_user, is_member, jsonable, now, optional_user, permissions_of, rate_limit, require, require_any)
+from ...models import User
+from ...schemas import SETTING_GROUPS
+from ...services import images
+from ...services.site import get_group, local_now, media_by_id, media_out
+from ...services.storage import get_storage
+from .resources import RESOURCES, out, parse, save
+
+router = APIRouter(tags=["Website"])
+
+
+# ---------------------------------------------------------------- public reading
+def public_settings(db: Session) -> dict:
+    s = {g: get_group(db, g).model_dump() for g in SETTING_GROUPS if g != "system"}
+    s["identity"]["logo"] = media_by_id(db, s["identity"]["logo_id"])
+    for g in ("login_page", "register_page"):
+        s[g]["image"] = media_by_id(db, s[g]["image_id"])
+    sysg = get_group(db, "system")
+    s["registration_open"], s["ai_public_assistant"], s["timezone"] = sysg.registration_open, sysg.ai_public_assistant, sysg.timezone
+    return s
+
+
+def visible_news(db: Session, members: bool = False):
+    today = local_now(db).date()
+    N = m.NewsPost
+    q = select(N).where(N.is_published, or_(N.published_on.is_(None), N.published_on <= today), or_(N.expires_on.is_(None), N.expires_on >= today))
+    if not members:
+        q = q.where(N.audience == "public")
+    return q.order_by(N.published_on.desc().nulls_last(), N.created_at.desc())
+
+
+def visible_events(members: bool = False):
+    E = m.Event
+    q = select(E).where(E.status.in_(["published", "cancelled"]))
+    return q if members else q.where(E.audience == "public")
+
+
+@router.get("/site")
+def site(db: Session = Depends(get_db)):
+    return public_settings(db)
+
+
+@router.get("/site/home")
+def home(db: Session = Depends(get_db)):
+    from datetime import timedelta
+    E, L = m.Event, m.Leader
+    events = db.scalars(visible_events().where(E.starts_at >= now() - timedelta(hours=6), E.status == "published").order_by(E.starts_at).limit(3))
+    return {
+        "slides": [out(db, s) for s in db.scalars(select(m.HeroSlide).where(m.HeroSlide.is_active).order_by(m.HeroSlide.position))],
+        "events": [out(db, e) for e in events],
+        "news": [out(db, n) for n in db.scalars(visible_news(db).where(m.NewsPost.kind != "story").limit(3))],
+        "families": families(db)[:8],
+        "leaders": leaders(db)[:5],
+        "gallery": gallery(db)[:6],
+        "videos": videos(db)[:3],
+    }
+
+
+@router.get("/site/pages/{slug:path}")
+def page(slug: str, db: Session = Depends(get_db)):
+    p = db.scalar(select(m.Page).where(m.Page.slug == slug, m.Page.is_published))
+    if not p:
+        raise HTTPException(404, "Page not found.")
+    return out(db, p)
+
+
+@router.get("/site/page-list")
+def page_list(db: Session = Depends(get_db)):
+    return [{"slug": p.slug, "title": p.title, "updated_at": p.updated_at} for p in
+            db.scalars(select(m.Page).where(m.Page.is_published).order_by(m.Page.slug))]
+
+
+@router.get("/site/news")
+def news(kind: str = "", db: Session = Depends(get_db)):
+    q = visible_news(db)
+    q = q.where(m.NewsPost.kind == kind) if kind else q.where(m.NewsPost.kind != "story")
+    return [out(db, n) for n in db.scalars(q.limit(60))]
+
+
+@router.get("/site/news/{slug}")
+def news_item(slug: str, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    n = db.scalar(visible_news(db, bool(user and is_member(user))).where(m.NewsPost.slug == slug))
+    if not n:
+        raise HTTPException(404, "This article is not available.")
+    return out(db, n)
+
+
+@router.get("/site/events")
+def events(kind: str = "", when: str = "upcoming", db: Session = Depends(get_db)):
+    from datetime import timedelta
+    E = m.Event
+    q = visible_events()
+    if kind:
+        q = q.where(E.kind.in_(kind.split(",")))
+    cutoff = now() - timedelta(hours=6)
+    q = q.where(E.starts_at >= cutoff).order_by(E.starts_at) if when == "upcoming" else q.where(E.starts_at < cutoff).order_by(E.starts_at.desc())
+    return [out(db, e) for e in db.scalars(q.limit(100))]
+
+
+@router.get("/site/events/{event_id}")
+def event(event_id: UUID, db: Session = Depends(get_db)):
+    e = db.scalar(visible_events().where(m.Event.id == event_id))
+    if not e:
+        raise HTTPException(404, "This event is not available.")
+    return out(db, e)
+
+
+@router.get("/site/gallery")
+def gallery(db: Session = Depends(get_db)):
+    A = m.MediaAsset
+    return [media_out(a) for a in db.scalars(select(A).where(A.in_gallery, A.is_public, A.deleted_at.is_(None)).order_by(A.created_at.desc()).limit(120))]
+
+
+@router.get("/site/videos")
+def videos(db: Session = Depends(get_db)):
+    V = m.Video
+    return [jsonable(v) for v in db.scalars(select(V).where(V.is_published).order_by(V.is_featured.desc(), V.recorded_on.desc().nulls_last()).limit(100))]
+
+
+@router.get("/site/songs")
+def songs(db: Session = Depends(get_db)):
+    return [jsonable(s, hide=("notes",)) for s in db.scalars(select(m.Song).where(m.Song.is_public).order_by(m.Song.title).limit(500))]
+
+
+@router.get("/site/families")
+def families(db: Session = Depends(get_db)):
+    F = m.ChoirFamily
+    return [{"id": f.id, "name": f.name, "description": f.description, "image": media_by_id(db, f.image_id)}
+            for f in db.scalars(select(F).order_by(F.position, F.name))]
+
+
+@router.get("/site/leaders")
+def leaders(db: Session = Depends(get_db)):
+    L, today = m.Leader, local_now(db).date()
+    return [out(db, x) for x in db.scalars(select(L).where(L.is_published, or_(L.end_date.is_(None), L.end_date >= today)).order_by(L.position))]
+
+
+@router.get("/site/faqs")
+def faqs(db: Session = Depends(get_db)):
+    return [{"question": f.question, "answer": f.answer} for f in db.scalars(select(m.Faq).where(m.Faq.is_published).order_by(m.Faq.position))]
+
+
+@router.get("/site/alumni")
+def alumni(q: str = "", db: Session = Depends(get_db)):
+    """Only people who agreed to be listed, and never their email or phone."""
+    A = m.AlumniProfile
+    s = select(A).where(A.status == "approved", A.consent_directory)
+    if q:
+        s = s.where(or_(A.full_name.icontains(q, autoescape=True), A.occupation.icontains(q, autoescape=True), A.location.icontains(q, autoescape=True)))
+    return [{k: getattr(a, k) for k in ("full_name", "years_active", "voice_family", "occupation", "location", "story", "offers_mentorship")}
+            for a in db.scalars(s.order_by(A.full_name).limit(300))]
+
+
+@router.get("/site/search")
+def search(q: str, db: Session = Depends(get_db)):
+    q = q.strip()[:80]
+    if len(q) < 2:
+        return []
+    has = lambda *cols: or_(*[c.icontains(q, autoescape=True) for c in cols])
+    r = [{"type": "Page", "title": p.title, "text": p.subtitle, "url": "/" + p.slug} for p in
+         db.scalars(select(m.Page).where(m.Page.is_published, has(m.Page.title, m.Page.subtitle, m.Page.body)).limit(10))]
+    r += [{"type": "News", "title": n.title, "text": n.summary, "url": f"/news/{n.slug}"} for n in
+          db.scalars(visible_news(db).where(has(m.NewsPost.title, m.NewsPost.summary, m.NewsPost.body)).limit(10))]
+    r += [{"type": "Event", "title": e.title, "text": e.summary or e.venue, "url": f"/activities/events/{e.id}"} for e in
+          db.scalars(visible_events().where(has(m.Event.title, m.Event.summary, m.Event.venue)).limit(10))]
+    r += [{"type": "Question", "title": f.question, "text": f.answer[:160], "url": "/faq"} for f in
+          db.scalars(select(m.Faq).where(m.Faq.is_published, has(m.Faq.question, m.Faq.answer)).limit(10))]
+    r += [{"type": "Song", "title": s.title, "text": s.composer, "url": "/music/repertoire"} for s in
+          db.scalars(select(m.Song).where(m.Song.is_public, has(m.Song.title, m.Song.composer)).limit(10))]
+    return r
+
+
+# ---------------------------------------------------------------- settings
+def setting_permission(group: str, user: User) -> None:
+    if group not in SETTING_GROUPS:
+        raise HTTPException(404, "Unknown settings group.")
+    if ("settings.manage" if group == "system" else "content.manage") not in permissions_of(user):
+        raise HTTPException(403, "Your role does not allow this action.")
+
+
+@router.get("/admin/settings/{group}")
+def read_settings(group: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    setting_permission(group, user)
+    d = get_group(db, group).model_dump()
+    d["_images"] = {str(d[k]): media_by_id(db, d[k]) for k in ("logo_id", "image_id") if d.get(k)}
+    return d
+
+
+@router.put("/admin/settings/{group}")
+def write_settings(group: str, request: Request, data: dict = Body(), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    setting_permission(group, user)
+    before = get_group(db, group).model_dump(mode="json")
+    data.pop("_images", None)
+    try:
+        value = SETTING_GROUPS[group](**data).model_dump(mode="json")
+    except ValidationError as e:
+        err = e.errors()[0]
+        raise HTTPException(422, {"field": str(err["loc"][0]) if err["loc"] else "", "message": err["msg"].removeprefix("Value error, ")})
+    row = db.get(m.SiteSetting, group)
+    if row:
+        row.value, row.updated_by = value, user.id
+    else:
+        db.add(m.SiteSetting(group=group, value=value, updated_by=user.id))
+    audit(db, user, "settings.updated", "settings", group, f"Changed {group.replace('_', ' ')}", before=before, after=value, request=request)
+    db.commit()
+    return value
+
+
+# ---------------------------------------------------------------- pictures
+def store(db: Session, data: bytes, name: str, user: User, **meta) -> m.MediaAsset:
+    r = images.process(data)
+    st = get_storage()
+    folder = f"media/{uuid4().hex}"
+    try:
+        for fname, (blob, mime) in r["files"].items():
+            st.put(f"{folder}/{fname}", blob, mime)
+    except Exception:
+        raise HTTPException(502, "The picture could not be saved to storage. Check the storage settings and try again.")
+    a = m.MediaAsset(storage_backend=st.name, storage_key=folder, original_name=name[:200], mime=r["mime"], width=r["width"], height=r["height"],
+                     widths=r["widths"], size_bytes=len(data), uploaded_by=user.id, **meta)
+    db.add(a)
+    db.flush()
+    return a
+
+
+def read_upload(file: UploadFile) -> bytes:
+    return file.file.read(images.MAX_BYTES + 1)
+
+
+@router.get("/media/{media_id}/{width}")
+def serve(media_id: UUID, width: int, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    a = db.get(m.MediaAsset, media_id)
+    if not a or a.deleted_at or (not a.is_public and not user):
+        raise HTTPException(404, "Picture not found.")
+    w = next((x for x in a.widths if x >= width), a.widths[-1])
+    data = get_storage(a.storage_backend).get(f"{a.storage_key}/{w}.webp")
+    if data is None:
+        raise HTTPException(404, "Picture not found.")
+    cache = "public, max-age=86400, s-maxage=2592000" if a.is_public else "private, max-age=3600"
+    return Response(data, media_type="image/webp", headers={"Cache-Control": cache, "Content-Disposition": "inline"})
+
+
+@router.get("/admin/media")
+def list_media(q: str = "", category: str = "", page: int = 1, _: User = Depends(require_any("media.manage", "content.manage")), db: Session = Depends(get_db)):
+    A = m.MediaAsset
+    s = select(A).where(A.deleted_at.is_(None), A.category != "profile")
+    if q:
+        s = s.where(or_(A.title.icontains(q, autoescape=True), A.alt_text.icontains(q, autoescape=True)))
+    if category:
+        s = s.where(A.category == category)
+    rows = list(db.scalars(s.order_by(A.created_at.desc()).limit(49).offset((max(page, 1) - 1) * 48)))
+    return {"items": [media_out(a) for a in rows[:48]], "more": len(rows) > 48}
+
+
+@router.post("/admin/media", status_code=201)
+def upload(request: Request, file: UploadFile = File(), title: str = Form("", max_length=160), alt_text: str = Form("", max_length=300),
+           category: str = Form("general", pattern="^(general|logo|hero|login|register|event|news|people)$"),
+           user: User = Depends(require_any("media.manage", "content.manage")), db: Session = Depends(get_db)):
+    rate_limit(db, f"upload:{user.id}", 120, 3600)
+    a = store(db, read_upload(file), file.filename or "", user, title=title or (file.filename or "Picture").rsplit(".", 1)[0][:160], alt_text=alt_text, category=category)
+    audit(db, user, "media.uploaded", "media", a.id, a.title, request=request)
+    db.commit()
+    return media_out(a)
+
+
+class MediaIn(BaseModel):
+    title: str = Field(max_length=160)
+    alt_text: str = Field(max_length=300)
+    caption: str = Field(default="", max_length=300)
+    category: str = Field(pattern="^(general|logo|hero|login|register|event|news|people)$")
+    in_gallery: bool = False
+
+
+@router.put("/admin/media/{media_id}")
+def edit_media(media_id: UUID, body: MediaIn, request: Request, user: User = Depends(require("media.manage")), db: Session = Depends(get_db)):
+    a = db.get(m.MediaAsset, media_id)
+    if not a or a.deleted_at or a.category == "profile":
+        raise HTTPException(404, "Picture not found.")
+    before = jsonable(a)
+    for k, v in body.model_dump().items():
+        setattr(a, k, v)
+    db.flush()
+    audit(db, user, "media.updated", "media", a.id, a.title, before=before, after=jsonable(a), request=request)
+    db.commit()
+    return media_out(a)
+
+
+@router.delete("/admin/media/{media_id}")
+def delete_media(media_id: UUID, request: Request, user: User = Depends(require("media.manage")), db: Session = Depends(get_db)):
+    """Pages that used the picture fall back to the built-in one. The file is kept, so this can be undone."""
+    a = db.get(m.MediaAsset, media_id)
+    if not a or a.deleted_at or a.category == "profile":
+        raise HTTPException(404, "Picture not found.")
+    a.deleted_at = now()
+    audit(db, user, "media.deleted", "media", a.id, a.title, before={"id": str(a.id)}, request=request)
+    db.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- activity log and undo
+@router.get("/admin/audit")
+def audit_list(q: str = "", page: int = 1, _: User = Depends(require("audit.view")), db: Session = Depends(get_db)):
+    A = m.AuditLog
+    s = select(A)
+    if q:
+        s = s.where(or_(A.action.icontains(q, autoescape=True), A.summary.icontains(q, autoescape=True), A.actor_name.icontains(q, autoescape=True)))
+    rows = list(db.scalars(s.order_by(A.id.desc()).limit(51).offset((max(page, 1) - 1) * 50)))
+    can = lambda a: a.before is not None and (a.target_type in RESOURCES or a.target_type == "settings" or a.action == "media.deleted")
+    return {"items": [{"id": a.id, "actor": a.actor_name, "action": a.action, "target": a.target_type, "summary": a.summary, "ip": a.ip,
+                       "created_at": a.created_at, "can_undo": can(a)} for a in rows[:50]], "more": len(rows) > 50}
+
+
+@router.post("/admin/audit/{log_id}/restore")
+def restore(log_id: int, request: Request, user: User = Depends(require("audit.view")), db: Session = Depends(get_db)):
+    """Put a setting, record or picture back to how it was before the logged change."""
+    a = db.get(m.AuditLog, log_id)
+    if not a or a.before is None:
+        raise HTTPException(404, "There is nothing to undo here.")
+    if a.target_type == "settings":
+        return write_settings(a.target_id, request, dict(a.before), user, db)
+    if a.action == "media.deleted":
+        if "media.manage" not in permissions_of(user):
+            raise HTTPException(403, "Your role does not allow this action.")
+        asset = db.get(m.MediaAsset, UUID(a.target_id))
+        asset.deleted_at = None
+        audit(db, user, "media.restored", "media", asset.id, asset.title, request=request)
+        db.commit()
+        return {"ok": True}
+    r = RESOURCES.get(a.target_type)
+    if not r:
+        raise HTTPException(422, "This kind of change cannot be undone here.")
+    if r.permission not in permissions_of(user):
+        raise HTTPException(403, "Your role does not allow this action.")
+    values = parse(r, {k: v for k, v in a.before.items() if k in r.schema.model_fields})
+    obj = db.get(r.model, UUID(a.target_id))
+    before = jsonable(obj) if obj else None
+    if obj:
+        for k, v in values.items():
+            setattr(obj, k, v)
+    else:
+        obj = r.model(id=UUID(a.target_id), **values)
+        db.add(obj)
+    save(db)
+    audit(db, user, "content.restored", a.target_type, obj.id, str(getattr(obj, r.label)), before=before, after=jsonable(obj), request=request)
+    db.commit()
+    return {"ok": True}

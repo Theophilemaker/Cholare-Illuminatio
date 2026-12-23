@@ -1,0 +1,91 @@
+"""python -m app.cli seed      roles, first content and staff accounts (safe to run again)
+python -m app.cli new-key   a random value for APP_ENCRYPTION_KEY or CRON_SECRET
+python -m app.cli reset EMAIL   a new temporary password, if a leader is locked out"""
+import secrets
+import sys
+from pathlib import Path
+
+from sqlalchemy import select
+
+from . import models as m
+from .core.db import SessionLocal
+from .core.deps import audit, now
+from .core.permissions import ROLES
+from .core.security import hash_password
+from .seed_content import FAMILIES, FAQS, GREETINGS, PAGES, SLIDES, STAFF
+
+
+def seed() -> None:
+    from .api.routes.people import temporary_password
+    with SessionLocal() as db:
+        for i, (code, name, full, lead, desc, perms) in enumerate(ROLES):
+            if not db.get(m.Role, code):
+                db.add(m.Role(code=code, name=name, is_full_access=full, is_leadership=lead, description=desc, position=i,
+                              permissions=[m.RolePermission(permission=p) for p in perms]))
+        db.flush()
+        fams = {}
+        for i, (name, desc) in enumerate(FAMILIES):
+            f = db.scalar(select(m.ChoirFamily).where(m.ChoirFamily.name == name))
+            if not f:
+                f = m.ChoirFamily(name=name, description=desc, position=i)
+                db.add(f)
+            fams[name] = f
+        first_time = not db.scalar(select(m.Page.id).limit(1))
+        if first_time:  # content is written once; later edits in the dashboard are never overwritten
+            db.add_all(m.HeroSlide(position=i, **s) for i, s in enumerate(SLIDES))
+            db.add_all(m.Page(slug=s, title=t, subtitle=sub, body=b) for s, t, sub, b in PAGES)
+            db.add_all(m.Faq(question=q, answer=a, position=i) for i, (q, a) in enumerate(FAQS))
+            db.add_all(m.GreetingTemplate(style=s, body=b) for s, b in GREETINGS)
+        db.flush()
+        made = []
+        for name, email, roles, family in STAFF:
+            if db.scalar(select(m.UserRole.user_id).where(m.UserRole.role_code == roles[0]).limit(1)) and roles[0] != "family_leader":
+                continue  # this position already has a person
+            if db.scalar(select(m.User.id).where(m.User.email == email)) or (family and fams[family].leader_id):
+                continue
+            pw = temporary_password()
+            u = m.User(email=email, full_name=name, password_hash=hash_password(pw), must_change_password=True, email_verified_at=now(),
+                       membership_status="approved", family_id=fams[family].id if family else None, profile=m.MemberProfile(),
+                       roles=[m.UserRole(role_code=r, role=db.get(m.Role, r)) for r in [*roles, "member"]])
+            db.add(u)
+            db.flush()
+            if family:
+                fams[family].leader_id = u.id
+            audit(db, None, "account.created", "user", u.id, f"{name} (first setup)")
+            made.append((name, email, pw))
+        db.commit()
+    if made:
+        path = Path("staff-accounts.txt")
+        lines = [f"{n:<28}{e:<46}{p}" for n, e, p in made]
+        path.write_text("CIMS starting accounts. Give each person their line privately, then DELETE this file.\n"
+                        "Everyone must choose a new password at the first sign-in.\n\n" + f"{'POSITION':<28}{'SIGN-IN EMAIL':<46}TEMPORARY PASSWORD\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        path.chmod(0o600)
+        print(f"Created {len(made)} staff accounts. The passwords are in {path.resolve()}")
+    else:
+        print("Everything is already in place. Nothing was changed.")
+
+
+def reset(email: str) -> None:
+    from .api.routes.people import temporary_password
+    with SessionLocal() as db:
+        u = db.scalar(select(m.User).where(m.User.email == email.lower()))
+        if not u:
+            sys.exit("No account uses this email.")
+        pw = temporary_password()
+        u.password_hash, u.must_change_password, u.account_status, u.locked_until = hash_password(pw), True, "active", None
+        u.totp_enabled, u.totp_secret_enc = False, None
+        audit(db, None, "account.password_reset", "user", u.id, f"{u.full_name}: reset from the command line")
+        db.commit()
+        print(f"Temporary password for {u.email}: {pw}")
+
+
+if __name__ == "__main__":
+    match sys.argv[1:]:
+        case ["seed"]:
+            seed()
+        case ["new-key"]:
+            print(secrets.token_urlsafe(48))
+        case ["reset", email]:
+            reset(email)
+        case _:
+            sys.exit(__doc__)

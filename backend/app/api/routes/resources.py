@@ -1,0 +1,148 @@
+"""One tested create / edit / delete implementation for every kind of website content."""
+from dataclasses import dataclass, field
+from uuid import UUID
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from pydantic import ValidationError
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ... import models as m
+from ... import schemas as sc
+from ...core.db import get_db
+from ...core.deps import audit, current_user, jsonable, permissions_of
+from ...models import User
+from ...services.notify import active_members, notify
+from ...services.site import local_now, media_by_id
+
+router = APIRouter(prefix="/admin/content", tags=["Content management"])
+
+
+@dataclass
+class Resource:
+    model: type
+    schema: type[sc.In]
+    permission: str
+    label: str
+    order: list = field(default_factory=list)
+    search: list = field(default_factory=list)
+
+
+RESOURCES: dict[str, Resource] = {
+    "slides": Resource(m.HeroSlide, sc.HeroSlideIn, "content.manage", "title", [m.HeroSlide.position], [m.HeroSlide.title]),
+    "pages": Resource(m.Page, sc.PageIn, "content.manage", "title", [m.Page.slug], [m.Page.title, m.Page.slug]),
+    "news": Resource(m.NewsPost, sc.NewsIn, "content.manage", "title", [m.NewsPost.created_at.desc()], [m.NewsPost.title]),
+    "faqs": Resource(m.Faq, sc.FaqIn, "content.manage", "question", [m.Faq.position], [m.Faq.question]),
+    "leaders": Resource(m.Leader, sc.LeaderIn, "content.manage", "name", [m.Leader.position], [m.Leader.name]),
+    "songs": Resource(m.Song, sc.SongIn, "music.manage", "title", [m.Song.title], [m.Song.title, m.Song.composer]),
+    "videos": Resource(m.Video, sc.VideoIn, "music.manage", "title", [m.Video.created_at.desc()], [m.Video.title]),
+    "events": Resource(m.Event, sc.EventIn, "events.manage", "title", [m.Event.starts_at.desc()], [m.Event.title]),
+    "families": Resource(m.ChoirFamily, sc.FamilyIn, "families.manage", "name", [m.ChoirFamily.position], [m.ChoirFamily.name]),
+    "greetings": Resource(m.GreetingTemplate, sc.GreetingIn, "birthdays.manage", "style", [m.GreetingTemplate.style], []),
+    "alumni": Resource(m.AlumniProfile, sc.AlumniIn, "alumni.manage", "full_name", [m.AlumniProfile.created_at.desc()],
+                       [m.AlumniProfile.full_name, m.AlumniProfile.email]),
+}
+
+
+def resource(name: str, user: User = Depends(current_user)) -> Resource:
+    r = RESOURCES.get(name)
+    if not r:
+        raise HTTPException(404, "Unknown content type.")
+    if r.permission not in permissions_of(user):
+        raise HTTPException(403, "Your role does not allow this action.")
+    return r
+
+
+def parse(r: Resource, data: dict) -> dict:
+    try:
+        return r.schema(**data).model_dump()
+    except ValidationError as e:
+        err = e.errors()[0]
+        raise HTTPException(422, {"field": str(err["loc"][0]) if err["loc"] else "", "message": err["msg"].removeprefix("Value error, ")})
+
+
+def out(db: Session, obj) -> dict:
+    d = jsonable(obj)
+    if "image_id" in d:
+        d["image"] = media_by_id(db, d["image_id"])
+    return d
+
+
+def save(db: Session) -> None:
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        if "uq_" in str(e.orig):
+            raise HTTPException(409, "Another record already uses this name or web address.")
+        raise HTTPException(409, "This record points to something that no longer exists.")
+
+
+def tell_members(db: Session, name: str, obj, old: dict | None) -> None:
+    """Members hear about activities and announcements when they are first published or cancelled."""
+    if name == "events":
+        was = old["status"] if old else None
+        if obj.status == was or obj.status not in ("published", "cancelled") or (obj.status == "cancelled" and was != "published"):
+            return
+        when = obj.starts_at.astimezone(local_now(db).tzinfo).strftime("%A %d %B, %H:%M")
+        title = f"Cancelled: {obj.title}" if obj.status == "cancelled" else f"New {obj.kind}: {obj.title}"
+        notify(db, active_members(db, obj.family_id), title, f"{when}. {obj.venue}", "/dashboard/events")
+    if name == "news" and obj.kind == "announcement" and obj.is_published and not (old and old["is_published"]):
+        notify(db, active_members(db), obj.title, obj.summary, f"/news/{obj.slug}")
+
+
+@router.get("/{name}")
+def list_items(q: str = "", page: int = 1, size: int = 50, r: Resource = Depends(resource), db: Session = Depends(get_db)):
+    size, page = min(max(size, 1), 100), max(page, 1)
+    query = select(r.model)
+    if q and r.search:
+        query = query.where(or_(*[c.icontains(q, autoescape=True) for c in r.search]))
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    rows = db.scalars(query.order_by(*r.order).limit(size).offset((page - 1) * size))
+    return {"items": [out(db, o) for o in rows], "total": total}
+
+
+@router.post("/{name}", status_code=201)
+def create(name: str, request: Request, data: dict = Body(), r: Resource = Depends(resource), user: User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    obj = r.model(**parse(r, data))
+    db.add(obj)
+    save(db)
+    tell_members(db, name, obj, None)
+    audit(db, user, "content.created", name, obj.id, str(getattr(obj, r.label)), after=jsonable(obj), request=request)
+    db.commit()
+    return out(db, obj)
+
+
+@router.put("/{name}/{item_id}")
+def update(name: str, item_id: UUID, request: Request, data: dict = Body(), r: Resource = Depends(resource),
+           user: User = Depends(current_user), db: Session = Depends(get_db)):
+    obj = db.get(r.model, item_id)
+    if not obj:
+        raise HTTPException(404, "This record no longer exists.")
+    before = jsonable(obj)
+    for k, v in parse(r, data).items():
+        setattr(obj, k, v)
+    save(db)
+    tell_members(db, name, obj, before)
+    audit(db, user, "content.updated", name, obj.id, str(getattr(obj, r.label)), before=before, after=jsonable(obj), request=request)
+    db.commit()
+    return out(db, obj)
+
+
+@router.delete("/{name}/{item_id}")
+def remove(name: str, item_id: UUID, request: Request, r: Resource = Depends(resource), user: User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    obj = db.get(r.model, item_id)
+    if not obj:
+        raise HTTPException(404, "This record no longer exists.")
+    if name == "events" and db.scalar(select(m.AttendanceRecord.id).where(m.AttendanceRecord.event_id == obj.id).limit(1)):
+        raise HTTPException(409, "This activity has attendance records. Archive it instead, so the history is kept.")
+    if name == "families" and db.scalar(select(User.id).where(User.family_id == obj.id).limit(1)):
+        raise HTTPException(409, "This family still has members. Move them to another family first.")
+    before = jsonable(obj)
+    db.delete(obj)
+    audit(db, user, "content.deleted", name, item_id, str(before[r.label]), before=before, request=request)
+    db.commit()
+    return {"ok": True}

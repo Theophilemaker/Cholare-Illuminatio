@@ -1,0 +1,531 @@
+"""Own profile, member administration, staff accounts, roles, attendance and reports."""
+import csv
+import io
+import secrets
+import string
+from datetime import date, timedelta
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.orm import Session
+
+from ... import models as m
+from ...core.config import get_settings
+from ...core.db import get_db
+from ...core.deps import (audit, current_user, is_full_access, is_member, jsonable, member, now, permissions_of, rate_limit, require)
+from ...core.permissions import PERMISSIONS
+from ...core.security import hash_password
+from ...models import User
+from ...services.accounts import end_sessions, full_access_count, give_role, send_verification, user_out
+from ...services.emailer import send
+from ...services.notify import notify
+from ...services.site import local_now
+from .site import read_upload, store
+
+router = APIRouter(tags=["People"])
+
+
+# ---------------------------------------------------------------- own profile
+class ProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    full_name: str = Field(min_length=3, max_length=120)
+    phone: str = Field(default="", max_length=30, pattern=r"^(|\+?[0-9 ()\-]{7,30})$")
+    email_updates: bool = False
+    preferred_name: str = Field(default="", max_length=80)
+    date_of_birth: date | None = None
+    birthday_visibility: Literal["choir", "leadership", "private"] = "private"
+    show_birth_year: bool = False
+    applicant_category: Literal["", "student", "graduate", "other"] = ""
+    institution: str = Field(default="", max_length=160)
+    college: str = Field(default="", max_length=160)
+    department: str = Field(default="", max_length=160)
+    programme: str = Field(default="", max_length=160)
+    year_of_study: int | None = Field(default=None, ge=1, le=10)
+    student_number: str = Field(default="", max_length=60)
+    graduation_year: int | None = Field(default=None, ge=1950, le=2100)
+    occupation: str = Field(default="", max_length=160)
+    address: str = Field(default="", max_length=240)
+    emergency_contact: str = Field(default="", max_length=240)
+    vocal_range: str = Field(default="", max_length=40)
+    interests: str = Field(default="", max_length=2000)
+    biography: str = Field(default="", max_length=2000)
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def dob(cls, v):
+        if v and not (date(1920, 1, 1) <= v <= date.today() - timedelta(days=365 * 10)):
+            raise ValueError("Check the date of birth")
+        return v
+
+    @model_validator(mode="after")
+    def only_relevant(self):
+        """Do not keep academic details that do not belong to the chosen category."""
+        if self.applicant_category != "student":
+            self.college = self.department = self.programme = self.student_number = ""
+            self.year_of_study = None
+        if self.applicant_category != "graduate":
+            self.graduation_year = None
+        if self.applicant_category not in ("student", "graduate"):
+            self.institution = ""
+        return self
+
+
+USER_FIELDS = ("full_name", "phone", "email_updates")
+
+
+def completion(u: User) -> dict:
+    p = u.profile
+    checks = {"Phone number": bool(u.phone), "Photo": bool(u.photo_id), "Date of birth": bool(p and p.date_of_birth),
+              "Student, graduate or other": bool(p and p.applicant_category), "Vocal range": bool(p and p.vocal_range),
+              "Emergency contact": bool(p and p.emergency_contact)}
+    if p and p.applicant_category in ("student", "graduate"):
+        checks["Institution"] = bool(p.institution)
+    done = sum(checks.values())
+    return {"percent": round(done * 100 / len(checks)), "missing": [k for k, v in checks.items() if not v]}
+
+
+@router.get("/profile")
+def my_profile(user: User = Depends(current_user)):
+    d = jsonable(user.profile, hide=("created_at", "updated_at", "user_id")) if user.profile else {}
+    return {**{k: getattr(user, k) for k in USER_FIELDS}, **d, "photo_id": user.photo_id, "completion": completion(user)}
+
+
+@router.put("/profile")
+def save_profile(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    user.profile = user.profile or m.MemberProfile()
+    for k, v in body.model_dump().items():
+        setattr(user if k in USER_FIELDS else user.profile, k, v)
+    db.commit()
+    return {"completion": completion(user)}
+
+
+@router.post("/profile/photo")
+def photo(file: UploadFile = File(), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rate_limit(db, f"photo:{user.id}", 10, 3600)
+    a = store(db, read_upload(file), file.filename or "", user, title=user.full_name, alt_text=user.full_name, category="profile", is_public=False)
+    if user.photo_id and (old := db.get(m.MediaAsset, user.photo_id)):
+        old.deleted_at = now()
+    user.photo_id = a.id
+    db.commit()
+    return {"photo_id": a.id}
+
+
+# ---------------------------------------------------------------- member dashboard
+@router.get("/dashboard")
+def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    from .birthdays import birthdays_for
+    perms = permissions_of(user)
+    d: dict = {"user": user_out(user), "completion": completion(user)}
+    last = db.scalar(select(m.MembershipEvent).where(m.MembershipEvent.user_id == user.id).order_by(m.MembershipEvent.created_at.desc()))
+    d["status_note"] = last.note if last else ""
+    if is_member(user):
+        E = m.Event
+        d["events"] = [jsonable(e, hide=("description",)) for e in db.scalars(
+            select(E).where(E.status == "published", E.starts_at >= now() - timedelta(hours=3), or_(E.family_id.is_(None), E.family_id == user.family_id))
+            .order_by(E.starts_at).limit(5))]
+        d["attendance"] = dict(db.execute(select(m.AttendanceRecord.status, func.count()).where(m.AttendanceRecord.user_id == user.id)
+                                          .group_by(m.AttendanceRecord.status)).all())
+        d["birthdays"] = birthdays_for(db, user, 30)
+        from .site import visible_news
+        d["announcements"] = [{"title": n.title, "summary": n.summary, "slug": n.slug} for n in
+                              db.scalars(visible_news(db, True).where(m.NewsPost.kind == "announcement").limit(4))]
+    if "members.view" in perms:
+        d["counts"] = {
+            "pending": db.scalar(select(func.count()).select_from(User).where(User.membership_status.in_(["pending", "info_requested"]), User.email_verified_at.is_not(None))),
+            "members": db.scalar(select(func.count()).select_from(User).where(User.membership_status == "approved", User.account_status == "active")),
+            "messages": db.scalar(select(func.count()).select_from(m.Submission).where(m.Submission.status == "new")) if "submissions.manage" in perms else None,
+            "alumni": db.scalar(select(func.count()).select_from(m.AlumniProfile).where(m.AlumniProfile.status == "pending")) if "alumni.manage" in perms else None}
+    if is_full_access(user):
+        c = get_settings()
+        d["setup"] = {"Email delivery (SMTP)": c.smtp_configured, "Google sign-in": bool(c.google_client_id), "Microsoft sign-in": bool(c.microsoft_client_id),
+                      "AI provider": bool(db.scalar(select(m.AIProvider.id).where(m.AIProvider.is_enabled).limit(1))),
+                      "Your two-step sign-in": user.totp_enabled}
+    return d
+
+
+@router.get("/notifications")
+def notifications(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    N = m.Notification
+    return {"unread": db.scalar(select(func.count()).select_from(N).where(N.user_id == user.id, N.read_at.is_(None))),
+            "items": [jsonable(n) for n in db.scalars(select(N).where(N.user_id == user.id).order_by(N.created_at.desc()).limit(50))]}
+
+
+@router.post("/notifications/read")
+def read_all(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    db.execute(m.Notification.__table__.update().where(m.Notification.user_id == user.id, m.Notification.read_at.is_(None)).values(read_at=now()))
+    db.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- members
+def guard_target(actor: User, target: User) -> None:
+    """Only full-access accounts (Super Admin, Admin, President) may touch another full-access account."""
+    if is_full_access(target) and not is_full_access(actor):
+        raise HTTPException(403, "Only an Admin, President or Super Admin can change this account.")
+
+
+def find(db: Session, uid: UUID) -> User:
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404, "Account not found.")
+    return u
+
+
+@router.get("/admin/members")
+def members(q: str = "", status: str = "", family: UUID | None = None, role: str = "", page: int = 1,
+            _: User = Depends(require("members.view")), db: Session = Depends(get_db)):
+    s = select(User)
+    if q:
+        s = s.where(or_(User.full_name.icontains(q, autoescape=True), User.email.icontains(q, autoescape=True), User.membership_number.icontains(q, autoescape=True)))
+    if status in ("pending", "info_requested", "approved", "rejected"):
+        s = s.where(User.membership_status == status)
+    elif status in ("suspended", "deactivated"):
+        s = s.where(User.account_status == status)
+    if family:
+        s = s.where(User.family_id == family)
+    if role:
+        s = s.where(User.id.in_(select(m.UserRole.user_id).where(m.UserRole.role_code == role)))
+    total = db.scalar(select(func.count()).select_from(s.subquery()))
+    rows = db.scalars(s.order_by(User.created_at.desc()).limit(50).offset((max(page, 1) - 1) * 50))
+    return {"total": total, "items": [{**user_out(u), "permissions": [], "created_at": u.created_at, "last_login_at": u.last_login_at} for u in rows]}
+
+
+@router.get("/admin/members/{uid}")
+def member_detail(uid: UUID, _: User = Depends(require("members.manage")), db: Session = Depends(get_db)):
+    u = find(db, uid)
+    p = jsonable(u.profile, hide=("user_id", "created_at", "updated_at")) if u.profile else {}
+    if p.get("birthday_visibility") == "private":
+        p["date_of_birth"] = None
+    ev = db.scalars(select(m.MembershipEvent).where(m.MembershipEvent.user_id == uid).order_by(m.MembershipEvent.created_at.desc()))
+    return {"user": {**user_out(u), "permissions": []}, "profile": p,
+            "history": [{"from": e.from_status, "to": e.to_status, "note": e.note, "created_at": e.created_at,
+                         "by": (db.get(User, e.actor_id).full_name if e.actor_id else "")} for e in ev]}
+
+
+class DecisionIn(BaseModel):
+    decision: Literal["approved", "rejected", "info_requested"]
+    note: str = Field(default="", max_length=1000)
+    family_id: UUID | None = None
+
+
+@router.post("/admin/members/{uid}/decision")
+def decide(uid: UUID, body: DecisionIn, request: Request, actor: User = Depends(require("members.manage")), db: Session = Depends(get_db)):
+    u = db.scalar(select(User).where(User.id == uid).with_for_update())
+    if not u:
+        raise HTTPException(404, "Account not found.")
+    guard_target(actor, u)
+    if actor.id == u.id:
+        raise HTTPException(403, "Another leader must decide on your own membership.")
+    if body.decision != "approved" and not body.note.strip():
+        raise HTTPException(422, {"field": "note", "message": "Write a short reason. The applicant will see it."})
+    if body.decision == "approved" and not u.email_verified_at:
+        raise HTTPException(409, "This person has not confirmed their email address yet.")
+    if body.family_id and not db.get(m.ChoirFamily, body.family_id):
+        raise HTTPException(422, {"field": "family_id", "message": "Choose a family from the list."})
+    old = u.membership_status
+    u.membership_status = body.decision
+    if body.decision == "approved":
+        give_role(db, u, "member")
+        u.family_id = body.family_id or u.family_id
+        u.joined_on = u.joined_on or local_now(db).date()
+        if not u.membership_number:
+            # The lock stops two approvals at the same moment from taking the same number.
+            db.execute(text("select pg_advisory_xact_lock(4207)"))
+            year = u.joined_on.year
+            last = db.scalar(select(func.max(User.membership_number)).where(User.membership_number.like(f"CI-{year}-%")))
+            u.membership_number = f"CI-{year}-{(int(last.rsplit('-', 1)[1]) if last else 0) + 1:04d}"
+    db.add(m.MembershipEvent(user_id=u.id, actor_id=actor.id, from_status=old, to_status=body.decision, note=body.note))
+    texts = {"approved": ("Welcome to Chorale Illuminatio!", "Your membership is approved. Your member area is open."),
+             "rejected": ("About your membership application", "Your application was not accepted this time."),
+             "info_requested": ("We need a little more information", "Please update your profile so we can continue with your application.")}
+    title, line = texts[body.decision]
+    notify(db, [u], title, " ".join(x for x in (line, body.note) if x), "/dashboard/profile" if body.decision == "info_requested" else "/dashboard")
+    audit(db, actor, f"member.{body.decision}", "user", u.id, u.full_name, before={"membership_status": old}, after={"membership_status": body.decision}, request=request)
+    db.commit()
+    status = send(db, u.email, "membership", title, [f"Hello {u.full_name},", line] + ([body.note] if body.note else []), ("Open CIMS", get_settings().app_url + "/dashboard"))
+    return {"user": user_out(u), "email_status": status}
+
+
+class MemberEdit(BaseModel):
+    family_id: UUID | None = None
+    account_status: Literal["active", "suspended", "deactivated"]
+    reason: str = Field(default="", max_length=500)
+
+
+@router.put("/admin/members/{uid}")
+def edit_member(uid: UUID, body: MemberEdit, request: Request, actor: User = Depends(require("members.manage")), db: Session = Depends(get_db)):
+    u = find(db, uid)
+    guard_target(actor, u)
+    if body.family_id and not db.get(m.ChoirFamily, body.family_id):
+        raise HTTPException(422, {"field": "family_id", "message": "Choose a family from the list."})
+    before = {"family_id": str(u.family_id), "account_status": u.account_status}
+    if body.account_status != u.account_status:
+        if u.id == actor.id:
+            raise HTTPException(403, "You cannot suspend your own account.")
+        if body.account_status != "active" and is_full_access(u) and full_access_count(db) <= 1:
+            raise HTTPException(409, "At least one full-access account must stay active.")
+        if body.account_status != "active" and not body.reason.strip():
+            raise HTTPException(422, {"field": "reason", "message": "Write a short reason."})
+        u.account_status = body.account_status
+        if body.account_status != "active":
+            end_sessions(db, u.id)
+    u.family_id = body.family_id
+    audit(db, actor, "member.updated", "user", u.id, f"{u.full_name}. {body.reason}".strip(), before=before,
+          after={"family_id": str(u.family_id), "account_status": u.account_status}, request=request)
+    db.commit()
+    db.refresh(u)
+    return user_out(u)
+
+
+@router.post("/admin/members/{uid}/verify-email")
+def verify_by_hand(uid: UUID, request: Request, actor: User = Depends(require("users.manage")), db: Session = Depends(get_db)):
+    """For when email delivery is not set up yet: the leader confirms the address in person."""
+    u = find(db, uid)
+    guard_target(actor, u)
+    u.email_verified_at = u.email_verified_at or now()
+    audit(db, actor, "member.email_confirmed", "user", u.id, f"{u.full_name}: confirmed by hand", request=request)
+    db.commit()
+    return user_out(u)
+
+
+# ---------------------------------------------------------------- staff accounts and roles
+def temporary_password() -> str:
+    alphabet = "".join(c for c in string.ascii_letters + string.digits if c not in "Il1O0o")
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(4)) + str(secrets.randbelow(8) + 2)
+
+
+def set_roles(db: Session, actor: User, u: User, codes: list[str]) -> None:
+    roles = {r.code: r for r in db.scalars(select(m.Role).where(m.Role.code.in_(codes)))}
+    if len(roles) != len(set(codes)):
+        raise HTTPException(422, {"field": "roles", "message": "Choose roles from the list."})
+    if not is_full_access(actor):
+        mine = permissions_of(actor)
+        for r in roles.values():
+            if r.is_full_access or not {p.permission for p in r.permissions} <= mine:
+                raise HTTPException(403, f"You cannot give the role {r.name}, because it can do more than you can.")
+    was_full = is_full_access(u)
+    if was_full and u.account_status == "active" and not any(r.is_full_access for r in roles.values()) and full_access_count(db) <= 1:
+        raise HTTPException(409, "At least one full-access account must stay active.")
+    u.roles = [x for x in u.roles if x.role_code in roles]
+    for code in roles:
+        give_role(db, u, code)
+
+
+class StaffIn(BaseModel):
+    full_name: str = Field(min_length=3, max_length=120)
+    email: EmailStr
+    phone: str = Field(default="", max_length=30, pattern=r"^(|\+?[0-9 ()\-]{7,30})$")
+    roles: list[str] = Field(max_length=10)
+
+
+@router.post("/admin/users", status_code=201)
+def create_staff(body: StaffIn, request: Request, actor: User = Depends(require("users.manage")), db: Session = Depends(get_db)):
+    email = body.email.lower()
+    if db.scalar(select(User.id).where(User.email == email)):
+        raise HTTPException(409, {"field": "email", "message": "This email already has an account."})
+    pw = temporary_password()
+    u = User(email=email, full_name=body.full_name, phone=body.phone, password_hash=hash_password(pw), must_change_password=True,
+             email_verified_at=now(), membership_status="approved", joined_on=local_now(db).date(), profile=m.MemberProfile())
+    db.add(u)
+    db.flush()
+    set_roles(db, actor, u, list({*body.roles, "member"}))
+    audit(db, actor, "account.created", "user", u.id, f"{u.full_name} ({', '.join(body.roles)})", request=request)
+    db.commit()
+    return {"user": user_out(u), "temporary_password": pw}
+
+
+@router.put("/admin/users/{uid}")
+def edit_staff(uid: UUID, body: StaffIn, request: Request, actor: User = Depends(require("users.manage")), db: Session = Depends(get_db)):
+    u = find(db, uid)
+    guard_target(actor, u)
+    email = body.email.lower()
+    if email != u.email and db.scalar(select(User.id).where(User.email == email)):
+        raise HTTPException(409, {"field": "email", "message": "This email already has an account."})
+    before = {"email": u.email, "full_name": u.full_name, "roles": [r.role_code for r in u.roles]}
+    if email != u.email:
+        end_sessions(db, u.id) if u.id != actor.id else None
+    u.email, u.full_name, u.phone = email, body.full_name, body.phone
+    set_roles(db, actor, u, body.roles)
+    audit(db, actor, "account.updated", "user", u.id, u.full_name, before=before,
+          after={"email": u.email, "full_name": u.full_name, "roles": body.roles}, request=request)
+    db.commit()
+    return user_out(u)
+
+
+@router.post("/admin/users/{uid}/reset-password")
+def admin_reset(uid: UUID, request: Request, actor: User = Depends(require("users.manage")), db: Session = Depends(get_db)):
+    u = find(db, uid)
+    guard_target(actor, u)
+    if u.id == actor.id:
+        raise HTTPException(409, "Change your own password on the Security page.")
+    pw = temporary_password()
+    u.password_hash, u.must_change_password, u.failed_logins, u.locked_until = hash_password(pw), True, 0, None
+    u.totp_enabled, u.totp_secret_enc = False, None
+    end_sessions(db, u.id)
+    audit(db, actor, "account.password_reset", "user", u.id, f"{u.full_name}: temporary password set", request=request)
+    db.commit()
+    return {"temporary_password": pw}
+
+
+@router.get("/admin/roles")
+def roles(_: User = Depends(require("members.view")), db: Session = Depends(get_db)):
+    return {"permissions": [{"code": k, "label": v} for k, v in PERMISSIONS.items()],
+            "roles": [{"code": r.code, "name": r.name, "description": r.description, "is_full_access": r.is_full_access,
+                       "permissions": list(PERMISSIONS) if r.is_full_access else sorted(p.permission for p in r.permissions)}
+                      for r in db.scalars(select(m.Role).order_by(m.Role.position))]}
+
+
+class RoleIn(BaseModel):
+    permissions: list[str]
+
+
+@router.put("/admin/roles/{code}")
+def edit_role(code: str, body: RoleIn, request: Request, actor: User = Depends(require("roles.manage")), db: Session = Depends(get_db)):
+    r = db.get(m.Role, code)
+    if not r:
+        raise HTTPException(404, "Role not found.")
+    if r.is_full_access:
+        raise HTTPException(409, "Super Admin, Admin and President always share the same full control, so they cannot be limited.")
+    if not is_full_access(actor):
+        raise HTTPException(403, "Only an Admin, President or Super Admin can change roles.")
+    wanted = set(body.permissions)
+    if not wanted <= set(PERMISSIONS):
+        raise HTTPException(422, "Unknown permission.")
+    before = sorted(p.permission for p in r.permissions)
+    r.permissions = [p for p in r.permissions if p.permission in wanted]
+    have = {p.permission for p in r.permissions}
+    r.permissions += [m.RolePermission(permission=p) for p in wanted - have]
+    audit(db, actor, "role.updated", "role", code, r.name, before={"permissions": before}, after={"permissions": sorted(wanted)}, request=request)
+    db.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- attendance
+def attendance_scope(db: Session, user: User) -> UUID | None:
+    """None = every family. A family leader gets only their own family."""
+    if "attendance.manage" in permissions_of(user):
+        return None
+    fam = db.scalar(select(m.ChoirFamily).where(m.ChoirFamily.leader_id == user.id)) if any(r.role_code == "family_leader" for r in user.roles) else None
+    if not fam:
+        raise HTTPException(403, "Your role does not allow recording attendance.")
+    return fam.id
+
+
+@router.get("/member/events")
+def member_events(when: str = "upcoming", user: User = Depends(member), db: Session = Depends(get_db)):
+    E = m.Event
+    q = select(E).where(E.status.in_(["published", "cancelled"]), or_(E.family_id.is_(None), E.family_id == user.family_id))
+    cut = now() - timedelta(hours=3)
+    q = q.where(E.starts_at >= cut).order_by(E.starts_at) if when == "upcoming" else q.where(E.starts_at < cut).order_by(E.starts_at.desc())
+    mine = {a.event_id: a.status for a in db.scalars(select(m.AttendanceRecord).where(m.AttendanceRecord.user_id == user.id))}
+    return [{**jsonable(e), "my_attendance": mine.get(e.id)} for e in db.scalars(q.limit(100))]
+
+
+@router.get("/attendance/events")
+def attendance_events(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    fam = attendance_scope(db, user)
+    E = m.Event
+    q = select(E).where(E.status == "published", E.starts_at < now() + timedelta(days=1))
+    if fam:
+        q = q.where(or_(E.family_id.is_(None), E.family_id == fam))
+    counts = dict(db.execute(select(m.AttendanceRecord.event_id, func.count()).group_by(m.AttendanceRecord.event_id)).all())
+    return [{**jsonable(e, hide=("description",)), "recorded": counts.get(e.id, 0)} for e in db.scalars(q.order_by(E.starts_at.desc()).limit(60))]
+
+
+@router.get("/attendance/events/{eid}")
+def attendance_sheet(eid: UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    from ...services.notify import active_members
+    fam = attendance_scope(db, user)
+    e = db.get(m.Event, eid)
+    if not e or (fam and e.family_id and e.family_id != fam):
+        raise HTTPException(404, "Activity not found.")
+    marks = {a.user_id: a for a in db.scalars(select(m.AttendanceRecord).where(m.AttendanceRecord.event_id == eid))}
+    people = active_members(db, fam or e.family_id)
+    return {"event": jsonable(e), "people": [{"id": u.id, "full_name": u.full_name, "family": u.family.name if u.family else "",
+            "status": marks[u.id].status if u.id in marks else None, "note": marks[u.id].note if u.id in marks else ""}
+            for u in sorted(people, key=lambda u: (u.family.position if u.family else 99, u.full_name))]}
+
+
+class Mark(BaseModel):
+    user_id: UUID
+    status: Literal["present", "absent", "late", "excused"]
+    note: str = Field(default="", max_length=200)
+
+
+class MarksIn(BaseModel):
+    marks: list[Mark] = Field(max_length=500)
+
+
+@router.put("/attendance/events/{eid}")
+def save_attendance(eid: UUID, body: MarksIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    sheet = attendance_sheet(eid, user, db)
+    allowed = {p["id"]: p for p in sheet["people"]}
+    if any(x.user_id not in allowed for x in body.marks):
+        raise HTTPException(403, "You can record attendance only for the people on this sheet.")
+    old = {a.user_id: a for a in db.scalars(select(m.AttendanceRecord).where(m.AttendanceRecord.event_id == eid))}
+    before, after = {}, {}
+    for x in body.marks:
+        a = old.get(x.user_id)
+        if a and (a.status, a.note) == (x.status, x.note):
+            continue
+        before[str(x.user_id)], after[str(x.user_id)] = a.status if a else None, x.status
+        if a:
+            a.status, a.note, a.recorded_by = x.status, x.note, user.id
+        else:
+            db.add(m.AttendanceRecord(event_id=eid, user_id=x.user_id, status=x.status, note=x.note, recorded_by=user.id))
+    if after:
+        audit(db, user, "attendance.saved", "attendance", eid, f"{sheet['event']['title']}: {len(after)} marks", before=before, after=after, request=request)
+    db.commit()
+    return {"saved": len(after)}
+
+
+# ---------------------------------------------------------------- reports
+@router.get("/admin/reports")
+def reports(days: int = 90, _: User = Depends(require("reports.view")), db: Session = Depends(get_db)):
+    A, F = m.AttendanceRecord, m.ChoirFamily
+    since = now() - timedelta(days=min(max(days, 1), 1100))
+    live = (User.membership_status == "approved", User.account_status == "active")
+    att = db.execute(select(F.name, A.status, func.count()).join(User, User.id == A.user_id).join(F, F.id == User.family_id, isouter=True)
+                     .join(m.Event, m.Event.id == A.event_id).where(m.Event.starts_at >= since).group_by(F.name, A.status)).all()
+    fam: dict = {}
+    for name, st, n in att:
+        fam.setdefault(name or "No family", {})[st] = n
+    return {"by_status": dict(db.execute(select(User.membership_status, func.count()).group_by(User.membership_status)).all()),
+            "by_family": [{"name": n or "No family", "count": c} for n, c in db.execute(
+                select(F.name, func.count()).select_from(User).join(F, F.id == User.family_id, isouter=True).where(*live).group_by(F.name).order_by(F.name))],
+            "by_category": dict(db.execute(select(m.MemberProfile.applicant_category, func.count()).join(User, User.id == m.MemberProfile.user_id).where(*live)
+                                           .group_by(m.MemberProfile.applicant_category)).all()),
+            "attendance": fam}
+
+
+@router.get("/admin/reports/{name}.csv")
+def export(name: Literal["members", "attendance", "registrations"], request: Request, event_id: UUID | None = None,
+           user: User = Depends(require("reports.view")), db: Session = Depends(get_db)):
+    if name == "members":
+        head = ["Number", "Name", "Email", "Phone", "Family", "Membership", "Account", "Joined"]
+        rows = [[u.membership_number, u.full_name, u.email, u.phone, u.family.name if u.family else "", u.membership_status, u.account_status, u.joined_on]
+                for u in db.scalars(select(User).order_by(User.full_name))]
+    elif name == "attendance":
+        head = ["Date", "Activity", "Name", "Status", "Note"]
+        tz = local_now(db).tzinfo
+        rows = [[e.starts_at.astimezone(tz).strftime("%Y-%m-%d %H:%M"), e.title, u.full_name, a.status, a.note] for a, e, u in db.execute(
+            select(m.AttendanceRecord, m.Event, User).join(m.Event, m.Event.id == m.AttendanceRecord.event_id)
+            .join(User, User.id == m.AttendanceRecord.user_id).order_by(m.Event.starts_at.desc(), User.full_name))]
+    else:
+        head = ["Event", "Name", "Email", "Phone", "Registered"]
+        q = select(m.EventRegistration, m.Event).join(m.Event, m.Event.id == m.EventRegistration.event_id)
+        if event_id:
+            q = q.where(m.Event.id == event_id)
+        rows = [[e.title, r.full_name, r.email, r.phone, r.created_at.isoformat()] for r, e in db.execute(q.order_by(m.EventRegistration.created_at))]
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(head)
+    for r in rows:
+        # A leading = + - @ would run as a formula in Excel, so it is made plain text.
+        w.writerow([("'" + str(v)) if str(v or "")[:1] in ("=", "+", "-", "@", "\t") else ("" if v is None else v) for v in r])
+    audit(db, user, "report.exported", "report", name, f"{name}: {len(rows)} rows", request=request)
+    db.commit()
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="cims-{name}.csv"', "Cache-Control": "no-store"})

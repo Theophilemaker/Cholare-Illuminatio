@@ -1,0 +1,555 @@
+-- CIMS database for PostgreSQL 14 or newer (Neon included). Made from backend/alembic, so it always matches the program.
+-- Use EITHER this file OR 'alembic upgrade head', not both. Then run: python -m app.cli seed
+BEGIN;
+
+CREATE TABLE alembic_version (
+    version_num VARCHAR(32) NOT NULL, 
+    CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)
+);
+
+-- Running upgrade  -> 0001
+
+CREATE TABLE ai_providers (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(60) NOT NULL, 
+    base_url VARCHAR(300) NOT NULL, 
+    api_key_enc TEXT NOT NULL, 
+    key_hint VARCHAR(10) DEFAULT '' NOT NULL, 
+    model VARCHAR(120) DEFAULT '' NOT NULL, 
+    priority INTEGER DEFAULT '1' NOT NULL, 
+    is_enabled BOOLEAN DEFAULT false NOT NULL, 
+    last_test_ok BOOLEAN, 
+    last_test_message VARCHAR(300) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_ai_providers PRIMARY KEY (id)
+);
+
+CREATE TABLE alumni_profiles (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    email VARCHAR(254) NOT NULL, 
+    full_name VARCHAR(120) NOT NULL, 
+    phone VARCHAR(30) DEFAULT '' NOT NULL, 
+    years_active VARCHAR(40) DEFAULT '' NOT NULL, 
+    voice_family VARCHAR(30) DEFAULT '' NOT NULL, 
+    occupation VARCHAR(160) DEFAULT '' NOT NULL, 
+    location VARCHAR(120) DEFAULT '' NOT NULL, 
+    story TEXT DEFAULT '' NOT NULL, 
+    offers_mentorship BOOLEAN DEFAULT false NOT NULL, 
+    consent_directory BOOLEAN DEFAULT false NOT NULL, 
+    status VARCHAR(20) DEFAULT 'pending' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_alumni_profiles PRIMARY KEY (id)
+);
+
+CREATE INDEX ix_alumni_profiles_email ON alumni_profiles (email);
+
+CREATE TABLE email_log (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    recipient VARCHAR(254) NOT NULL, 
+    template VARCHAR(40) NOT NULL, 
+    subject VARCHAR(200) NOT NULL, 
+    status VARCHAR(20) NOT NULL, 
+    error VARCHAR(300) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_email_log PRIMARY KEY (id)
+);
+
+CREATE INDEX ix_email_log_created_at ON email_log (created_at);
+
+CREATE TABLE faqs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    question VARCHAR(300) NOT NULL, 
+    answer TEXT NOT NULL, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    is_published BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_faqs PRIMARY KEY (id)
+);
+
+CREATE TABLE greeting_templates (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    style VARCHAR(30) DEFAULT 'spiritual' NOT NULL, 
+    body TEXT NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_greeting_templates PRIMARY KEY (id)
+);
+
+CREATE TABLE job_runs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    job VARCHAR(40) NOT NULL, 
+    trigger VARCHAR(20) NOT NULL, 
+    status VARCHAR(20) NOT NULL, 
+    detail JSONB DEFAULT '{}' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_job_runs PRIMARY KEY (id)
+);
+
+CREATE INDEX ix_job_runs_created_at ON job_runs (created_at);
+
+CREATE TABLE media_assets (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) DEFAULT '' NOT NULL, 
+    alt_text VARCHAR(300) DEFAULT '' NOT NULL, 
+    caption VARCHAR(300) DEFAULT '' NOT NULL, 
+    category VARCHAR(30) DEFAULT 'general' NOT NULL, 
+    in_gallery BOOLEAN DEFAULT false NOT NULL, 
+    is_public BOOLEAN DEFAULT true NOT NULL, 
+    storage_backend VARCHAR(20) NOT NULL, 
+    storage_key VARCHAR(200) NOT NULL, 
+    original_name VARCHAR(200) DEFAULT '' NOT NULL, 
+    mime VARCHAR(60) NOT NULL, 
+    width INTEGER NOT NULL, 
+    height INTEGER NOT NULL, 
+    size_bytes INTEGER NOT NULL, 
+    widths JSONB NOT NULL, 
+    uploaded_by UUID, 
+    deleted_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_media_assets PRIMARY KEY (id)
+);
+
+CREATE TABLE newsletter_subscribers (
+    email VARCHAR(254) NOT NULL, 
+    unsubscribe_token VARCHAR(64) NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_newsletter_subscribers PRIMARY KEY (email), 
+    CONSTRAINT uq_newsletter_subscribers_unsubscribe_token UNIQUE (unsubscribe_token)
+);
+
+CREATE TABLE rate_limits (
+    key VARCHAR(200) NOT NULL, 
+    window_start TIMESTAMP WITH TIME ZONE NOT NULL, 
+    count INTEGER NOT NULL, 
+    CONSTRAINT pk_rate_limits PRIMARY KEY (key)
+);
+
+CREATE TABLE roles (
+    code VARCHAR(40) NOT NULL, 
+    name VARCHAR(80) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    is_full_access BOOLEAN DEFAULT false NOT NULL, 
+    is_leadership BOOLEAN DEFAULT false NOT NULL, 
+    position INTEGER DEFAULT '100' NOT NULL, 
+    CONSTRAINT pk_roles PRIMARY KEY (code)
+);
+
+CREATE TABLE songs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    composer VARCHAR(160) DEFAULT '' NOT NULL, 
+    arranger VARCHAR(160) DEFAULT '' NOT NULL, 
+    language VARCHAR(60) DEFAULT '' NOT NULL, 
+    category VARCHAR(80) DEFAULT '' NOT NULL, 
+    difficulty VARCHAR(20) DEFAULT '' NOT NULL, 
+    voice_parts VARCHAR(80) DEFAULT 'SATB' NOT NULL, 
+    learning_status VARCHAR(30) DEFAULT 'planned' NOT NULL, 
+    notes TEXT DEFAULT '' NOT NULL, 
+    is_public BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_songs PRIMARY KEY (id)
+);
+
+CREATE TABLE submissions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    reference VARCHAR(20) NOT NULL, 
+    kind VARCHAR(20) DEFAULT 'contact' NOT NULL, 
+    full_name VARCHAR(120) NOT NULL, 
+    email VARCHAR(254) NOT NULL, 
+    phone VARCHAR(30) DEFAULT '' NOT NULL, 
+    subject VARCHAR(160) NOT NULL, 
+    message TEXT NOT NULL, 
+    status VARCHAR(20) DEFAULT 'new' NOT NULL, 
+    history JSONB DEFAULT '[]' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_submissions PRIMARY KEY (id), 
+    CONSTRAINT uq_submissions_reference UNIQUE (reference)
+);
+
+CREATE TABLE videos (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    category VARCHAR(40) DEFAULT 'performance' NOT NULL, 
+    provider VARCHAR(20) DEFAULT 'youtube' NOT NULL, 
+    youtube_id VARCHAR(20) NOT NULL, 
+    recorded_on DATE, 
+    is_featured BOOLEAN DEFAULT false NOT NULL, 
+    is_published BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_videos PRIMARY KEY (id)
+);
+
+CREATE TABLE choir_families (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(60) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    image_id UUID, 
+    leader_id UUID, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_choir_families PRIMARY KEY (id), 
+    CONSTRAINT fk_choir_families_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_choir_families_name UNIQUE (name)
+);
+
+CREATE TABLE hero_slides (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    eyebrow VARCHAR(80) DEFAULT '' NOT NULL, 
+    title VARCHAR(120) NOT NULL, 
+    subtitle VARCHAR(160) DEFAULT '' NOT NULL, 
+    caption VARCHAR(400) DEFAULT '' NOT NULL, 
+    primary_label VARCHAR(40) DEFAULT '' NOT NULL, 
+    primary_url VARCHAR(300) DEFAULT '' NOT NULL, 
+    secondary_label VARCHAR(40) DEFAULT '' NOT NULL, 
+    secondary_url VARCHAR(300) DEFAULT '' NOT NULL, 
+    image_id UUID, 
+    fallback_image VARCHAR(200) DEFAULT '' NOT NULL, 
+    focal_x INTEGER DEFAULT '50' NOT NULL, 
+    focal_y INTEGER DEFAULT '40' NOT NULL, 
+    overlay INTEGER DEFAULT '70' NOT NULL, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_hero_slides PRIMARY KEY (id), 
+    CONSTRAINT fk_hero_slides_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL
+);
+
+CREATE TABLE leaders (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(120) NOT NULL, 
+    role_title VARCHAR(80) NOT NULL, 
+    message TEXT DEFAULT '' NOT NULL, 
+    image_id UUID, 
+    start_date DATE, 
+    end_date DATE, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    is_published BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_leaders PRIMARY KEY (id), 
+    CONSTRAINT fk_leaders_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL
+);
+
+CREATE TABLE news_posts (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    slug VARCHAR(160) NOT NULL, 
+    kind VARCHAR(20) DEFAULT 'news' NOT NULL, 
+    audience VARCHAR(20) DEFAULT 'public' NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    summary VARCHAR(400) DEFAULT '' NOT NULL, 
+    body TEXT DEFAULT '' NOT NULL, 
+    image_id UUID, 
+    is_published BOOLEAN DEFAULT false NOT NULL, 
+    published_on DATE, 
+    expires_on DATE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_news_posts PRIMARY KEY (id), 
+    CONSTRAINT fk_news_posts_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_news_posts_slug UNIQUE (slug)
+);
+
+CREATE TABLE pages (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    slug VARCHAR(120) NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    subtitle VARCHAR(300) DEFAULT '' NOT NULL, 
+    body TEXT DEFAULT '' NOT NULL, 
+    image_id UUID, 
+    is_published BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_pages PRIMARY KEY (id), 
+    CONSTRAINT fk_pages_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_pages_slug UNIQUE (slug)
+);
+
+CREATE TABLE role_permissions (
+    role_code VARCHAR(40) NOT NULL, 
+    permission VARCHAR(60) NOT NULL, 
+    CONSTRAINT pk_role_permissions PRIMARY KEY (role_code, permission), 
+    CONSTRAINT fk_role_permissions_role_code FOREIGN KEY(role_code) REFERENCES roles (code) ON DELETE CASCADE
+);
+
+CREATE TABLE events (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    kind VARCHAR(30) DEFAULT 'event' NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    summary VARCHAR(300) DEFAULT '' NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    starts_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    ends_at TIMESTAMP WITH TIME ZONE, 
+    venue VARCHAR(200) DEFAULT '' NOT NULL, 
+    audience VARCHAR(20) DEFAULT 'public' NOT NULL, 
+    family_id UUID, 
+    image_id UUID, 
+    status VARCHAR(20) DEFAULT 'draft' NOT NULL, 
+    registration_open BOOLEAN DEFAULT false NOT NULL, 
+    capacity INTEGER, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_events PRIMARY KEY (id), 
+    CONSTRAINT ck_events_status CHECK (status in ('draft','published','cancelled','archived')), 
+    CONSTRAINT ck_events_times CHECK (ends_at is null or ends_at >= starts_at), 
+    CONSTRAINT fk_events_family_id FOREIGN KEY(family_id) REFERENCES choir_families (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_events_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_events_starts_at ON events (starts_at);
+
+CREATE TABLE users (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    email VARCHAR(254) NOT NULL, 
+    full_name VARCHAR(120) NOT NULL, 
+    phone VARCHAR(30) DEFAULT '' NOT NULL, 
+    password_hash TEXT, 
+    must_change_password BOOLEAN DEFAULT false NOT NULL, 
+    email_verified_at TIMESTAMP WITH TIME ZONE, 
+    account_status VARCHAR(20) DEFAULT 'active' NOT NULL, 
+    membership_status VARCHAR(20) DEFAULT 'pending' NOT NULL, 
+    membership_number VARCHAR(30), 
+    joined_on DATE, 
+    family_id UUID, 
+    photo_id UUID, 
+    totp_secret_enc TEXT, 
+    totp_enabled BOOLEAN DEFAULT false NOT NULL, 
+    totp_last_step BIGINT DEFAULT '0' NOT NULL, 
+    failed_logins INTEGER DEFAULT '0' NOT NULL, 
+    locked_until TIMESTAMP WITH TIME ZONE, 
+    last_login_at TIMESTAMP WITH TIME ZONE, 
+    email_updates BOOLEAN DEFAULT false NOT NULL, 
+    terms_accepted_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_users PRIMARY KEY (id), 
+    CONSTRAINT ck_users_account_status CHECK (account_status in ('active','suspended','deactivated')), 
+    CONSTRAINT ck_users_membership_status CHECK (membership_status in ('pending','info_requested','approved','rejected')), 
+    CONSTRAINT ck_users_email_lower CHECK (email = lower(email)), 
+    CONSTRAINT fk_users_family_id FOREIGN KEY(family_id) REFERENCES choir_families (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_users_photo_id FOREIGN KEY(photo_id) REFERENCES media_assets (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_users_email UNIQUE (email), 
+    CONSTRAINT uq_users_membership_number UNIQUE (membership_number)
+);
+
+CREATE INDEX ix_users_family_id ON users (family_id);
+
+CREATE INDEX ix_users_membership_status ON users (membership_status);
+
+CREATE TABLE ai_usage (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID, 
+    assistant VARCHAR(40) NOT NULL, 
+    provider VARCHAR(60) DEFAULT '' NOT NULL, 
+    model VARCHAR(120) DEFAULT '' NOT NULL, 
+    ok BOOLEAN NOT NULL, 
+    tokens INTEGER DEFAULT '0' NOT NULL, 
+    seconds FLOAT DEFAULT '0' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_ai_usage PRIMARY KEY (id), 
+    CONSTRAINT fk_ai_usage_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_ai_usage_created_at ON ai_usage (created_at);
+
+CREATE TABLE attendance_records (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    event_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    status VARCHAR(10) NOT NULL, 
+    note VARCHAR(200) DEFAULT '' NOT NULL, 
+    recorded_by UUID, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_attendance_records PRIMARY KEY (id), 
+    CONSTRAINT ck_attendance_status CHECK (status in ('present','absent','late','excused')), 
+    CONSTRAINT fk_attendance_records_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_attendance_records_recorded_by FOREIGN KEY(recorded_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_attendance_records_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_attendance_records_event_id_user_id UNIQUE (event_id, user_id)
+);
+
+CREATE INDEX ix_attendance_records_user_id ON attendance_records (user_id);
+
+CREATE TABLE audit_logs (
+    id BIGSERIAL NOT NULL, 
+    actor_id UUID, 
+    actor_name VARCHAR(120) DEFAULT '' NOT NULL, 
+    action VARCHAR(60) NOT NULL, 
+    target_type VARCHAR(40) DEFAULT '' NOT NULL, 
+    target_id VARCHAR(60) DEFAULT '' NOT NULL, 
+    summary VARCHAR(300) DEFAULT '' NOT NULL, 
+    before JSONB, 
+    after JSONB, 
+    ip VARCHAR(60) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_audit_logs PRIMARY KEY (id), 
+    CONSTRAINT fk_audit_logs_actor_id FOREIGN KEY(actor_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_audit_logs_action ON audit_logs (action);
+
+CREATE INDEX ix_audit_logs_created_at ON audit_logs (created_at);
+
+CREATE TABLE birthday_celebrations (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    year INTEGER NOT NULL, 
+    greeting TEXT NOT NULL, 
+    announced BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_birthday_celebrations PRIMARY KEY (id), 
+    CONSTRAINT fk_birthday_celebrations_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_birthday_celebrations_user_id_year UNIQUE (user_id, year)
+);
+
+CREATE TABLE event_registrations (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    event_id UUID NOT NULL, 
+    user_id UUID, 
+    full_name VARCHAR(120) NOT NULL, 
+    email VARCHAR(254) NOT NULL, 
+    phone VARCHAR(30) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_event_registrations PRIMARY KEY (id), 
+    CONSTRAINT fk_event_registrations_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_event_registrations_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_event_registrations_event_id_email UNIQUE (event_id, email)
+);
+
+CREATE TABLE login_sessions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    token_hash VARCHAR(64) NOT NULL, 
+    mfa_passed BOOLEAN DEFAULT true NOT NULL, 
+    remember BOOLEAN DEFAULT false NOT NULL, 
+    user_agent VARCHAR(255) DEFAULT '' NOT NULL, 
+    ip VARCHAR(60) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    last_seen_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    CONSTRAINT pk_login_sessions PRIMARY KEY (id), 
+    CONSTRAINT fk_login_sessions_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_login_sessions_token_hash UNIQUE (token_hash)
+);
+
+CREATE INDEX ix_login_sessions_user_id ON login_sessions (user_id);
+
+CREATE TABLE member_profiles (
+    user_id UUID NOT NULL, 
+    preferred_name VARCHAR(80) DEFAULT '' NOT NULL, 
+    date_of_birth DATE, 
+    birthday_visibility VARCHAR(20) DEFAULT 'private' NOT NULL, 
+    show_birth_year BOOLEAN DEFAULT false NOT NULL, 
+    applicant_category VARCHAR(20) DEFAULT '' NOT NULL, 
+    institution VARCHAR(160) DEFAULT '' NOT NULL, 
+    college VARCHAR(160) DEFAULT '' NOT NULL, 
+    department VARCHAR(160) DEFAULT '' NOT NULL, 
+    programme VARCHAR(160) DEFAULT '' NOT NULL, 
+    year_of_study INTEGER, 
+    student_number VARCHAR(60) DEFAULT '' NOT NULL, 
+    graduation_year INTEGER, 
+    occupation VARCHAR(160) DEFAULT '' NOT NULL, 
+    address VARCHAR(240) DEFAULT '' NOT NULL, 
+    emergency_contact VARCHAR(240) DEFAULT '' NOT NULL, 
+    vocal_range VARCHAR(40) DEFAULT '' NOT NULL, 
+    interests TEXT DEFAULT '' NOT NULL, 
+    biography TEXT DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_member_profiles PRIMARY KEY (user_id), 
+    CONSTRAINT ck_profile_category CHECK (applicant_category in ('','student','graduate','other')), 
+    CONSTRAINT ck_profile_birthday_visibility CHECK (birthday_visibility in ('choir','leadership','private')), 
+    CONSTRAINT fk_member_profiles_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE membership_events (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    actor_id UUID, 
+    from_status VARCHAR(20) NOT NULL, 
+    to_status VARCHAR(20) NOT NULL, 
+    note TEXT DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_membership_events PRIMARY KEY (id), 
+    CONSTRAINT fk_membership_events_actor_id FOREIGN KEY(actor_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_membership_events_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_membership_events_user_id ON membership_events (user_id);
+
+CREATE TABLE notifications (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    body TEXT DEFAULT '' NOT NULL, 
+    url VARCHAR(300) DEFAULT '' NOT NULL, 
+    read_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_notifications PRIMARY KEY (id), 
+    CONSTRAINT fk_notifications_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_notifications_user_created ON notifications (user_id, created_at);
+
+CREATE TABLE oauth_identities (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    provider VARCHAR(20) NOT NULL, 
+    subject VARCHAR(255) NOT NULL, 
+    email VARCHAR(254) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_oauth_identities PRIMARY KEY (id), 
+    CONSTRAINT fk_oauth_identities_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_oauth_identities_provider_subject UNIQUE (provider, subject)
+);
+
+CREATE INDEX ix_oauth_identities_user_id ON oauth_identities (user_id);
+
+CREATE TABLE one_time_tokens (
+    token_hash VARCHAR(64) NOT NULL, 
+    user_id UUID NOT NULL, 
+    purpose VARCHAR(20) NOT NULL, 
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    used_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_one_time_tokens PRIMARY KEY (token_hash), 
+    CONSTRAINT fk_one_time_tokens_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_one_time_tokens_user_id ON one_time_tokens (user_id);
+
+CREATE TABLE site_settings (
+    group_key VARCHAR(40) NOT NULL, 
+    value JSONB NOT NULL, 
+    updated_by UUID, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_site_settings PRIMARY KEY (group_key), 
+    CONSTRAINT fk_site_settings_updated_by FOREIGN KEY(updated_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE user_roles (
+    user_id UUID NOT NULL, 
+    role_code VARCHAR(40) NOT NULL, 
+    assigned_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_user_roles PRIMARY KEY (user_id, role_code), 
+    CONSTRAINT fk_user_roles_role_code FOREIGN KEY(role_code) REFERENCES roles (code) ON DELETE CASCADE, 
+    CONSTRAINT fk_user_roles_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+ALTER TABLE media_assets ADD CONSTRAINT fk_media_assets_uploaded_by FOREIGN KEY(uploaded_by) REFERENCES users (id) ON DELETE SET NULL;
+
+ALTER TABLE choir_families ADD CONSTRAINT fk_choir_families_leader_id FOREIGN KEY(leader_id) REFERENCES users (id) ON DELETE SET NULL;
+
+INSERT INTO alembic_version (version_num) VALUES ('0001') RETURNING alembic_version.version_num;
+
+COMMIT;
+
