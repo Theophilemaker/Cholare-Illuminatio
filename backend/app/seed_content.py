@@ -115,3 +115,8 @@ GREETINGS = [
     ("formal", "Dear {name}, on behalf of Chorale Illuminatio we wish you a happy birthday, good health and continued growth in song and service."),
     ("short", "Happy birthday, {name}! May the Lord keep a song in your heart."),
 ]
+
+FINANCE_CATEGORIES = {
+    "income": ["Member contributions", "Donations", "Concerts and events", "Other income"],
+    "expense": ["Transport", "Uniforms", "Instruments and equipment", "Concerts and events", "Communication", "Welfare", "Other expenses"],
+}

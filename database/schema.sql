@@ -1,5 +1,5 @@
 -- CIMS database for PostgreSQL 14 or newer (Neon included). Made from backend/alembic, so it always matches the program.
--- Use EITHER this file OR 'alembic upgrade head', not both. Then run: python -m app.cli seed
+-- For a NEW, empty database. Use EITHER this file OR 'alembic upgrade head', not both. Then run: python -m app.cli seed
 BEGIN;
 
 CREATE TABLE alembic_version (
@@ -550,6 +550,246 @@ ALTER TABLE media_assets ADD CONSTRAINT fk_media_assets_uploaded_by FOREIGN KEY(
 ALTER TABLE choir_families ADD CONSTRAINT fk_choir_families_leader_id FOREIGN KEY(leader_id) REFERENCES users (id) ON DELETE SET NULL;
 
 INSERT INTO alembic_version (version_num) VALUES ('0001') RETURNING alembic_version.version_num;
+
+-- Running upgrade 0001 -> 0002
+
+CREATE TABLE finance_categories (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(80) NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_finance_categories PRIMARY KEY (id), 
+    CONSTRAINT ck_finance_categories_kind CHECK (kind in ('income','expense')), 
+    CONSTRAINT uq_finance_categories_kind_name UNIQUE (kind, name)
+);
+
+CREATE TABLE budgets (
+    year INTEGER NOT NULL, 
+    category_id UUID NOT NULL, 
+    amount NUMERIC(14, 2) NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_budgets PRIMARY KEY (year, category_id), 
+    CONSTRAINT ck_budgets_amount CHECK (amount >= 0), 
+    CONSTRAINT fk_budgets_category_id FOREIGN KEY(category_id) REFERENCES finance_categories (id) ON DELETE CASCADE
+);
+
+CREATE TABLE committees (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(120) NOT NULL, 
+    mandate TEXT DEFAULT '' NOT NULL, 
+    chair_id UUID, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_committees PRIMARY KEY (id), 
+    CONSTRAINT fk_committees_chair_id FOREIGN KEY(chair_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_committees_name UNIQUE (name)
+);
+
+CREATE INDEX ix_committees_chair_id ON committees (chair_id);
+
+CREATE TABLE event_replies (
+    event_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    answer VARCHAR(10) NOT NULL, 
+    note VARCHAR(200) DEFAULT '' NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_event_replies PRIMARY KEY (event_id, user_id), 
+    CONSTRAINT ck_event_replies_answer CHECK (answer in ('yes','no','maybe')), 
+    CONSTRAINT fk_event_replies_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_event_replies_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_event_replies_user_id ON event_replies (user_id);
+
+CREATE TABLE finance_entries (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number VARCHAR(20) NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    amount NUMERIC(14, 2) NOT NULL, 
+    currency VARCHAR(3) NOT NULL, 
+    occurred_on DATE NOT NULL, 
+    category_id UUID NOT NULL, 
+    description VARCHAR(300) NOT NULL, 
+    party VARCHAR(160) DEFAULT '' NOT NULL, 
+    method VARCHAR(20) DEFAULT 'cash' NOT NULL, 
+    external_ref VARCHAR(80) DEFAULT '' NOT NULL, 
+    receipt_id UUID, 
+    status VARCHAR(10) DEFAULT 'pending' NOT NULL, 
+    created_by UUID, 
+    decided_by UUID, 
+    decided_at TIMESTAMP WITH TIME ZONE, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_finance_entries PRIMARY KEY (id), 
+    CONSTRAINT ck_finance_entries_kind CHECK (kind in ('income','expense')), 
+    CONSTRAINT ck_finance_entries_two_people CHECK (status <> 'approved' or decided_by is distinct from created_by), 
+    CONSTRAINT ck_finance_entries_status CHECK (status in ('pending','approved','rejected','voided')), 
+    CONSTRAINT ck_finance_entries_amount CHECK (amount > 0), 
+    CONSTRAINT fk_finance_entries_category_id FOREIGN KEY(category_id) REFERENCES finance_categories (id) ON DELETE RESTRICT, 
+    CONSTRAINT fk_finance_entries_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_finance_entries_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_finance_entries_receipt_id FOREIGN KEY(receipt_id) REFERENCES media_assets (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_finance_entries_number UNIQUE (number)
+);
+
+CREATE INDEX ix_finance_entries_category_id ON finance_entries (category_id);
+
+CREATE INDEX ix_finance_entries_occurred_on ON finance_entries (occurred_on);
+
+CREATE INDEX ix_finance_entries_status ON finance_entries (status);
+
+CREATE TABLE committee_members (
+    committee_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    CONSTRAINT pk_committee_members PRIMARY KEY (committee_id, user_id), 
+    CONSTRAINT fk_committee_members_committee_id FOREIGN KEY(committee_id) REFERENCES committees (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_committee_members_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_committee_members_user_id ON committee_members (user_id);
+
+CREATE TABLE meetings (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    starts_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    venue VARCHAR(200) DEFAULT '' NOT NULL, 
+    committee_id UUID, 
+    agenda TEXT DEFAULT '' NOT NULL, 
+    status VARCHAR(20) DEFAULT 'planned' NOT NULL, 
+    minutes TEXT DEFAULT '' NOT NULL, 
+    minutes_status VARCHAR(20) DEFAULT 'draft' NOT NULL, 
+    minutes_by UUID, 
+    approved_by UUID, 
+    approved_at TIMESTAMP WITH TIME ZONE, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_meetings PRIMARY KEY (id), 
+    CONSTRAINT ck_meetings_minutes_status CHECK (minutes_status in ('draft','submitted','approved')), 
+    CONSTRAINT ck_meetings_status CHECK (status in ('planned','held','cancelled')), 
+    CONSTRAINT fk_meetings_approved_by FOREIGN KEY(approved_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_meetings_committee_id FOREIGN KEY(committee_id) REFERENCES committees (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_meetings_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_meetings_minutes_by FOREIGN KEY(minutes_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_meetings_committee_id ON meetings (committee_id);
+
+CREATE INDEX ix_meetings_starts_at ON meetings (starts_at);
+
+CREATE TABLE decisions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number VARCHAR(20) NOT NULL, 
+    meeting_id UUID, 
+    title VARCHAR(200) NOT NULL, 
+    detail TEXT DEFAULT '' NOT NULL, 
+    decided_on DATE NOT NULL, 
+    responsible_id UUID, 
+    status VARCHAR(20) DEFAULT 'open' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_decisions PRIMARY KEY (id), 
+    CONSTRAINT ck_decisions_status CHECK (status in ('open','in_progress','done','withdrawn')), 
+    CONSTRAINT fk_decisions_meeting_id FOREIGN KEY(meeting_id) REFERENCES meetings (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_decisions_responsible_id FOREIGN KEY(responsible_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_decisions_number UNIQUE (number)
+);
+
+CREATE INDEX ix_decisions_meeting_id ON decisions (meeting_id);
+
+CREATE TABLE meeting_people (
+    meeting_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    presence VARCHAR(10) DEFAULT 'invited' NOT NULL, 
+    CONSTRAINT pk_meeting_people PRIMARY KEY (meeting_id, user_id), 
+    CONSTRAINT ck_meeting_people_presence CHECK (presence in ('invited','present','absent','excused')), 
+    CONSTRAINT fk_meeting_people_meeting_id FOREIGN KEY(meeting_id) REFERENCES meetings (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_meeting_people_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_meeting_people_user_id ON meeting_people (user_id);
+
+CREATE TABLE tasks (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    priority VARCHAR(10) DEFAULT 'normal' NOT NULL, 
+    status VARCHAR(20) DEFAULT 'pending' NOT NULL, 
+    due_on DATE, 
+    committee_id UUID, 
+    meeting_id UUID, 
+    created_by UUID, 
+    completed_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_tasks PRIMARY KEY (id), 
+    CONSTRAINT ck_tasks_priority CHECK (priority in ('low','normal','high','urgent')), 
+    CONSTRAINT ck_tasks_status CHECK (status in ('pending','in_progress','under_review','completed','cancelled')), 
+    CONSTRAINT fk_tasks_committee_id FOREIGN KEY(committee_id) REFERENCES committees (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_tasks_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_tasks_meeting_id FOREIGN KEY(meeting_id) REFERENCES meetings (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_tasks_committee_id ON tasks (committee_id);
+
+CREATE INDEX ix_tasks_due_on ON tasks (due_on);
+
+CREATE INDEX ix_tasks_meeting_id ON tasks (meeting_id);
+
+CREATE INDEX ix_tasks_status ON tasks (status);
+
+CREATE TABLE task_assignees (
+    task_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    CONSTRAINT pk_task_assignees PRIMARY KEY (task_id, user_id), 
+    CONSTRAINT fk_task_assignees_task_id FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_task_assignees_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_task_assignees_user_id ON task_assignees (user_id);
+
+CREATE TABLE task_updates (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    task_id UUID NOT NULL, 
+    user_id UUID, 
+    status VARCHAR(20) NOT NULL, 
+    note TEXT DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_task_updates PRIMARY KEY (id), 
+    CONSTRAINT fk_task_updates_task_id FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_task_updates_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_task_updates_task_id ON task_updates (task_id);
+
+insert into role_permissions (role_code, permission) select code, 'committees.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'tasks.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'meetings.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'finance.view' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'tasks.manage' from roles where code = 'maestro' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'committees.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'tasks.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'meetings.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'finance.view' from roles where code = 'treasurer' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'finance.manage' from roles where code = 'treasurer' on conflict do nothing;
+
+update roles set description = 'Records income, expenses and budgets. Another leader approves.' where code = 'treasurer';
+
+UPDATE alembic_version SET version_num='0002' WHERE alembic_version.version_num = '0001';
 
 COMMIT;
 

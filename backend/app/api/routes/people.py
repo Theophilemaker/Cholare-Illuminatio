@@ -132,6 +132,13 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
         from .site import visible_news
         d["announcements"] = [{"title": n.title, "summary": n.summary, "slug": n.slug} for n in
                               db.scalars(visible_news(db, True).where(m.NewsPost.kind == "announcement").limit(4))]
+        A, T = m.TaskAssignee, m.Task
+        d["tasks"] = [{"id": t.id, "title": t.title, "due_on": t.due_on, "status": t.status, "overdue": bool(t.due_on and t.due_on < local_now(db).date())}
+                      for t in db.scalars(select(T).join(A, A.task_id == T.id).where(A.user_id == user.id, T.status.in_(["pending", "in_progress"]))
+                                          .order_by(T.due_on.nulls_last()).limit(5))]
+    if "finance.approve" in perms:
+        E = m.FinanceEntry
+        d["finance_waiting"] = db.scalar(select(func.count()).select_from(E).where(E.status == "pending", E.created_by.is_distinct_from(user.id)))
     if "members.view" in perms:
         d["counts"] = {
             "pending": db.scalar(select(func.count()).select_from(User).where(User.membership_status.in_(["pending", "info_requested"]), User.email_verified_at.is_not(None))),
@@ -421,7 +428,34 @@ def member_events(when: str = "upcoming", user: User = Depends(member), db: Sess
     cut = now() - timedelta(hours=3)
     q = q.where(E.starts_at >= cut).order_by(E.starts_at) if when == "upcoming" else q.where(E.starts_at < cut).order_by(E.starts_at.desc())
     mine = {a.event_id: a.status for a in db.scalars(select(m.AttendanceRecord).where(m.AttendanceRecord.user_id == user.id))}
-    return [{**jsonable(e), "my_attendance": mine.get(e.id)} for e in db.scalars(q.limit(100))]
+    reply = {r.event_id: r.answer for r in db.scalars(select(m.EventReply).where(m.EventReply.user_id == user.id))}
+    return [{**jsonable(e), "my_attendance": mine.get(e.id), "my_reply": reply.get(e.id)} for e in db.scalars(q.limit(100))]
+
+
+class ReplyIn(BaseModel):
+    answer: Literal["yes", "no", "maybe"]
+    note: str = Field(default="", max_length=200)
+
+
+@router.put("/member/events/{eid}/reply")
+def reply(eid: UUID, body: ReplyIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    e = db.get(m.Event, eid)
+    if not e or e.status != "published" or (e.family_id and e.family_id != user.family_id):
+        raise HTTPException(404, "Activity not found.")
+    if e.starts_at < now():
+        raise HTTPException(409, "This activity has already started.")
+    db.merge(m.EventReply(event_id=eid, user_id=user.id, answer=body.answer, note=body.note))
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/admin/events/{eid}/people")
+def event_people(eid: UUID, _: User = Depends(require("events.manage")), db: Session = Depends(get_db)):
+    """Who said they can come, and who registered on the website."""
+    R, G = m.EventReply, m.EventRegistration
+    return {"replies": [{"name": u.full_name, "family": u.family.name if u.family else "", "answer": r.answer, "note": r.note}
+                        for r, u in db.execute(select(R, User).join(User, User.id == R.user_id).where(R.event_id == eid).order_by(R.answer.desc(), User.full_name))],
+            "registrations": [{"name": g.full_name, "email": g.email, "phone": g.phone} for g in db.scalars(select(G).where(G.event_id == eid).order_by(G.created_at))]}
 
 
 @router.get("/attendance/events")

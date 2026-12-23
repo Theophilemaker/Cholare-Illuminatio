@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .api.routes import ai, auth, birthdays, forms, oauth, people, resources, site
+from .api.routes import ai, auth, birthdays, finance, forms, oauth, people, resources, site, work
 from .core.config import get_settings
 from .core.db import engine
 
@@ -64,5 +64,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router):
+for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router):
     app.include_router(r, prefix="/api")

@@ -6,6 +6,7 @@ Website: Next.js, React, TypeScript, Tailwind CSS (`frontend`). Server: Python, 
 2. Put it online: [docs/2-deploy-vercel.md](docs/2-deploy-vercel.md)
 3. What is finished and what is planned: [docs/3-features.md](docs/3-features.md)
 4. Daily use for Admin and President: [docs/4-admin-guide.md](docs/4-admin-guide.md)
+5. Already using the first version: [docs/5-upgrade.md](docs/5-upgrade.md)
 
 ## How the parts work together
 

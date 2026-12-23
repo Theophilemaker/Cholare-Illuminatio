@@ -79,6 +79,24 @@ def run_birthdays(db: Session) -> dict:
     return {"celebrated": done, "emails_accepted": emailed, "choir_notices": announced}
 
 
+def once(db: Session, key: str) -> bool:
+    """True only the first time a key is seen, so a repeated run never sends the same reminder twice."""
+    return bool(db.execute(insert(m.RateLimit).values(key=key, window_start=now(), count=1).on_conflict_do_nothing().returning(m.RateLimit.key)).scalar())
+
+
+def remind_tasks(db: Session) -> int:
+    today, sent = local_now(db).date(), 0
+    for t in db.scalars(select(m.Task).where(m.Task.status.in_(["pending", "in_progress"]), m.Task.due_on.in_([today + timedelta(days=1), today - timedelta(days=1)]))):
+        late = t.due_on < today
+        if once(db, f"job:task:{t.id}:{t.due_on}:{late}"):
+            people = [db.get(User, a.user_id) for a in t.assignees]
+            if late and t.created_by and t.created_by not in {p.id for p in people}:
+                people.append(db.get(User, t.created_by))
+            sent += notify(db, people, f"{'Overdue' if late else 'Due tomorrow'}: {t.title}", "", "/dashboard/tasks")
+            db.commit()
+    return sent
+
+
 def run_daily(db: Session, trigger: str) -> dict:
     status, detail = "ok", {}
     try:
@@ -91,10 +109,11 @@ def run_daily(db: Session, trigger: str) -> dict:
             if local.date() != tomorrow:
                 continue
             key = f"job:reminder:{e.id}:{tomorrow}"
-            if db.execute(insert(m.RateLimit).values(key=key, window_start=now(), count=1).on_conflict_do_nothing().returning(m.RateLimit.key)).scalar():
+            if once(db, key):
                 sent += notify(db, active_members(db, e.family_id), f"Tomorrow: {e.title}", f"{local:%H:%M}. {e.venue}", "/dashboard/events")
                 db.commit()
         detail["reminders"] = sent
+        detail["task_reminders"] = remind_tasks(db)
         for t, col, keep in ((m.LoginSession, m.LoginSession.expires_at, 0), (m.OneTimeToken, m.OneTimeToken.expires_at, 7), (m.RateLimit, m.RateLimit.window_start, 7)):
             db.execute(delete(t).where(col < now() - timedelta(days=keep)))
     except Exception as e:  # the failure is recorded so that a leader can see it and run the job again

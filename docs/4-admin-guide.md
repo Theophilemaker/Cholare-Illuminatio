@@ -18,6 +18,24 @@ Admin, President and Super Admin have exactly the same control. It cannot be red
 | Add a Gemini or Groq key, choose a model, switch AI on or off | AI settings |
 | Limit AI use, close registration, set the birthday rule | System settings |
 
+## Tasks, committees and meetings
+
+- The chairperson of a committee can create tasks and meetings for that committee only. The Secretary, Vice President and full-control roles can do it for the whole choir. The Maestro can create tasks.
+- The person doing a task chooses **Ready to check**. The organiser then marks it as completed or sends it back.
+- Minutes stay hidden until a second leader approves them. Approved minutes are locked. Admin, President or Super Admin can open them again with a reason.
+
+## Finance
+
+1. The Treasurer records income or an expense, with a photo of the receipt.
+2. The record waits. It does **not** count in the balance yet.
+3. Another person, normally the President or Admin, approves it or returns it with a reason.
+
+Nobody can approve a record they made, not even an Admin or the President. An approved record cannot be edited or deleted. If it is wrong, an approver voids it with a reason and the Treasurer records it again. This keeps the history honest and protects the Treasurer too.
+
+Enter the money the choir already has as the first income record, for example "Opening balance". CIMS keeps records only. It does not move money.
+
+## Good to know
+
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.
 
 **Good pictures:** at least 1600 × 1000 pixels, JPG or PNG. Click the face or main point in the picture, so it stays visible on phones. If you delete a picture that is in use, the page shows the built-in one.

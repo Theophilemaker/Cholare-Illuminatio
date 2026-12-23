@@ -1,0 +1,16 @@
+'use client';
+import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { Title, useData, Wait } from '@/components/session';
+import { TaskDetail, TaskForm, TaskRow } from '@/components/tasks';
+import { Empty } from '@/components/ui';
+import { useOptions } from '@/components/work';
+export default function Tasks() {
+  const [view, setView] = useState('mine'); const [status, setStatus] = useState('open'); const [q, setQ] = useState(''); const [page, setPage] = useState(1); const [open, setOpen] = useState<string | null>(null); const [add, setAdd] = useState(false); const opts = useOptions();
+  const { data, error, load } = useData<any>(`/tasks?view=${view}&status=${status}&q=${encodeURIComponent(q)}&page=${page}`); const go = (f: () => void) => { f(); setPage(1); };
+  return <><Title action={opts?.tasks && <button className="btn-gold" onClick={() => setAdd(true)}><Plus size={18} aria-hidden />New task</button>}>Tasks</Title>
+    <div className="mb-4 flex flex-wrap gap-3"><select aria-label="Whose tasks" value={view} onChange={(e) => go(() => setView(e.target.value))} className="input w-auto"><option value="mine">My tasks</option><option value="all">{opts?.tasks_all ? 'All tasks' : 'My committees too'}</option></select><select aria-label="Status" value={status} onChange={(e) => go(() => setStatus(e.target.value))} className="input w-auto"><option value="open">Open</option><option value="overdue">Overdue</option><option value="under_review">Ready to check</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select><input type="search" aria-label="Search tasks" placeholder="Search" value={q} onChange={(e) => go(() => setQ(e.target.value))} className="input max-w-xs" /></div>
+    {!data ? <Wait error={error} /> : data.items.length ? <ul className="card divide-y divide-line">{data.items.map((t: any) => <TaskRow key={t.id} t={t} open={() => setOpen(t.id)} />)}</ul> : <Empty>{status === 'open' && !q ? 'No open tasks. Well done!' : 'No tasks match.'}</Empty>}
+    {data?.total > 50 && <div className="mt-4 flex items-center gap-3"><button className="btn-soft btn-sm" disabled={page < 2} onClick={() => setPage(page - 1)}>Previous</button>Page {page}<button className="btn-soft btn-sm" disabled={page * 50 >= data.total} onClick={() => setPage(page + 1)}>Next</button></div>}
+    {add && opts && <TaskForm opts={opts} onClose={() => setAdd(false)} onSaved={load} />}{open && <TaskDetail id={open} opts={opts} onClose={() => setOpen(null)} onChange={load} />}</>;
+}

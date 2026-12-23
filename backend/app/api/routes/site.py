@@ -17,6 +17,7 @@ from ...services.storage import get_storage
 from .resources import RESOURCES, out, parse, save
 
 router = APIRouter(tags=["Website"])
+PRIVATE = ("profile", "receipt")  # never shown in the shared picture library
 
 
 # ---------------------------------------------------------------- public reading
@@ -206,6 +207,8 @@ def write_settings(group: str, request: Request, data: dict = Body(), user: User
     except ValidationError as e:
         err = e.errors()[0]
         raise HTTPException(422, {"field": str(err["loc"][0]) if err["loc"] else "", "message": err["msg"].removeprefix("Value error, ")})
+    if group == "system" and value["currency"] != before["currency"] and db.scalar(select(m.FinanceEntry.id).limit(1)):
+        raise HTTPException(409, {"field": "currency", "message": "The currency cannot change after finance records exist, because the totals would be wrong."})
     row = db.get(m.SiteSetting, group)
     if row:
         row.value, row.updated_by = value, user.id
@@ -240,7 +243,8 @@ def read_upload(file: UploadFile) -> bytes:
 @router.get("/media/{media_id}/{width}")
 def serve(media_id: UUID, width: int, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     a = db.get(m.MediaAsset, media_id)
-    if not a or a.deleted_at or (not a.is_public and not user):
+    hidden = not a or a.deleted_at or (not a.is_public and not user)
+    if hidden or (a.category == "receipt" and "finance.view" not in permissions_of(user)):
         raise HTTPException(404, "Picture not found.")
     w = next((x for x in a.widths if x >= width), a.widths[-1])
     data = get_storage(a.storage_backend).get(f"{a.storage_key}/{w}.webp")
@@ -253,7 +257,7 @@ def serve(media_id: UUID, width: int, user: User | None = Depends(optional_user)
 @router.get("/admin/media")
 def list_media(q: str = "", category: str = "", page: int = 1, _: User = Depends(require_any("media.manage", "content.manage")), db: Session = Depends(get_db)):
     A = m.MediaAsset
-    s = select(A).where(A.deleted_at.is_(None), A.category != "profile")
+    s = select(A).where(A.deleted_at.is_(None), A.category.not_in(PRIVATE))
     if q:
         s = s.where(or_(A.title.icontains(q, autoescape=True), A.alt_text.icontains(q, autoescape=True)))
     if category:
@@ -284,7 +288,7 @@ class MediaIn(BaseModel):
 @router.put("/admin/media/{media_id}")
 def edit_media(media_id: UUID, body: MediaIn, request: Request, user: User = Depends(require("media.manage")), db: Session = Depends(get_db)):
     a = db.get(m.MediaAsset, media_id)
-    if not a or a.deleted_at or a.category == "profile":
+    if not a or a.deleted_at or a.category in PRIVATE:
         raise HTTPException(404, "Picture not found.")
     before = jsonable(a)
     for k, v in body.model_dump().items():
@@ -299,7 +303,7 @@ def edit_media(media_id: UUID, body: MediaIn, request: Request, user: User = Dep
 def delete_media(media_id: UUID, request: Request, user: User = Depends(require("media.manage")), db: Session = Depends(get_db)):
     """Pages that used the picture fall back to the built-in one. The file is kept, so this can be undone."""
     a = db.get(m.MediaAsset, media_id)
-    if not a or a.deleted_at or a.category == "profile":
+    if not a or a.deleted_at or a.category in PRIVATE:
         raise HTTPException(404, "Picture not found.")
     a.deleted_at = now()
     audit(db, user, "media.deleted", "media", a.id, a.title, before={"id": str(a.id)}, request=request)

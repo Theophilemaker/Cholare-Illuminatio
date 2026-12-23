@@ -125,6 +125,7 @@ class Footer(In):
 class System(In):
     registration_open: bool = True
     timezone: S(60, True) = "Africa/Kigali"
+    currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] = "RWF"
     leap_day_policy: Literal["feb28", "mar1"] = "feb28"
     birthdays_enabled: bool = True
     birthday_emails: bool = True

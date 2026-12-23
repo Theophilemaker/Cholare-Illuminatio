@@ -18,6 +18,11 @@
 | Birthdays: privacy, card, greetings, daily job, 29 February | 1–2 | Tested | Cron online |
 | Choir families, activities, calendar, event registration | 2 | Tested | |
 | Attendance, member and attendance reports, CSV export | 2 | Tested | |
+| Committees, chairpersons and their members | 2 | Tested | |
+| Tasks: assign, report progress, check, complete, reminders | 2 | Tested | |
+| Meetings, attendance, minutes with approval, decisions, actions | 2 | Tested | |
+| Members answer "Can you come?" for each activity | 2 | Tested | |
+| Finance: income, expenses, receipts, approval, budget, export | 4 | Tested | Receipts are photos; PDF receipts are planned |
 | Notifications in the app, next-day reminders | 2 | Implemented; notifications tested | |
 | Song list, YouTube video list (by link) | 3 | Implemented | |
 | Alumni registration, approval, directory with consent | 5 | Tested | |
@@ -25,9 +30,9 @@
 
 ## Planned, not in this version
 
-- **Phase 2:** tasks, committees, meetings and minutes, decisions, availability, family resources
+- **Phase 2:** family practice resources
 - **Phase 3:** sheet music and recordings for members, SATB lessons, practice planner, quizzes, evaluations
-- **Phase 4:** finance and budget, inventory, document centre with approvals, welfare, recognition, polls and surveys
+- **Phase 4:** inventory, document centre with approvals, welfare, recognition, polls and surveys
 - **Phase 5:** alumni dashboard, mentorship matching, history timeline, certificates, leadership handover
 - **Phase 6:** remaining AI assistants (documents, reports, feedback analysis, history)
 - **Phase 7:** Automation Centre with editable workflows

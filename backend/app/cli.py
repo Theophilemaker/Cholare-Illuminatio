@@ -12,7 +12,7 @@ from .core.db import SessionLocal
 from .core.deps import audit, now
 from .core.permissions import ROLES
 from .core.security import hash_password
-from .seed_content import FAMILIES, FAQS, GREETINGS, PAGES, SLIDES, STAFF
+from .seed_content import FAMILIES, FAQS, FINANCE_CATEGORIES, GREETINGS, PAGES, SLIDES, STAFF
 
 
 def seed() -> None:
@@ -36,6 +36,8 @@ def seed() -> None:
             db.add_all(m.Page(slug=s, title=t, subtitle=sub, body=b) for s, t, sub, b in PAGES)
             db.add_all(m.Faq(question=q, answer=a, position=i) for i, (q, a) in enumerate(FAQS))
             db.add_all(m.GreetingTemplate(style=s, body=b) for s, b in GREETINGS)
+        if not db.scalar(select(m.FinanceCategory.id).limit(1)):
+            db.add_all(m.FinanceCategory(kind=k, name=n) for k, names in FINANCE_CATEGORIES.items() for n in names)
         db.flush()
         made = []
         for name, email, roles, family in STAFF:
@@ -57,12 +59,13 @@ def seed() -> None:
     if made:
         path = Path("staff-accounts.txt")
         lines = [f"{n:<28}{e:<46}{p}" for n, e, p in made]
-        path.write_text("CIMS starting accounts. Give each person their line privately, then DELETE this file.\n"
+        older = path.read_text(encoding="utf-8") + "\n" if path.exists() else ""  # never lose passwords from an earlier setup
+        path.write_text(older + "CIMS starting accounts. Give each person their line privately, then DELETE this file.\n"
                         "Everyone must choose a new password at the first sign-in.\n\n" + f"{'POSITION':<28}{'SIGN-IN EMAIL':<46}TEMPORARY PASSWORD\n" + "\n".join(lines) + "\n", encoding="utf-8")
         path.chmod(0o600)
         print(f"Created {len(made)} staff accounts. The passwords are in {path.resolve()}")
     else:
-        print("Everything is already in place. Nothing was changed.")
+        print("Setup is complete. No new staff accounts were needed.")
 
 
 def reset(email: str) -> None:

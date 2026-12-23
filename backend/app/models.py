@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer,
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric,
                         String, Text, UniqueConstraint, func, text)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -482,6 +483,159 @@ class AIUsage(Base):
     tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     seconds: Mapped[float] = mapped_column(Float, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+# ---------------------------------------------------------------- committees, tasks, meetings
+class EventReply(Base):
+    """A member says in advance whether they can come."""
+    __tablename__ = "event_replies"
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    answer: Mapped[str] = mapped_column(String(10))
+    note: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    __table_args__ = (CheckConstraint("answer in ('yes','no','maybe')", name="ck_event_replies_answer"),)
+
+
+class Committee(Base, Stamped):
+    __tablename__ = "committees"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    mandate: Mapped[str] = mapped_column(Text, default="", server_default="")
+    chair_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    members: Mapped[list[CommitteeMember]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class CommitteeMember(Base):
+    __tablename__ = "committee_members"
+    committee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("committees.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class Meeting(Base, Stamped):
+    __tablename__ = "meetings"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    venue: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    committee_id: Mapped[uuid.UUID | None] = fk("committees.id", index=True)
+    agenda: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(20), default="planned", server_default="planned")
+    minutes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    minutes_status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
+    minutes_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_at: Mapped[datetime | None] = ts()
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    people: Mapped[list[MeetingPerson]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+    __table_args__ = (
+        CheckConstraint("status in ('planned','held','cancelled')", name="ck_meetings_status"),
+        CheckConstraint("minutes_status in ('draft','submitted','approved')", name="ck_meetings_minutes_status"),
+    )
+
+
+class MeetingPerson(Base):
+    __tablename__ = "meeting_people"
+    meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    presence: Mapped[str] = mapped_column(String(10), default="invited", server_default="invited")
+    __table_args__ = (CheckConstraint("presence in ('invited','present','absent','excused')", name="ck_meeting_people_presence"),)
+
+
+class Decision(Base, Stamped):
+    __tablename__ = "decisions"
+    id: Mapped[uuid.UUID] = pk()
+    number: Mapped[str] = mapped_column(String(20), unique=True)
+    meeting_id: Mapped[uuid.UUID | None] = fk("meetings.id", index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    detail: Mapped[str] = mapped_column(Text, default="", server_default="")
+    decided_on: Mapped[date] = mapped_column(Date)
+    responsible_id: Mapped[uuid.UUID | None] = fk("users.id")
+    status: Mapped[str] = mapped_column(String(20), default="open", server_default="open")
+    __table_args__ = (CheckConstraint("status in ('open','in_progress','done','withdrawn')", name="ck_decisions_status"),)
+
+
+class Task(Base, Stamped):
+    __tablename__ = "tasks"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    priority: Mapped[str] = mapped_column(String(10), default="normal", server_default="normal")
+    status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending", index=True)
+    due_on: Mapped[date | None] = mapped_column(Date, index=True)
+    committee_id: Mapped[uuid.UUID | None] = fk("committees.id", index=True)
+    meeting_id: Mapped[uuid.UUID | None] = fk("meetings.id", index=True)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    completed_at: Mapped[datetime | None] = ts()
+    assignees: Mapped[list[TaskAssignee]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+    __table_args__ = (
+        CheckConstraint("priority in ('low','normal','high','urgent')", name="ck_tasks_priority"),
+        CheckConstraint("status in ('pending','in_progress','under_review','completed','cancelled')", name="ck_tasks_status"),
+    )
+
+
+class TaskAssignee(Base):
+    __tablename__ = "task_assignees"
+    task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class TaskUpdate(Base):
+    """History of a task: status changes, progress notes and proof of completion."""
+    __tablename__ = "task_updates"
+    id: Mapped[uuid.UUID] = pk()
+    task_id: Mapped[uuid.UUID] = fk("tasks.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id")
+    status: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- finance
+class FinanceCategory(Base, Stamped):
+    __tablename__ = "finance_categories"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(10))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    __table_args__ = (UniqueConstraint("kind", "name"), CheckConstraint("kind in ('income','expense')", name="ck_finance_categories_kind"))
+
+
+class FinanceEntry(Base, Stamped):
+    """Only approved entries count. An approved entry is never edited or deleted: it can only be voided with a reason."""
+    __tablename__ = "finance_entries"
+    id: Mapped[uuid.UUID] = pk()
+    number: Mapped[str] = mapped_column(String(20), unique=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    currency: Mapped[str] = mapped_column(String(3))
+    occurred_on: Mapped[date] = mapped_column(Date, index=True)
+    category_id: Mapped[uuid.UUID] = fk("finance_categories.id", "RESTRICT", False, index=True)
+    description: Mapped[str] = mapped_column(String(300))
+    party: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    method: Mapped[str] = mapped_column(String(20), default="cash", server_default="cash")
+    external_ref: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    receipt_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    decided_at: Mapped[datetime | None] = ts()
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_finance_entries_amount"),
+        CheckConstraint("kind in ('income','expense')", name="ck_finance_entries_kind"),
+        CheckConstraint("status in ('pending','approved','rejected','voided')", name="ck_finance_entries_status"),
+        CheckConstraint("status <> 'approved' or decided_by is distinct from created_by", name="ck_finance_entries_two_people"),
+    )
+
+
+class Budget(Base, Stamped):
+    __tablename__ = "budgets"
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("finance_categories.id", ondelete="CASCADE"), primary_key=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    __table_args__ = (CheckConstraint("amount >= 0", name="ck_budgets_amount"),)
 
 
 # ---------------------------------------------------------------- audit
