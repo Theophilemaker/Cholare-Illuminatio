@@ -22,7 +22,7 @@ function Login() { const tx = useTx();
   const [err, setErr] = useState<ApiError | null>(q.get('error') ? new ApiError(ERRORS[q.get('error')!] ?? ERRORS.oauth, 0) : null);
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
-  const next = () => { const n = q.get('next') ?? ''; location.assign(/^\/dashboard(\/[\w/-]*)?$/.test(n) ? n : '/dashboard'); };
+  const next = () => { const n = q.get('next') ?? ''; location.assign(/^\/dashboard(\/[\w/-]*)?(\?[\w=&-]*)?$/.test(n) ? n : '/dashboard'); };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const f = new FormData(e.currentTarget); setBusy(true); setErr(null); setSent(false);
     try {

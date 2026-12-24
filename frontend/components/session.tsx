@@ -15,7 +15,7 @@ export function SessionGate({ children, passwordScreen }: { children: ReactNode;
   const [user, setUser] = useState<User | null>(null);
   const [err, setErr] = useState(''); const first = useRef(true);
   const reload = useCallback(async () => {
-    try { const d = await api('/auth/me'); if (d.user) { if (first.current) { first.current = false; adopt(d.look, true); } setUser(d.user); setErr(''); } else { adopt(null, false); location.assign('/login?next=' + encodeURIComponent(path)); } }
+    try { const d = await api('/auth/me'); if (d.user) { if (first.current) { first.current = false; adopt(d.look, true); } setUser(d.user); setErr(''); } else { adopt(null, false); location.assign('/login?next=' + encodeURIComponent(path + location.search)); } }
     catch (e) { setErr((e as ApiError).message); }
   }, []); // eslint-disable-line
   useEffect(() => { reload(); }, [reload]);

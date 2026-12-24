@@ -14,8 +14,8 @@ from ...core.config import get_settings
 from ...core.db import get_db
 from ...core.deps import COOKIE, audit, basic_user, client_ip, current_user, load_session, now, optional_user, rate_limit
 from ...core.security import check_password_strength, decrypt, encrypt, hash_password, verify_password
-from ...models import LoginSession, MemberProfile, OAuthIdentity, User, UserPreference
-from ...services.accounts import (announce_application, consume_token, end_sessions, send_reset, send_verification, start_session,
+from ...models import LoginSession, MemberProfile, OAuthIdentity, SecurityEvent, User, UserPreference
+from ...services.accounts import (announce_application, consume_token, end_sessions, security_event, send_reset, send_verification, start_session,
                                   user_out)
 from ...services.groups import leads
 from ...services.site import get_group
@@ -155,10 +155,14 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     locked = bool(user and user.locked_until and user.locked_until > now())
     good = verify_password(body.password, user.password_hash if user else None)
     if not user or locked or not good:
+        if not user:
+            security_event(db, None, "failed", request)
         if user and not locked:
             user.failed_logins += 1
+            security_event(db, user, "failed", request)
             if user.failed_logins >= 6:
                 user.locked_until, user.failed_logins = now() + timedelta(minutes=15), 0
+                security_event(db, user, "locked", request)
                 audit(db, None, "account.locked", "user", user.id, f"{user.email}: too many wrong passwords", request=request)
         db.commit()
         raise HTTPException(401, "The email or password is not correct. After several wrong tries an account pauses for 15 minutes.")
@@ -240,11 +244,21 @@ def change_password(body: PasswordIn, request: Request, user: User = Depends(bas
 def security(user: User = Depends(current_user), s: LoginSession = Depends(load_session), db: Session = Depends(get_db)):
     sessions = db.scalars(select(LoginSession).where(LoginSession.user_id == user.id, LoginSession.expires_at > now())
                           .order_by(LoginSession.last_seen_at.desc()))
-    return {"totp_enabled": user.totp_enabled,
+    E = SecurityEvent
+    return {"totp_enabled": user.totp_enabled, "history": [{"kind": e.kind, "device": e.device, "at": e.created_at} for e in db.scalars(select(E).where(E.user_id == user.id).order_by(E.id.desc()).limit(30))],
             "identities": [{"provider": i.provider, "email": i.email} for i in
                            db.scalars(select(OAuthIdentity).where(OAuthIdentity.user_id == user.id))],
             "sessions": [{"id": x.id, "device": x.user_agent, "ip": x.ip, "last_seen_at": x.last_seen_at, "current": x.id == s.id}
                          for x in sessions]}
+
+
+@router.delete("/sessions")
+def drop_others(user: User = Depends(current_user), s: LoginSession = Depends(load_session), db: Session = Depends(get_db)):
+    """Signs out everywhere except here."""
+    end_sessions(db, user.id, keep=s.id)
+    security_event(db, user, "signed_out", None)
+    db.commit()
+    return {"ok": True}
 
 
 @router.delete("/sessions/{sid}")

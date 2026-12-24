@@ -2810,5 +2810,310 @@ insert into leadership_offices (name, responsibilities, min_months, position) va
 
 UPDATE alembic_version SET version_num='0016' WHERE alembic_version.version_num = '0015';
 
+-- Running upgrade 0016 -> 0017
+
+CREATE TABLE backup_jobs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    trigger VARCHAR(10) NOT NULL, 
+    status VARCHAR(10) NOT NULL, 
+    records INTEGER DEFAULT '0' NOT NULL, 
+    size INTEGER DEFAULT '0' NOT NULL, 
+    sha256 VARCHAR(64) DEFAULT '' NOT NULL, 
+    file_key VARCHAR(200) DEFAULT '' NOT NULL, 
+    error VARCHAR(200) DEFAULT '' NOT NULL, 
+    tested_at TIMESTAMP WITH TIME ZONE, 
+    test_ok BOOLEAN, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_backup_jobs PRIMARY KEY (id)
+);
+
+CREATE TABLE absences (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    from_on DATE NOT NULL, 
+    until_on DATE NOT NULL, 
+    reason VARCHAR(500) NOT NULL, 
+    status VARCHAR(10) DEFAULT 'waiting' NOT NULL, 
+    note VARCHAR(300) DEFAULT '' NOT NULL, 
+    decided_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_absences PRIMARY KEY (id), 
+    CONSTRAINT ck_absences_status CHECK (status in ('waiting','accepted','declined','withdrawn')), 
+    CONSTRAINT ck_absences_days CHECK (until_on >= from_on), 
+    CONSTRAINT fk_absences_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_absences_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_absences_status ON absences (status);
+
+CREATE INDEX ix_absences_user_id ON absences (user_id);
+
+CREATE TABLE designs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    data JSONB NOT NULL, 
+    status VARCHAR(10) DEFAULT 'draft' NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    created_by UUID, 
+    decided_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_designs PRIMARY KEY (id), 
+    CONSTRAINT ck_designs_status CHECK (status in ('draft','waiting','approved','returned')), 
+    CONSTRAINT fk_designs_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_designs_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_designs_status ON designs (status);
+
+CREATE TABLE nominations (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    reason VARCHAR(1000) NOT NULL, 
+    status VARCHAR(10) DEFAULT 'waiting' NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    created_by UUID, 
+    decided_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_nominations PRIMARY KEY (id), 
+    CONSTRAINT ck_nominations_status CHECK (status in ('waiting','accepted','declined')), 
+    CONSTRAINT fk_nominations_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_nominations_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_nominations_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_nominations_status ON nominations (status);
+
+CREATE TABLE outreach_projects (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    kind VARCHAR(20) DEFAULT 'other' NOT NULL, 
+    goal TEXT NOT NULL, 
+    place VARCHAR(200) DEFAULT '' NOT NULL, 
+    starts_on DATE, 
+    ends_on DATE, 
+    budget BIGINT DEFAULT '0' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'proposed' NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    coordinator_id UUID, 
+    created_by UUID, 
+    decided_by UUID, 
+    helped INTEGER DEFAULT '0' NOT NULL, 
+    outcome TEXT DEFAULT '' NOT NULL, 
+    image_id UUID, 
+    is_public BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_outreach_projects PRIMARY KEY (id), 
+    CONSTRAINT ck_outreach_projects_status CHECK (status in ('proposed','declined','running','done','cancelled')), 
+    CONSTRAINT fk_outreach_projects_coordinator_id FOREIGN KEY(coordinator_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_outreach_projects_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_outreach_projects_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_outreach_projects_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_outreach_projects_status ON outreach_projects (status);
+
+CREATE TABLE security_events (
+    id BIGSERIAL NOT NULL, 
+    user_id UUID, 
+    kind VARCHAR(20) NOT NULL, 
+    device VARCHAR(255) DEFAULT '' NOT NULL, 
+    ip VARCHAR(60) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_security_events PRIMARY KEY (id), 
+    CONSTRAINT fk_security_events_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_security_events_created_at ON security_events (created_at);
+
+CREATE INDEX ix_security_events_kind ON security_events (kind);
+
+CREATE INDEX ix_security_events_user_id ON security_events (user_id);
+
+CREATE TABLE text_translations (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    kind VARCHAR(20) DEFAULT 'announcement' NOT NULL, 
+    source_lang VARCHAR(2) DEFAULT 'en' NOT NULL, 
+    source TEXT NOT NULL, 
+    targets JSONB DEFAULT '{}' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'draft' NOT NULL, 
+    created_by UUID, 
+    approved_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_text_translations PRIMARY KEY (id), 
+    CONSTRAINT ck_text_translations_status CHECK (status in ('draft','waiting','approved')), 
+    CONSTRAINT fk_text_translations_approved_by FOREIGN KEY(approved_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_text_translations_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_text_translations_status ON text_translations (status);
+
+CREATE TABLE track_marks (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    song_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    seconds FLOAT NOT NULL, 
+    label VARCHAR(120) NOT NULL, 
+    CONSTRAINT pk_track_marks PRIMARY KEY (id), 
+    CONSTRAINT fk_track_marks_song_id FOREIGN KEY(song_id) REFERENCES songs (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_track_marks_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_track_marks_user_id ON track_marks (user_id);
+
+CREATE TABLE vocal_exercises (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    about VARCHAR(1000) DEFAULT '' NOT NULL, 
+    notes JSONB NOT NULL, 
+    bpm INTEGER DEFAULT '72' NOT NULL, 
+    level VARCHAR(10) DEFAULT 'easy' NOT NULL, 
+    section_id UUID, 
+    is_assigned BOOLEAN DEFAULT false NOT NULL, 
+    due_on DATE, 
+    is_published BOOLEAN DEFAULT true NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_vocal_exercises PRIMARY KEY (id), 
+    CONSTRAINT fk_vocal_exercises_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_vocal_exercises_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE SET NULL
+);
+
+CREATE TABLE voice_recordings (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    note VARCHAR(1000) DEFAULT '' NOT NULL, 
+    song_id UUID, 
+    is_shared BOOLEAN DEFAULT false NOT NULL, 
+    feedback VARCHAR(2000) DEFAULT '' NOT NULL, 
+    feedback_by UUID, 
+    file_backend VARCHAR(20) NOT NULL, 
+    file_key VARCHAR(300) NOT NULL, 
+    file_name VARCHAR(200) NOT NULL, 
+    file_mime VARCHAR(100) NOT NULL, 
+    file_size INTEGER NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_voice_recordings PRIMARY KEY (id), 
+    CONSTRAINT fk_voice_recordings_feedback_by FOREIGN KEY(feedback_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_voice_recordings_song_id FOREIGN KEY(song_id) REFERENCES songs (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_voice_recordings_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_voice_recordings_user_id ON voice_recordings (user_id);
+
+CREATE TABLE mentor_sessions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    mentorship_id UUID NOT NULL, 
+    at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    topic VARCHAR(200) NOT NULL, 
+    note VARCHAR(1000) DEFAULT '' NOT NULL, 
+    is_done BOOLEAN DEFAULT false NOT NULL, 
+    CONSTRAINT pk_mentor_sessions PRIMARY KEY (id), 
+    CONSTRAINT fk_mentor_sessions_mentorship_id FOREIGN KEY(mentorship_id) REFERENCES mentorships (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_mentor_sessions_mentorship_id ON mentor_sessions (mentorship_id);
+
+CREATE TABLE outreach_volunteers (
+    project_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    hours INTEGER DEFAULT '0' NOT NULL, 
+    CONSTRAINT pk_outreach_volunteers PRIMARY KEY (project_id, user_id), 
+    CONSTRAINT fk_outreach_volunteers_project_id FOREIGN KEY(project_id) REFERENCES outreach_projects (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_outreach_volunteers_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE programme_items (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    event_id UUID NOT NULL, 
+    position INTEGER NOT NULL, 
+    song_id UUID, 
+    title VARCHAR(200) NOT NULL, 
+    status VARCHAR(12) DEFAULT 'not_started' NOT NULL, 
+    target_on DATE, 
+    responsible_id UUID, 
+    needs VARCHAR(1000) DEFAULT '' NOT NULL, 
+    voices JSONB DEFAULT '{}' NOT NULL, 
+    CONSTRAINT pk_programme_items PRIMARY KEY (id), 
+    CONSTRAINT fk_programme_items_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_programme_items_responsible_id FOREIGN KEY(responsible_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_programme_items_song_id FOREIGN KEY(song_id) REFERENCES songs (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_programme_items_event_id ON programme_items (event_id);
+
+CREATE TABLE score_notes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    resource_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    page INTEGER NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    x FLOAT DEFAULT '0' NOT NULL, 
+    y FLOAT DEFAULT '0' NOT NULL, 
+    w FLOAT DEFAULT '0' NOT NULL, 
+    words VARCHAR(500) DEFAULT '' NOT NULL, 
+    is_public BOOLEAN DEFAULT false NOT NULL, 
+    CONSTRAINT pk_score_notes PRIMARY KEY (id), 
+    CONSTRAINT ck_score_notes_kind CHECK (kind in ('note','mark','bookmark')), 
+    CONSTRAINT fk_score_notes_resource_id FOREIGN KEY(resource_id) REFERENCES music_resources (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_score_notes_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_score_notes_resource_id ON score_notes (resource_id);
+
+CREATE TABLE vocal_results (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    exercise_id UUID, 
+    title VARCHAR(160) NOT NULL, 
+    score INTEGER NOT NULL, 
+    cents JSONB DEFAULT '[]' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_vocal_results PRIMARY KEY (id), 
+    CONSTRAINT ck_vocal_results_score CHECK (score between 0 and 100), 
+    CONSTRAINT fk_vocal_results_exercise_id FOREIGN KEY(exercise_id) REFERENCES vocal_exercises (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_vocal_results_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_vocal_results_user_id ON vocal_results (user_id);
+
+ALTER TABLE events ADD COLUMN reply_until TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE finance_entries ADD COLUMN project_id UUID;
+
+CREATE INDEX ix_finance_entries_project_id ON finance_entries (project_id);
+
+ALTER TABLE finance_entries ADD CONSTRAINT fk_finance_entries_project_id FOREIGN KEY(project_id) REFERENCES outreach_projects (id) ON DELETE SET NULL;
+
+ALTER TABLE history_entries ADD COLUMN youtube_id VARCHAR(20) DEFAULT '' NOT NULL;
+
+ALTER TABLE history_entries ADD COLUMN document_id UUID;
+
+ALTER TABLE history_entries ADD COLUMN event_id UUID;
+
+ALTER TABLE history_entries ADD CONSTRAINT fk_history_entries_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE SET NULL;
+
+ALTER TABLE history_entries ADD CONSTRAINT fk_history_entries_document_id FOREIGN KEY(document_id) REFERENCES documents (id) ON DELETE SET NULL;
+
+insert into role_permissions (role_code, permission) select code, 'outreach.manage' from roles where code in ('president', 'vice_president', 'secretary', 'member_followup') on conflict do nothing;
+
+insert into vocal_exercises (title, about, notes, bpm, level) values ('Five steps up and down', 'The first exercise of each day. Sing on one vowel, softly and without a break.', '[[60, 1], [62, 1], [64, 1], [65, 1], [67, 2], [65, 1], [64, 1], [62, 1], [60, 2]]', 72, 'easy');
+
+insert into vocal_exercises (title, about, notes, bpm, level) values ('Long and quiet notes', 'Hold each note without letting it fall. Breathe before each one.', '[[60, 4], [64, 4], [67, 4], [64, 4], [60, 4]]', 66, 'easy');
+
+insert into vocal_exercises (title, about, notes, bpm, level) values ('Broken chord', 'Jump without sliding. Think of the high note before you sing it.', '[[60, 1], [64, 1], [67, 1], [72, 2], [67, 1], [64, 1], [60, 2]]', 76, 'medium');
+
+insert into vocal_exercises (title, about, notes, bpm, level) values ('Thirds', 'Small jumps up the scale. Listen after each second note.', '[[60, 1], [64, 1], [62, 1], [65, 1], [64, 1], [67, 1], [65, 1], [69, 1], [67, 2], [60, 2]]', 72, 'medium');
+
+insert into vocal_exercises (title, about, notes, bpm, level) values ('Half steps', 'The smallest steps are the hardest. Sing slowly.', '[[60, 2], [61, 2], [62, 2], [63, 2], [64, 2], [63, 2], [62, 2], [61, 2], [60, 2]]', 66, 'hard');
+
+UPDATE alembic_version SET version_num='0017' WHERE alembic_version.version_num = '0016';
+
 COMMIT;
 

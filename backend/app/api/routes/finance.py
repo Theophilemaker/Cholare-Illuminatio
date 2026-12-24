@@ -38,6 +38,7 @@ class EntryIn(BaseModel):
     external_ref: str = Field(default="", max_length=80)
     receipt_id: UUID | None = None
     receipt_file_id: UUID | None = None
+    project_id: UUID | None = None
 
 
 def out(e: E, n: dict, cats: dict) -> dict:
@@ -93,6 +94,10 @@ def check(db: Session, body: EntryIn, user: User) -> None:
         a = db.get(m.MediaAsset, body.receipt_id)
         if not a or a.category != "receipt":
             raise HTTPException(422, {"field": "receipt_id", "message": "Upload the receipt again."})
+    if body.project_id:
+        p = db.get(m.OutreachProject, body.project_id)
+        if not p or p.status not in ("running", "done"):
+            raise HTTPException(422, {"field": "project_id", "message": "Choose a service project from the list."})
     if body.receipt_file_id:
         f = db.get(m.PrivateFile, body.receipt_file_id)
         if not f or f.kind != "receipt":
@@ -173,6 +178,12 @@ class CategoryIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     kind: Literal["income", "expense"]
     is_active: bool = True
+
+
+@router.get("/projects")
+def projects(_: User = Depends(require("finance.view")), db: Session = Depends(get_db)):
+    P = m.OutreachProject
+    return [{"id": p.id, "name": p.title} for p in db.scalars(select(P).where(P.status.in_(("running", "done"))).order_by(P.created_at.desc()).limit(200))]
 
 
 @router.get("/categories")

@@ -29,7 +29,16 @@ The same help is inside CIMS under **Help**, in English, French, Kinyarwanda and
 | Ask a question about the rules | Documents and tools > Ask the documents |
 | Vote, or stand for an office | My choir > Elections and leadership |
 | Make everything larger, or stop movement | The accessibility icon at the top |
-| Show my member card | My choir |
+| Show my member card, or prove that it is real | My choir > Member card |
+| Tell the leaders that I am away for some days | Activities > Absences |
+| Check in with my phone | Scan the code on the screen in the hall |
+| Train my voice and see if I sing too high or too low | Music > Vocal training |
+| Hear my voice part alone, slower or in a loop | Music > Practice studio |
+| Record myself and ask for feedback | Music > My voice portfolio |
+| Read sheet music and write my own notes | Music > Sheet music |
+| Help in a service project | Activities > Service to others |
+| Propose a member for recognition | My choir > Recognition |
+| Make a birthday card or an invitation | Documents and tools > Card and poster studio |
 | Ask for prayer or help in private | My choir > Feedback and care |
 | Change language, colours, text size or notices | My settings |
 
@@ -38,6 +47,9 @@ The same help is inside CIMS under **Help**, in English, French, Kinyarwanda and
 - You choose if other members see your birthday.
 - Your evaluation of an activity is shown without your name.
 - A private request is read only by the people who are chosen for it. Each opening is noted.
+- In vocal training the sound stays on your phone. CIMS keeps only the points.
+- A recording in your portfolio is heard only by you, until you share it with your leaders. You can stop sharing at any time.
+- Your notes in the sheet music are seen only by you.
 - You can download your own data under My settings.
 
 ## Problems

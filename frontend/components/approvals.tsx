@@ -1,0 +1,17 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { ChevronRight, CircleCheck } from 'lucide-react';
+import { when } from '@/lib/format';
+import { Title, useData, Wait } from './session';
+import { Badge, Empty, useSite, useTx } from './ui';
+
+const GOOD = ['approved', 'accepted', 'published', 'running', 'done', 'received'], BAD = ['rejected', 'declined', 'returned', 'cancelled', 'voided'], OFF = ['withdrawn', 'draft'];
+const ST: Record<string, string> = { approved: 'Approved', accepted: 'Accepted', published: 'Published', running: 'Accepted', done: 'Done', received: 'Received', rejected: 'Not accepted', declined: 'Not accepted', returned: 'Sent back for a correction', cancelled: 'Cancelled', voided: 'Voided', withdrawn: 'Withdrawn', draft: 'Draft' };
+export function Approvals() {
+  const tx = useTx(); const { data: d, error } = useData<any>('/approvals'); const tz = useSite().site.timezone; const [kind, setKind] = useState(''); if (!d) return <Wait error={error} />; const kinds = [...new Set<string>(d.waiting.map((x: any) => x.kind))]; const list = d.waiting.filter((x: any) => !kind || x.kind === kind);
+  return <><Title sub={tx('Everything that needs a decision, from all parts of CIMS. You never decide about your own request.')} action={d.can_build && <Link className="btn-soft" href="/dashboard/admin/form-builder">{tx('Make a new kind of request')}</Link>}>{tx('Approval centre')}</Title>
+    <section className="mb-10"><h2 className="mb-3 text-xl">{tx('Waits for you: {0}', d.waiting.length)}</h2>{kinds.length > 1 && <div role="group" aria-label={tx('Type')} className="mb-4 flex flex-wrap gap-2">{['', ...kinds].map((k) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)} className={`btn btn-sm border ${kind === k ? 'border-link bg-navy text-white' : 'border-line bg-card hover:bg-tint'}`}>{k ? `${tx(k)} (${d.waiting.filter((x: any) => x.kind === k).length})` : tx('All')}</button>)}</div>}
+      {list.length ? <ul className="card divide-y divide-line">{list.map((x: any, i: number) => <li key={i}><Link href={x.href} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-4 hover:bg-tint"><Badge kind="warn">{x.kind}</Badge><span className="min-w-[min(12rem,100%)] flex-1"><strong className="font-semibold">{x.title}</strong><span className="block text-sm text-muted">{[x.by, x.at && when(x.at, tz)].filter(Boolean).join(', ')}</span></span><span className="inline-flex items-center gap-1 font-semibold text-link">{tx('Decide')}<ChevronRight size={18} aria-hidden /></span></Link></li>)}</ul> : <div className="card flex items-center gap-4 p-6"><CircleCheck size={32} className="text-good" aria-hidden /><p className="text-lg">{tx('Nothing waits for you.')}</p></div>}</section>
+    <section><h2 className="mb-3 text-xl">{tx('My own requests')}</h2>{d.mine.length ? <ul className="card divide-y divide-line">{d.mine.map((x: any, i: number) => <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-4"><div className="min-w-[min(12rem,100%)] flex-1"><Link className="link" href={x.href}>{tx(x.kind)}{x.title && `: ${x.title}`}</Link><p className="text-sm text-muted">{when(x.at, tz)}{x.note && `. ${x.note}`}</p></div><Badge kind={GOOD.includes(x.status) ? 'good' : BAD.includes(x.status) ? 'bad' : OFF.includes(x.status) ? 'info' : 'warn'}>{ST[x.status] ?? 'Waits for a decision'}</Badge></li>)}</ul> : <Empty>{tx('You have no request.')}</Empty>}</section></>;
+}

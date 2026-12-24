@@ -19,6 +19,16 @@ For the Admin or the person who looks after the code.
 1. Restore one backup into a new Neon branch and open it. A backup that was never tested is not a backup.
 2. Look for updates: `npm outdated` in `frontend`, and `python -m pip list --outdated` in `backend`. Update on your own computer first, run the tests, then push.
 
+## Backups and bringing data back
+
+1. CIMS writes an encrypted copy each week into the private storage and keeps the number of copies that you choose in the Automation Centre. Every three months, press **Test** yourself and open one download.
+2. The key is `APP_ENCRYPTION_KEY`. Without it no copy can be read. Keep it in a safe place outside the computer.
+3. One wrong change: use Undo in the activity log.
+4. Many lost records: switch on maintenance, open Neon > Branches, and make a branch from a time before the problem. Look at it. Then put its address into Vercel (`DATABASE_URL` and `DATABASE_URL_DIRECT`) and deploy again. The old branch stays.
+5. Write down the day, the reason and who did it under Meetings > Decisions.
+
+CIMS never writes a copy over the live data by itself. A copy holds the records and settings. Pictures, files and voice recordings are not inside. Neon and the private storage keep them.
+
 ## How the parts fit
 
 | Part | Where | Note |

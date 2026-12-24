@@ -408,6 +408,9 @@ class HistoryIn(In):
     body: S(6000) = ""
     source: S(300) = ""
     image_id: UUID | None = None
+    youtube_id: Annotated[str, AfterValidator(lambda v: VideoIn.yt(v) if v.strip() else "")] = ""
+    document_id: UUID | None = None
+    event_id: UUID | None = None
     is_published: bool = False
 
     @model_validator(mode="after")
@@ -454,6 +457,7 @@ class EventIn(In):
     description: S(10000) = ""
     starts_at: datetime
     ends_at: datetime | None = None
+    reply_until: datetime | None = None
     venue: S(200) = ""
     audience: Literal["public", "members"] = "public"
     section_id: UUID | None = None
@@ -469,6 +473,8 @@ class EventIn(In):
             raise ValueError("Times need a time zone")
         if self.section_id and self.family_id:
             raise ValueError("Choose a voice or a family, not both")
+        if self.reply_until and (self.reply_until.tzinfo is None or self.reply_until > self.starts_at):
+            raise ValueError("The last day to answer must be before the start")
         if self.ends_at and self.ends_at < self.starts_at:
             raise ValueError("The end time must be after the start time")
         return self

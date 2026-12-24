@@ -15,8 +15,8 @@ export default function Events() { const tx = useTx();
 }
 
 function Reply({ e, onDone }: { e: any; onDone: () => void }) { const tx = useTx();
-  const [err, setErr] = useState('');
-  return <div className="mt-3"><div role="group" aria-label={tx('Can you come to {0}?', e.title)} className="flex flex-wrap items-center gap-2"><span className="mr-1 text-[.9375rem] font-semibold">{tx('Can you come?')}</span>{[['yes', 'Yes'], ['maybe', 'Not sure'], ['no', 'No']].map(([k, l]) => <button key={k} aria-pressed={e.my_reply === k} className={`btn btn-sm border ${e.my_reply === k ? 'border-link bg-navy text-white' : 'border-line bg-card hover:bg-tint'}`} onClick={() => api(`/member/events/${e.id}/reply`, 'PUT', { answer: k }).then(() => { setErr(''); onDone(); }).catch((x: ApiError) => setErr(x.message))}>{tx(l)}</button>)}</div>{err && <p role="alert" className="mt-1.5 text-sm font-medium text-bad">{err}</p>}</div>;
+  const [err, setErr] = useState(''); const tz = useSite().site.timezone; const open = !e.reply_until || new Date(e.reply_until) > new Date();
+  return <div className="mt-3">{e.reply_until && <p className="mb-1 text-[.9375rem] text-muted">{open ? tx('Please answer until {0}', fmt(e.reply_until, tz)) : tx('The last day to answer was {0}', fmt(e.reply_until, tz))}</p>}<div role="group" aria-label={tx('Can you come to {0}?', e.title)} className="flex flex-wrap items-center gap-2"><span className="mr-1 text-[.9375rem] font-semibold">{tx('Can you come?')}</span>{[['yes', 'Yes'], ['maybe', 'Not sure'], ['no', 'No']].map(([k, l]) => <button key={k} disabled={!open} aria-pressed={e.my_reply === k} className={`btn btn-sm border ${e.my_reply === k ? 'border-link bg-navy text-white' : 'border-line bg-card hover:bg-tint'}`} onClick={() => api(`/member/events/${e.id}/reply`, 'PUT', { answer: k }).then(() => { setErr(''); onDone(); }).catch((x: ApiError) => setErr(x.message))}>{tx(l)}</button>)}</div>{err && <p role="alert" className="mt-1.5 text-sm font-medium text-bad">{err}</p>}</div>;
 }
 
 /** A member explains an absence. A leader decides, and the record changes only then. */

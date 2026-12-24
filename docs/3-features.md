@@ -101,10 +101,23 @@
 | Leaders of today and earlier teams, letter of appointment | 13 | Tested | |
 | Accessibility icon: size, movement, contrast, letters, space, links, pointer, reading line, no colours, reading aloud | 13 | Tested. Reading aloud was not heard in the test | A voice for the language on the phone or computer |
 | Test email and the list "Before the opening" | 13 | Tested without a real mail server | SMTP |
+| Vocal training: exercises, pitch line, points, progress, exercises for one voice | 14 | Tested with a constant test tone in the browser | A phone or computer with a microphone |
+| Practice studio: each voice alone or together, speed, loop, own marks | 14 | Tested | Recordings of the choir with the song and the voice |
+| Voice portfolio with feedback, sheet music with own notes, performance planner | 14 | Tested | PDF scores that the choir may use |
+| Longer absences, last day to answer, check-in with a changing code in the hall, scans without internet | 14 | Tested. The camera was not tested on a real phone |  |
+| Command centre, approval centre, performance insights with proof | 14 | Tested. The AI summary only with a test service | GEMINI key or another AI key |
+| Proposals for recognition, meetings of mentor and mentee, history with video, document and activity | 14 | Tested |  |
+| Service to others, with a page on the website and a link to finance | 14 | Tested |  |
+| Card and poster studio with picture and PDF | 14 | Tested |  |
+| Public check of a member card | 14 | Tested |  |
+| Security centre, last sign-ins, sign out on other devices | 14 | Tested |  |
+| Backup and recovery: weekly encrypted copy, test, download | 14 | Tested with a test storage | The private S3 storage |
+| Translation desk with check by a person | 14 | Tested. The AI draft was not tested with a real AI service | An AI key |
 
 ## Not in this version
 
-- Voice or pitch analysis
+- Judging breath, colour of the voice, words or feeling. Vocal training measures only the pitch of single notes.
+- Bringing a backup back with one button. The steps use Neon, so nothing is overwritten by mistake.
 
 An unlisted YouTube link is not private.
 

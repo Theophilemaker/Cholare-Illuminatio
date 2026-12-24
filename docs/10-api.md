@@ -1,6 +1,6 @@
 # API list
 
-407 addresses of version 13, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+479 addresses of version 14, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. There are no API keys for outsiders.
@@ -74,6 +74,7 @@
 | GET | `/api/auth/me` | Me |
 | POST | `/api/auth/change-password` | Change Password |
 | GET | `/api/auth/security` | Security |
+| DELETE | `/api/auth/sessions` | Signs out everywhere except here. |
 | DELETE | `/api/auth/sessions/{sid}` | Drop Session |
 | POST | `/api/auth/2fa/setup` | Totp Setup |
 | POST | `/api/auth/2fa/enable` | Totp Enable |
@@ -249,6 +250,7 @@
 | PUT | `/api/finance/entries/{eid}` | Edit |
 | POST | `/api/finance/entries/{eid}/decision` | Decide |
 | POST | `/api/finance/receipts` | Receipt |
+| GET | `/api/finance/projects` | Projects |
 | GET | `/api/finance/categories` | Categories |
 | POST | `/api/finance/categories` | Save Category |
 | PUT | `/api/finance/categories/{cid}` | Save Category |
@@ -422,7 +424,7 @@
 | GET | `/api/events/{eid}/evaluation` | Evaluation |
 | PUT | `/api/events/{eid}/evaluation` | Write Evaluation |
 | PUT | `/api/member/events/{eid}/reply` | Reply |
-| GET | `/api/admin/events/{eid}/people` | Who said they can come, and who registered on the website. |
+| GET | `/api/admin/events/{eid}/people` | Who said they can come, who has not answered yet, and who registered on the website. |
 | GET | `/api/events/{eid}/checklist` | Read Checklist |
 | PUT | `/api/events/{eid}/checklist` | Write Checklist |
 | PUT | `/api/events/{eid}/checklist/{item}` | A person ticks the own points. Organisers tick every point. |
@@ -599,3 +601,88 @@
 | DELETE | `/api/admin/media/{media_id}` | Pages that used the picture fall back to the built-in one. The file is kept, so this can be undone. |
 | GET | `/api/admin/audit` | Audit List |
 | POST | `/api/admin/audit/{log_id}/restore` | Put a setting, record or picture back to how it was before the logged change. |
+
+## Singing studio
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/studio/exercises` | My exercises with my best result, my history, and one simple recommendation. |
+| POST | `/api/studio/exercises` | Add Exercise |
+| PUT | `/api/studio/exercises/{xid}` | Edit Exercise |
+| DELETE | `/api/studio/exercises/{xid}` | Drop Exercise |
+| POST | `/api/studio/results` | The phone measures, the server counts the points: 100 within 25 cents, none from 150 cents on or when nothing was heard. |
+| GET | `/api/studio/singers` | Averages of the last results. Voice leaders see only their voice. |
+| GET | `/api/studio/voice` | Voice |
+| POST | `/api/studio/voice` | Record |
+| POST | `/api/studio/voice/{rid}/share` | Share |
+| DELETE | `/api/studio/voice/{rid}` | Drop Rec |
+| GET | `/api/studio/voice/{rid}/file` | Play |
+| POST | `/api/studio/voice/{rid}/feedback` | Feedback |
+| GET | `/api/studio/songs` | Songs with at least one recording in the library. |
+| GET | `/api/studio/songs/{sid}` | Practice Song |
+| POST | `/api/studio/songs/{sid}/marks` | Add Mark |
+| DELETE | `/api/studio/songs/{sid}/marks/{mid}` | Drop Mark |
+| GET | `/api/studio/scores` | Scores |
+| GET | `/api/studio/scores/{rid}` | Score |
+| POST | `/api/studio/scores/{rid}/notes` | Own notes are private. Only music leaders can show a note to everybody. |
+| DELETE | `/api/studio/scores/{rid}/notes/{nid}` | Drop Note |
+| GET | `/api/studio/programmes` | Programmes |
+| GET | `/api/studio/programmes/{eid}` | Programme |
+| PUT | `/api/studio/programmes/{eid}` | Order, songs and work. Only music leaders give the last approval of a song. |
+| PUT | `/api/studio/programmes/{eid}/items/{iid}/voice` | A voice leader says how far the voice is. |
+
+## Community
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/absences` | Absences |
+| POST | `/api/absences` | Ask Absence |
+| POST | `/api/absences/{aid}/withdraw` | Withdraw Absence |
+| POST | `/api/absences/{aid}` | Decide Absence |
+| GET | `/api/checkin/{eid}/screen` | The code for a screen in the hall. It changes every 45 seconds, so a photo of it is soon worthless. |
+| POST | `/api/checkin` | Check In Self |
+| GET | `/api/site/card/{number}/{seal}` | For anybody who holds a card. It says only what is needed to know if the card is true. |
+| GET | `/api/documents-pick` | Only documents that every member or visitor may read. Leaders' documents never appear here. |
+| GET | `/api/events-pick` | Pick Events |
+| GET | `/api/nominations` | Nominations |
+| POST | `/api/nominations` | Nominate |
+| POST | `/api/nominations/{nid}` | Decide Nomination |
+| GET | `/api/mentorships/{mid}/sessions` | Only the two people see their meetings. |
+| POST | `/api/mentorships/{mid}/sessions` | Add Session |
+| PUT | `/api/mentorships/{mid}/sessions/{sid}` | Edit Session |
+| GET | `/api/outreach` | Outreach |
+| POST | `/api/outreach` | Each member may propose. A project starts only after another person has agreed. |
+| PUT | `/api/outreach/{pid}` | Edit Project |
+| POST | `/api/outreach/{pid}/decide` | Decide Project |
+| POST | `/api/outreach/{pid}/join` | Join |
+| POST | `/api/outreach/{pid}/finish` | The result: how many people were helped, never their names. |
+| POST | `/api/outreach/{pid}/cancel` | Cancel Project |
+| GET | `/api/site/outreach` | Public Projects |
+| GET | `/api/designs` | My designs, and the approved ones that everybody may use again. |
+| POST | `/api/designs` | New Design |
+| PUT | `/api/designs/{did}` | Save Design |
+| DELETE | `/api/designs/{did}` | Drop Design |
+| POST | `/api/designs/{did}/send` | Send Design |
+| POST | `/api/designs/{did}/decide` | Decide Design |
+
+## Leading the choir
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/approvals` | What waits for me, and how far my own requests are. |
+| GET | `/api/insights` | Insights |
+| POST | `/api/insights/summary` | Only the sums go to the AI service, never a name of a member. |
+| GET | `/api/command` | One overview that follows the role. A part that the role may not see is not even counted. |
+| GET | `/api/admin/security` | Security |
+| POST | `/api/admin/security/{uid}/sign-out` | After a lost phone. The person signs in again with the password. |
+| GET | `/api/translations` | Texts |
+| POST | `/api/translations` | New Text |
+| PUT | `/api/translations/{tid}` | Edit Text |
+| DELETE | `/api/translations/{tid}` | Drop Text |
+| POST | `/api/translations-draft` | Draft Text |
+| POST | `/api/translations/{tid}/send` | Send Text |
+| POST | `/api/translations/{tid}/approve` | A person has read it. An English text then appears in the other languages wherever CIMS shows exactly this text. |
+| GET | `/api/admin/backups` | Backups |
+| POST | `/api/admin/backups` | Back Up |
+| POST | `/api/admin/backups/{jid}/test` | Reads the copy back and counts it. The live data is never touched. |
+| POST | `/api/admin/backups/{jid}/file` | Download Backup |

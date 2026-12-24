@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..core.config import get_settings
 from ..core.deps import (COOKIE, IDLE_HOURS, REMEMBER_DAYS, client_ip, is_full_access, is_leader, is_member, now, permissions_of)
 from ..core.security import new_token, token_hash
-from ..models import LoginSession, OneTimeToken, Role, User, UserRole
+from ..models import LoginSession, OneTimeToken, Role, SecurityEvent, User, UserRole
 from .emailer import send
 from .notify import is_alum, notify, users_with
 from .texts import say
@@ -37,9 +37,26 @@ def start_session(db: Session, user: User, request: Request, response: Response,
                         user_agent=request.headers.get("user-agent", "")[:255], ip=client_ip(request), expires_at=now() + life))
     if mfa_passed:
         user.last_login_at = now()
+        security_event(db, user, "signed_in", request)
     db.commit()
     response.set_cookie(COOKIE, token, max_age=int(life.total_seconds()) if remember else None, httponly=True, samesite="lax",
                         secure=get_settings().is_production, path="/")
+
+
+def device(ua: str) -> str:
+    """Only the kind of browser and system, without exact versions."""
+    b = next((n for k, n in (("Edg", "Edge"), ("OPR", "Opera"), ("SamsungBrowser", "Samsung"), ("Chrome", "Chrome"), ("Firefox", "Firefox"), ("Safari", "Safari")) if k in ua), "Browser")
+    o = next((n for k, n in (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"), ("Windows", "Windows"), ("Mac", "Mac"), ("Linux", "Linux")) if k in ua), "")
+    return f"{b}, {o}" if o else b
+
+
+def security_event(db: Session, user: User | None, kind: str, request: Request | None) -> None:
+    """The caller saves it. A sign-in on a new kind of device is told to the person."""
+    from .notify import notify
+    E, d = SecurityEvent, device(request.headers.get("user-agent", "")) if request else ""
+    if kind == "signed_in" and user.last_login_at and db.scalar(select(E.id).where(E.user_id == user.id, E.kind == "signed_in").limit(1)) and not db.scalar(select(E.id).where(E.user_id == user.id, E.kind == "signed_in", E.device == d).limit(1)):
+        notify(db, [user], "New sign-in to your account", d, "/dashboard/security")
+    db.add(E(user_id=user.id if user else None, kind=kind, device=d, ip=client_ip(request) if request else ""))
 
 
 def end_sessions(db: Session, user_id, keep=None) -> None:

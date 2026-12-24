@@ -376,6 +376,40 @@ The icon at the top of every page opens one panel: size of the content, brightne
 
 **System > Developer > Before the opening** shows what is still missing, and sends you a test email.
 
+## Command centre and approvals
+
+**Command centre** shows one view that follows the role. **Approval centre** lists everything that waits for you, from all parts of CIMS. Press a line to decide on its own page. Nobody can decide about an own request. **Performance insights** compares a period with the time before. Each remark shows its numbers. The AI summary is written only when you press the button, and only sums go to the AI service, never names.
+
+## Vocal training and practice
+
+Under Music > Vocal training, music leaders can add exercises. Write notes such as `C4 D4 Eb4:2`. An exercise for one voice appears as a task for that voice. Leaders of voices see the points of their own voice only.
+
+The practice studio uses the recordings of the library. Give each recording the **song** and the **voice**, and use recordings that start at the same moment and have the same length. Then the voices fit together.
+
+The performance planner needs an activity of the type concert, Mass or another performance. Voice leaders report how ready their voice is. Only the Director of Music approves a song for the performance.
+
+## Absences and check-in with the phone
+
+A member asks for an absence. The voice leader, the family leader or the member follow-up decides. The attendance sheet then offers "excused" for these days, and a leader still saves the sheet.
+
+For the check-in, open the sheet of the activity and press **Show a code**. The code changes every 45 seconds and works from one hour before the activity until 30 minutes after it. After 15 minutes a member is recorded as late.
+
+Without internet, open **Scan cards** before the connection is lost. The phone keeps the scans. Send them later, within 48 hours, from the page Attendance.
+
+## Service to others, designs and translations
+
+A member proposes a project, and a leader with the permission *outreach.manage* accepts it. Write only the number of people who were helped, never names. A result appears on the website only when a leader chooses it. In Finance, a record can be connected to a project.
+
+In the card and poster studio, everybody can make a design. The media team approves it. The logo cannot be changed.
+
+In the translation desk, AI may write a first draft. A person checks it. Only then does CIMS use it.
+
+## Security centre and backups
+
+The security centre shows sign-ins, wrong passwords, leaders without two-step sign-in and changes of roles. It can sign a person out on all devices. The President does not see the Admin accounts there.
+
+**Backup and recovery** needs the private storage (Developer > Video storage). CIMS then writes an encrypted copy each week and reads it back as a test. If it fails, the Admin gets a notice.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

@@ -292,6 +292,37 @@ def task_reminders(db, p):
     return {"notices": n}
 
 
+@auto("reply_reminder", "Work", "Who has not answered yet", "Reminds members on the last day to say if they can come. Nobody is marked absent because of a missing answer.")
+def reply_reminder(db, p):
+    n, E = 0, m.Event
+    for e in db.scalars(select(E).where(E.status == "published", E.reply_until > now(), E.reply_until <= now() + timedelta(hours=26))).all():
+        told = set(db.scalars(select(m.EventReply.user_id).where(m.EventReply.event_id == e.id)))
+        n += tell_once(db, f"reply:{e.id}:{e.reply_until:%Y%m%d}", [u for u in active_members(db, e.family_id, e.section_id) if u.id not in told], "Can you come? Please answer today", e.title, "/dashboard/events")
+    return {"notices": n}
+
+
+@auto("mentor_sessions", "Members", "Meetings with a mentor", "Reminds mentor and mentee one day before their meeting.")
+def mentor_sessions(db, p):
+    n, S = 0, m.MentorSession
+    for s, x in db.execute(select(S, m.Mentorship).join(m.Mentorship, m.Mentorship.id == S.mentorship_id).where(m.Mentorship.status == "active", ~S.is_done, S.at > now(), S.at <= now() + timedelta(hours=26))).all():
+        n += tell_once(db, f"mentor:{s.id}:{s.at:%Y%m%d}", [u for i in (x.mentee_id, x.mentor_id) if i and (u := db.get(User, i))], "Your mentor meeting is tomorrow", s.topic, "/dashboard/mentorship")
+    return {"notices": n}
+
+
+@auto("backup_weekly", "System", "Backup of the records", "Writes an encrypted copy of the records to the private storage once a week, and reads it back to test it. Older copies are deleted. It tells the Admin when something fails.", "weekly", "developer.manage", [WEEKDAY, Param("keep", "Copies to keep", 8, "number", 2, 52)])
+def backup_weekly(db, p):
+    from ..api.routes.developer import VERSION
+    from . import backup
+    if not bucket.ready():
+        return {"skipped": "The private storage is not set up yet"}
+    j = backup.run(db, VERSION, "schedule", p["keep"])
+    if j.status != "ok" or not backup.test(db, j):
+        notify(db, users_with(db, "developer.manage"), "The backup did not work", j.error, "/dashboard/admin/backups")
+        db.commit()
+        return {"notices": 1}
+    return {"records": j.records}
+
+
 @auto("election_reminder", "Work", "Elections", "Opens and closes votes on time, and reminds members of the last day for candidates and for the vote. It tells the committee when a result waits.", need="elections.manage")
 def election_reminder(db, p):
     from .elections import closed_people, late_voters, sync_all
@@ -536,6 +567,6 @@ def cleanup(db, p):
             db.delete(f)
             db.flush()
             files.discard(*key)
-    for t, col, keep in ((m.LoginSession, m.LoginSession.expires_at, 0), (m.OneTimeToken, m.OneTimeToken.expires_at, 7), (m.RateLimit, m.RateLimit.window_start, 40), (m.AIAnswer, m.AIAnswer.created_at, 90), (R, R.started_at, 400)):
+    for t, col, keep in ((m.LoginSession, m.LoginSession.expires_at, 0), (m.OneTimeToken, m.OneTimeToken.expires_at, 7), (m.RateLimit, m.RateLimit.window_start, 40), (m.AIAnswer, m.AIAnswer.created_at, 90), (R, R.started_at, 400), (m.SecurityEvent, m.SecurityEvent.created_at, 180)):
         db.execute(delete(t).where(col < now() - timedelta(days=keep)))
     return {"private_requests_deleted": n}

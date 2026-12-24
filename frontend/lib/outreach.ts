@@ -1,0 +1,1 @@
+export const KIND: [string, string][] = [['visit', 'Community visit'], ['charity', 'Help for people in need'], ['hospital', 'Hospital visit'], ['education', 'Support for school'], ['singing', 'Singing for others'], ['environment', 'Care for nature'], ['other', 'Other']];

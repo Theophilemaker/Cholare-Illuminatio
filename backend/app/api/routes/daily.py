@@ -1,7 +1,7 @@
 """Files of activities, meetings and tasks; changes of official details; the member card and the check-in."""
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ... import models as m
+from ...core.config import get_settings
 from ...core.db import get_db
 from ...core.deps import audit, current_user, is_member, member, now, permissions_of, rate_limit, require
 from ...models import User
@@ -19,6 +20,7 @@ from ...services import files
 from ...services.groups import leads
 from ...services.notify import full_ids, notify, reaches
 from ...services.site import get_group
+from .community import card_seal
 from .documents import WRONG_FILE
 from .people import attendance_scope, attendance_sheet
 from .work import can_run, get_meeting, get_task, manages
@@ -139,7 +141,8 @@ def card(user: User = Depends(member), db: Session = Depends(get_db)):
         user.card_code = new_code()
         db.commit()
     i = get_group(db, "identity")
-    return {"name": user.full_name, "number": user.membership_number, "photo_id": user.photo_id, "section": user.section.name if user.section else "", "family": user.family.name if user.family else "", "joined_on": user.joined_on, "choir": i.name,
+    link = f"{get_settings().app_url}/card/{user.membership_number or user.id.hex}/{card_seal(user)}"
+    return {"check_link": link, "check_qr": segno.make(link, error="m").svg_data_uri(scale=5, dark="#071C46", light="#fff", border=2) if link else "", "status": "active" if user.account_status == "active" else user.account_status, "name": user.full_name, "number": user.membership_number, "photo_id": user.photo_id, "section": user.section.name if user.section else "", "family": user.family.name if user.family else "", "joined_on": user.joined_on, "choir": i.name,
             "qr": segno.make("CIMS:" + user.card_code, error="m").svg_data_uri(scale=6, dark="#071C46", light="#fff", border=2)}
 
 
@@ -154,6 +157,7 @@ def renew(user: User = Depends(member), db: Session = Depends(get_db)):
 
 class CheckIn(BaseModel):
     code: str = Field(min_length=3, max_length=80)
+    at: datetime | None = None  # scanned without internet and sent later
 
 
 @router.post("/checkin/{eid}")
@@ -161,7 +165,10 @@ def check_in(eid: UUID, body: CheckIn, request: Request, user: User = Depends(cu
     """A leader scans the card, or types the member number. Fifteen minutes after the start it counts as late."""
     attendance_scope(db, user)
     e = db.get(m.Event, eid)
-    if not e or e.status != "published" or not e.starts_at - timedelta(hours=3) <= now() <= (e.ends_at or e.starts_at + timedelta(hours=6)) + timedelta(hours=2):
+    seen = now()
+    if body.at and body.at.tzinfo and now() - timedelta(hours=48) <= body.at <= now() + timedelta(minutes=5):
+        seen = body.at
+    if not e or e.status != "published" or not e.starts_at - timedelta(hours=3) <= seen <= (e.ends_at or e.starts_at + timedelta(hours=6)) + timedelta(hours=2):
         raise HTTPException(409, "Check-in is open from three hours before an activity until two hours after it.")
     code = body.code.strip()
     where = User.card_code == code[5:] if code.startswith("CIMS:") else User.membership_number == re.sub(r"\s", "", code).upper()
@@ -171,14 +178,14 @@ def check_in(eid: UUID, body: CheckIn, request: Request, user: User = Depends(cu
     R = m.AttendanceRecord
     a = db.scalar(select(R).where(R.event_id == eid, R.user_id == u.id).with_for_update())
     again = bool(a and a.status in ("present", "late"))
-    status = a.status if again else "late" if now() > e.starts_at + timedelta(minutes=15) else "present"
+    status = a.status if again else "late" if seen > e.starts_at + timedelta(minutes=15) else "present"
     if not again:
         old = a.status if a else None
         if a:
             a.status, a.recorded_by = status, user.id
         else:
             db.add(R(event_id=eid, user_id=u.id, status=status, recorded_by=user.id))
-        audit(db, user, "attendance.checked_in", "attendance", eid, f"{e.title}: {u.full_name}", before={str(u.id): old}, after={str(u.id): status}, request=request)
+        audit(db, user, "attendance.checked_in", "attendance", eid, f"{e.title}: {u.full_name}{' (sent later)' if body.at else ''}", before={str(u.id): old}, after={str(u.id): status}, request=request)
         db.commit()
     came = db.scalar(select(func.count()).select_from(R).where(R.event_id == eid, R.status.in_(["present", "late"])))
     return {"name": u.full_name, "photo_id": u.photo_id, "section": u.section.name if u.section else "", "status": status, "again": again, "came": came}

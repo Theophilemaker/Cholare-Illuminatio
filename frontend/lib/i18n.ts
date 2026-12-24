@@ -46,6 +46,7 @@ const W = {
   contact: ['Contact Us', 'Twandikire', 'Contact', 'Wasiliana nasi'],
   sendMessage: ['Send a Message', 'Ohereza ubutumwa', 'Envoyer un message', 'Tuma ujumbe'],
   office: ['Office Location and Map', 'Aho ibiro biri n’ikarita', 'Bureau et plan d’accès', 'Mahali pa ofisi na ramani'],
+  service: ['Service to others', 'Gufasha abandi', 'Service aux autres', 'Huduma kwa wengine'],
   live: ['Livestream', 'Imbonankubone', 'En direct', 'Matangazo ya moja kwa moja'],
   login: ['Member Login', 'Injira', 'Connexion', 'Ingia'],
   dashboard: ['My Dashboard', 'Urubuga rwanjye', 'Mon espace', 'Dashibodi yangu'],

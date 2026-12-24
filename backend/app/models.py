@@ -414,6 +414,7 @@ class Event(Base, Stamped):
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     ends_at: Mapped[datetime | None] = ts()
+    reply_until: Mapped[datetime | None] = ts()  # members say until then if they can come
     venue: Mapped[str] = mapped_column(String(200), default="", server_default="")
     audience: Mapped[str] = mapped_column(String(20), default="public", server_default="public")  # public|members
     section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id")
@@ -1027,6 +1028,9 @@ class HistoryEntry(Base, Stamped):
     body: Mapped[str] = mapped_column(Text, default="", server_default="")
     source: Mapped[str] = mapped_column(String(300), default="", server_default="")
     image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    youtube_id: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    document_id: Mapped[uuid.UUID | None] = fk("documents.id")
+    event_id: Mapped[uuid.UUID | None] = fk("events.id")
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
@@ -1331,6 +1335,7 @@ class FinanceEntry(Base, Stamped):
     external_ref: Mapped[str] = mapped_column(String(80), default="", server_default="")
     receipt_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
     receipt_file_id: Mapped[uuid.UUID | None] = fk("private_files.id")
+    project_id: Mapped[uuid.UUID | None] = fk("outreach_projects.id", index=True)
     status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     decided_by: Mapped[uuid.UUID | None] = fk("users.id")
@@ -1757,3 +1762,217 @@ class ElectionLog(Base):
     by_name: Mapped[str] = mapped_column(String(160))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     signature: Mapped[str] = mapped_column(String(64))
+
+
+# ---------------------------------------------------------------- version 14: singing studio
+class VocalExercise(Base, Stamped):
+    """A short melody to sing after. notes = [[midi number, beats], …], written for a soprano; other voices sing it lower."""
+    __tablename__ = "vocal_exercises"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    about: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    notes: Mapped[list] = mapped_column(JSONB)
+    bpm: Mapped[int] = mapped_column(Integer, default=72, server_default="72")
+    level: Mapped[str] = mapped_column(String(10), default="easy", server_default="easy")
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id")
+    is_assigned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    due_on: Mapped[date | None] = mapped_column(Date)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+class VocalResult(Base):
+    """Only numbers. The sound stays on the phone of the singer."""
+    __tablename__ = "vocal_results"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    exercise_id: Mapped[uuid.UUID | None] = fk("vocal_exercises.id")
+    title: Mapped[str] = mapped_column(String(160))
+    score: Mapped[int] = mapped_column(Integer)
+    cents: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # distance for each note, null = nothing heard
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("score between 0 and 100", name="ck_vocal_results_score"),)
+
+
+class VoiceRecording(Base):
+    """A recording of a member. Leaders hear it only when the member shares it."""
+    __tablename__ = "voice_recordings"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    note: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    song_id: Mapped[uuid.UUID | None] = fk("songs.id")
+    is_shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    feedback: Mapped[str] = mapped_column(String(2000), default="", server_default="")
+    feedback_by: Mapped[uuid.UUID | None] = fk("users.id")
+    file_backend: Mapped[str] = mapped_column(String(20))
+    file_key: Mapped[str] = mapped_column(String(300))
+    file_name: Mapped[str] = mapped_column(String(200))
+    file_mime: Mapped[str] = mapped_column(String(100))
+    file_size: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ScoreNote(Base):
+    """Something that a person writes on sheet music. x and y are parts of the page, from 0 to 1."""
+    __tablename__ = "score_notes"
+    id: Mapped[uuid.UUID] = pk()
+    resource_id: Mapped[uuid.UUID] = fk("music_resources.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False)
+    page: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(10))
+    x: Mapped[float] = mapped_column(Float, default=0, server_default="0")
+    y: Mapped[float] = mapped_column(Float, default=0, server_default="0")
+    w: Mapped[float] = mapped_column(Float, default=0, server_default="0")
+    words: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    __table_args__ = (CheckConstraint("kind in ('note','mark','bookmark')", name="ck_score_notes_kind"),)
+
+
+class TrackMark(Base):
+    """A place in a song that a member wants to find again."""
+    __tablename__ = "track_marks"
+    id: Mapped[uuid.UUID] = pk()
+    song_id: Mapped[uuid.UUID] = fk("songs.id", "CASCADE", False)
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    seconds: Mapped[float] = mapped_column(Float)
+    label: Mapped[str] = mapped_column(String(120))
+
+
+class ProgrammeItem(Base):
+    """One song or word in the programme of a concert or Mass."""
+    __tablename__ = "programme_items"
+    id: Mapped[uuid.UUID] = pk()
+    event_id: Mapped[uuid.UUID] = fk("events.id", "CASCADE", False, index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    song_id: Mapped[uuid.UUID | None] = fk("songs.id")
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(12), default="not_started", server_default="not_started")
+    target_on: Mapped[date | None] = mapped_column(Date)
+    responsible_id: Mapped[uuid.UUID | None] = fk("users.id")
+    needs: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    voices: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # {section id: status}, written by the voice leaders
+
+
+# ---------------------------------------------------------------- version 14: life of the choir
+class Absence(Base):
+    """A longer time away. When a leader accepts it, the attendance sheet proposes "excused"."""
+    __tablename__ = "absences"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    from_on: Mapped[date] = mapped_column(Date)
+    until_on: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting", index=True)
+    note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("until_on >= from_on", name="ck_absences_days"), CheckConstraint("status in ('waiting','accepted','declined','withdrawn')", name="ck_absences_status"))
+
+
+class Nomination(Base):
+    __tablename__ = "nominations"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False)
+    kind: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(String(1000))
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting", index=True)
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("status in ('waiting','accepted','declined')", name="ck_nominations_status"),)
+
+
+class MentorSession(Base):
+    __tablename__ = "mentor_sessions"
+    id: Mapped[uuid.UUID] = pk()
+    mentorship_id: Mapped[uuid.UUID] = fk("mentorships.id", "CASCADE", False, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    topic: Mapped[str] = mapped_column(String(200))
+    note: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    is_done: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class OutreachProject(Base, Stamped):
+    """Service to others. Only how many people were helped is written down, never who."""
+    __tablename__ = "outreach_projects"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(20), default="other", server_default="other")
+    goal: Mapped[str] = mapped_column(Text)
+    place: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    budget: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    status: Mapped[str] = mapped_column(String(10), default="proposed", server_default="proposed", index=True)
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    coordinator_id: Mapped[uuid.UUID | None] = fk("users.id")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    helped: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    outcome: Mapped[str] = mapped_column(Text, default="", server_default="")
+    image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    __table_args__ = (CheckConstraint("status in ('proposed','declined','running','done','cancelled')", name="ck_outreach_projects_status"),)
+
+
+class OutreachVolunteer(Base):
+    __tablename__ = "outreach_volunteers"
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outreach_projects.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    hours: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class Design(Base, Stamped):
+    """A card or poster from the studio. Only the words and choices are kept; the picture is drawn again each time."""
+    __tablename__ = "designs"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    data: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft", index=True)
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("status in ('draft','waiting','approved','returned')", name="ck_designs_status"),)
+
+
+class TextTranslation(Base, Stamped):
+    """An announcement or letter in four languages. AI may write a draft, a person approves it."""
+    __tablename__ = "text_translations"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(20), default="announcement", server_default="announcement")
+    source_lang: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
+    source: Mapped[str] = mapped_column(Text)
+    targets: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft", index=True)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("status in ('draft','waiting','approved')", name="ck_text_translations_status"),)
+
+
+class SecurityEvent(Base):
+    """Signs in, wrong passwords and locks. Kept for 180 days."""
+    __tablename__ = "security_events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", "CASCADE", index=True)
+    kind: Mapped[str] = mapped_column(String(20), index=True)
+    device: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    ip: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class BackupJob(Base):
+    __tablename__ = "backup_jobs"
+    id: Mapped[uuid.UUID] = pk()
+    trigger: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10))  # ok | failed
+    records: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    size: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    sha256: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    file_key: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    error: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    tested_at: Mapped[datetime | None] = ts()
+    test_ok: Mapped[bool | None] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

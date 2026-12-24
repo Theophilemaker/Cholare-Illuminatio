@@ -226,7 +226,9 @@ def leaders(db: Session = Depends(get_db)):
 def history(db: Session = Depends(get_db)):
     """Published moments, oldest first, and leaders of earlier years."""
     H, L = m.HistoryEntry, m.Leader
-    return {"items": [{**out(db, h), "source": h.source} for h in db.scalars(select(H).where(H.is_published).order_by(H.happened_on))],
+    docs = {d.id: d for d in db.scalars(select(m.Document).where(m.Document.audience == "public", ~m.Document.is_archived))}
+    events = dict(db.execute(select(m.Event.id, m.Event.title).where(m.Event.audience == "public")).all())
+    return {"items": [{**out(db, h), "source": h.source, "document": docs[h.document_id].title if h.document_id in docs else "", "event": events.get(h.event_id, "")} for h in db.scalars(select(H).where(H.is_published).order_by(H.happened_on))],
             "leaders": [{"name": x.name, "role_title": x.role_title, "start_date": x.start_date, "end_date": x.end_date} for x in
                         db.scalars(select(L).where(L.is_published, L.start_date.is_not(None)).order_by(L.start_date, L.position))]}
 

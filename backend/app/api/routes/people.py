@@ -673,6 +673,8 @@ def reply(eid: UUID, body: ReplyIn, user: User = Depends(member), db: Session = 
         raise HTTPException(404, "Activity not found.")
     if e.starts_at < now():
         raise HTTPException(409, "This activity has already started.")
+    if e.reply_until and e.reply_until < now():
+        raise HTTPException(409, "The last day to answer is over. Tell your voice leader if something changes.")
     db.merge(m.EventReply(event_id=eid, user_id=user.id, answer=body.answer, note=body.note))
     db.commit()
     return {"ok": True}
@@ -680,9 +682,13 @@ def reply(eid: UUID, body: ReplyIn, user: User = Depends(member), db: Session = 
 
 @router.get("/admin/events/{eid}/people")
 def event_people(eid: UUID, _: User = Depends(require("events.manage")), db: Session = Depends(get_db)):
-    """Who said they can come, and who registered on the website."""
-    R, G = m.EventReply, m.EventRegistration
-    return {"replies": [{"name": u.full_name, "section": u.section.name if u.section else "", "family": u.family.name if u.family else "", "answer": r.answer, "note": r.note}
+    """Who said they can come, who has not answered yet, and who registered on the website."""
+    R, G, e = m.EventReply, m.EventRegistration, db.get(m.Event, eid)
+    if not e:
+        raise HTTPException(404, "Activity not found.")
+    told = set(db.scalars(select(R.user_id).where(R.event_id == eid)))
+    return {"reply_until": e.reply_until, "silent": [{"name": u.full_name, "section": u.section.name if u.section else "", "family": u.family.name if u.family else ""} for u in sorted(active_members(db, e.family_id, e.section_id), key=lambda u: u.full_name) if u.id not in told],
+            "replies": [{"name": u.full_name, "section": u.section.name if u.section else "", "family": u.family.name if u.family else "", "answer": r.answer, "note": r.note}
                         for r, u in db.execute(select(R, User).join(User, User.id == R.user_id).where(R.event_id == eid).order_by(R.answer.desc(), User.full_name))],
             "registrations": [{"name": g.full_name, "email": g.email, "phone": g.phone} for g in db.scalars(select(G).where(G.event_id == eid).order_by(G.created_at))]}
 
@@ -761,8 +767,11 @@ def attendance_sheet(eid: UUID, user: User = Depends(current_user), db: Session 
     if not e or mine and not people:
         raise HTTPException(404, "Activity not found.")
     marks = {a.user_id: a for a in db.scalars(select(m.AttendanceRecord).where(m.AttendanceRecord.event_id == eid))}
+    day = e.starts_at.astimezone(local_now(db).tzinfo).date()
+    away = {a.user_id for a in db.scalars(select(m.Absence).where(m.Absence.status == "accepted", m.Absence.from_on <= day, m.Absence.until_on >= day))}
+    said = {r.user_id: r.answer for r in db.scalars(select(m.EventReply).where(m.EventReply.event_id == eid))}
     return {"event": jsonable(e), "people": [{"id": u.id, "full_name": u.full_name, "section": u.section.name if u.section else "", "family": u.family.name if u.family else "",
-            "status": marks[u.id].status if u.id in marks else None, "note": marks[u.id].note if u.id in marks else ""}
+            "status": marks[u.id].status if u.id in marks else None, "note": marks[u.id].note if u.id in marks else "", "away": u.id in away, "said": said.get(u.id)}
             for u in sorted(people, key=lambda u: (u.section.position if u.section else 99, u.full_name))]}
 
 
