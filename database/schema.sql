@@ -1932,5 +1932,370 @@ update roles set position = position + 1 where code in ('family_leader', 'member
 
 UPDATE alembic_version SET version_num='0009' WHERE alembic_version.version_num = '0008';
 
+-- Running upgrade 0009 -> 0010
+
+CREATE TABLE themes (
+    code VARCHAR(40) NOT NULL, 
+    name VARCHAR(60) NOT NULL, 
+    description VARCHAR(200) DEFAULT '' NOT NULL, 
+    category VARCHAR(20) NOT NULL, 
+    light JSONB NOT NULL, 
+    dark JSONB NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    is_builtin BOOLEAN DEFAULT false NOT NULL, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_themes PRIMARY KEY (code), 
+    CONSTRAINT uq_themes_name UNIQUE (name)
+);
+
+CREATE TABLE vocal_sections (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(60) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    image_id UUID, 
+    leader_id UUID, 
+    assistant_id UUID, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_vocal_sections PRIMARY KEY (id), 
+    CONSTRAINT fk_vocal_sections_assistant_id FOREIGN KEY(assistant_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_vocal_sections_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_vocal_sections_leader_id FOREIGN KEY(leader_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_vocal_sections_name UNIQUE (name)
+);
+
+CREATE TABLE group_moves (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    from_name VARCHAR(60) DEFAULT '' NOT NULL, 
+    to_name VARCHAR(60) DEFAULT '' NOT NULL, 
+    reason VARCHAR(300) DEFAULT '' NOT NULL, 
+    by_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_group_moves PRIMARY KEY (id), 
+    CONSTRAINT ck_group_moves_kind CHECK (kind in ('section','family')), 
+    CONSTRAINT fk_group_moves_by_id FOREIGN KEY(by_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_group_moves_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_group_moves_user_id ON group_moves (user_id);
+
+CREATE TABLE group_posts (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    section_id UUID, 
+    family_id UUID, 
+    title VARCHAR(160) NOT NULL, 
+    body TEXT DEFAULT '' NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_group_posts PRIMARY KEY (id), 
+    CONSTRAINT ck_group_posts_one CHECK ((section_id is null) <> (family_id is null)), 
+    CONSTRAINT fk_group_posts_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_group_posts_family_id FOREIGN KEY(family_id) REFERENCES choir_families (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_group_posts_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_group_posts_family_id ON group_posts (family_id);
+
+CREATE INDEX ix_group_posts_section_id ON group_posts (section_id);
+
+CREATE TABLE user_preferences (
+    user_id UUID NOT NULL, 
+    look JSONB NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_user_preferences PRIMARY KEY (user_id), 
+    CONSTRAINT fk_user_preferences_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE attendance_requests (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    event_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    wanted VARCHAR(10) NOT NULL, 
+    note VARCHAR(300) NOT NULL, 
+    status VARCHAR(10) DEFAULT 'waiting' NOT NULL, 
+    decided_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_attendance_requests PRIMARY KEY (id), 
+    CONSTRAINT ck_attendance_requests_status CHECK (status in ('waiting','accepted','declined')), 
+    CONSTRAINT ck_attendance_requests_wanted CHECK (wanted in ('present','late','excused')), 
+    CONSTRAINT fk_attendance_requests_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_attendance_requests_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_attendance_requests_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_attendance_requests_event_id_user_id UNIQUE (event_id, user_id)
+);
+
+ALTER TABLE choir_families ADD COLUMN assistant_id UUID;
+
+ALTER TABLE choir_families ADD CONSTRAINT fk_choir_families_assistant_id FOREIGN KEY(assistant_id) REFERENCES users (id) ON DELETE SET NULL;
+
+ALTER TABLE events ADD COLUMN section_id UUID;
+
+ALTER TABLE events ADD COLUMN category VARCHAR(60) DEFAULT '' NOT NULL;
+
+ALTER TABLE events ADD COLUMN coordinator_id UUID;
+
+ALTER TABLE events ADD COLUMN proposed_by UUID;
+
+ALTER TABLE events ADD COLUMN budget INTEGER;
+
+ALTER TABLE events ADD COLUMN decision_note VARCHAR(500) DEFAULT '' NOT NULL;
+
+ALTER TABLE events ADD COLUMN outcome TEXT DEFAULT '' NOT NULL;
+
+CREATE INDEX ix_events_category ON events (category);
+
+ALTER TABLE events ADD CONSTRAINT fk_events_proposed_by FOREIGN KEY(proposed_by) REFERENCES users (id) ON DELETE SET NULL;
+
+ALTER TABLE events ADD CONSTRAINT fk_events_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE SET NULL;
+
+ALTER TABLE events ADD CONSTRAINT fk_events_coordinator_id FOREIGN KEY(coordinator_id) REFERENCES users (id) ON DELETE SET NULL;
+
+ALTER TABLE music_resources ADD COLUMN section_id UUID;
+
+DROP INDEX ix_music_resources_family_id;
+
+CREATE INDEX ix_music_resources_section_id ON music_resources (section_id);
+
+ALTER TABLE music_resources DROP CONSTRAINT fk_music_resources_family_id;
+
+ALTER TABLE music_resources ADD CONSTRAINT fk_music_resources_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE SET NULL;
+
+ALTER TABLE polls ADD COLUMN section_id UUID;
+
+ALTER TABLE polls ADD CONSTRAINT fk_polls_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE SET NULL;
+
+ALTER TABLE private_videos ADD COLUMN section_id UUID;
+
+ALTER TABLE private_videos ADD CONSTRAINT fk_private_videos_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE SET NULL;
+
+ALTER TABLE quizzes ADD COLUMN section_id UUID;
+
+ALTER TABLE quizzes DROP CONSTRAINT fk_quizzes_family_id;
+
+ALTER TABLE quizzes ADD CONSTRAINT fk_quizzes_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE SET NULL;
+
+ALTER TABLE rehearsal_items ADD COLUMN section_id UUID;
+
+ALTER TABLE rehearsal_items DROP CONSTRAINT fk_rehearsal_items_family_id;
+
+ALTER TABLE rehearsal_items ADD CONSTRAINT fk_rehearsal_items_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE SET NULL;
+
+ALTER TABLE users ADD COLUMN section_id UUID;
+
+CREATE INDEX ix_users_section_id ON users (section_id);
+
+ALTER TABLE users ADD CONSTRAINT fk_users_section_id FOREIGN KEY(section_id) REFERENCES vocal_sections (id) ON DELETE SET NULL;
+
+insert into vocal_sections (id, name, description, image_id, leader_id, position, created_at) select id, name, description, image_id, leader_id, position, created_at from choir_families where name ~* '^(sopran|alto|t[eé]nor|bass)';
+
+update users set section_id = family_id where family_id in (select id from vocal_sections);
+
+update events set section_id = family_id where family_id in (select id from vocal_sections);
+
+update polls set section_id = family_id where family_id in (select id from vocal_sections);
+
+update private_videos set section_id = family_id where family_id in (select id from vocal_sections);
+
+update music_resources set section_id = family_id where family_id in (select id from vocal_sections);
+
+update quizzes set section_id = family_id where family_id in (select id from vocal_sections);
+
+update rehearsal_items set section_id = family_id where family_id in (select id from vocal_sections);
+
+update users set family_id = null where section_id is not null;
+
+update events set family_id = null where section_id is not null;
+
+update polls set family_id = null where section_id is not null;
+
+update private_videos set family_id = null where section_id is not null;
+
+ALTER TABLE private_videos DROP CONSTRAINT ck_private_videos_audience;
+
+update private_videos set audience = 'section' where audience = 'family' and section_id is not null;
+
+ALTER TABLE private_videos ADD CONSTRAINT ck_private_videos_audience CHECK (audience in ('members','section','family','leaders','people'));
+
+ALTER TABLE events DROP CONSTRAINT ck_events_status;
+
+ALTER TABLE events ADD CONSTRAINT ck_events_status CHECK (status in ('draft','published','cancelled','archived','proposed','declined','private'));
+
+ALTER TABLE music_resources DROP COLUMN family_id;
+
+ALTER TABLE quizzes DROP COLUMN family_id;
+
+ALTER TABLE rehearsal_items DROP COLUMN family_id;
+
+delete from choir_families where id in (select id from vocal_sections);
+
+insert into roles (code, name, description, is_full_access, is_leadership, position)
+                  select 'vocal_leader', 'Vocal Section Leader', 'Leads one voice: attendance, practice and announcements of the voice.', false, true, position from roles where code = 'family_leader';
+
+update roles set position = position + 1 where code in ('family_leader', 'member', 'alumni');
+
+update roles set description = 'Leads one mixed family: its members, activities and announcements.' where code = 'family_leader' and description = 'Records attendance for their own family.';
+
+insert into user_roles (user_id, role_code) select distinct leader_id, 'vocal_leader' from vocal_sections where leader_id is not null and exists (select 1 from roles where code = 'vocal_leader');
+
+delete from user_roles where role_code = 'family_leader' and user_id in (select leader_id from vocal_sections where leader_id is not null) and user_id not in (select leader_id from choir_families where leader_id is not null);
+
+update users set full_name = replace(full_name, ' Family Leader', ' Vocal Leader') where full_name in ('Soprano Family Leader', 'Alto Family Leader', 'Tenor Family Leader', 'Bass Family Leader');
+
+insert into role_permissions (role_code, permission) select code, 'sections.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'social.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'sections.manage' from roles where code = 'maestro' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'social.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'families.manage' from roles where code = 'member_followup' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'social.manage' from roles where code = 'member_followup' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'members.manage' from roles where code = 'member_followup' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'themes.manage' from roles where code = 'admin' on conflict do nothing;
+
+delete from role_permissions where permission = 'families.manage' and role_code in ('maestro', 'vice_president');
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('navy-gold', 'Premium Navy & Gold', 'The official colours of Chorale Illuminatio.', 'classic', '{"primary": "#071C46", "secondary": "#1D3FBF", "accent": "#F5B51B", "background": "#F7F8FC", "surface": "#EEF2FB", "card": "#FFFFFF", "border": "#DFE4EF", "text": "#0B1B3F", "muted": "#52607F", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#071C46", "secondary": "#A9C0FF", "accent": "#F5B51B", "background": "#081226", "surface": "#152750", "card": "#0F1E3D", "border": "#26375F", "text": "#E8EDF9", "muted": "#A9B5D1", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 0);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('midnight-executive', 'Midnight Executive', 'Dark navy and slate with a quiet gold.', 'professional', '{"primary": "#0F172A", "secondary": "#334E8C", "accent": "#D9B45B", "background": "#F1F4F9", "surface": "#E4E9F2", "card": "#FFFFFF", "border": "#D3DAE6", "text": "#111A2E", "muted": "#4E5B73", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#0B1120", "secondary": "#9DB4E8", "accent": "#D9B45B", "background": "#060A14", "surface": "#1A2437", "card": "#101828", "border": "#2B3850", "text": "#E6EAF2", "muted": "#A3AEC2", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 1);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('corporate-blue', 'Corporate Blue', 'Clear blue, white and grey for office work.', 'professional', '{"primary": "#0B3A75", "secondary": "#1557B0", "accent": "#7CC4FF", "background": "#F5F7FA", "surface": "#E6EEF8", "card": "#FFFFFF", "border": "#D6DEE8", "text": "#14243A", "muted": "#4F5D70", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#0A2F60", "secondary": "#8CC0FF", "accent": "#7CC4FF", "background": "#0A1320", "surface": "#17293F", "card": "#101E30", "border": "#29405C", "text": "#E6EEF7", "muted": "#A5B5C8", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 2);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('elegant-ivory', 'Elegant Ivory', 'Warm ivory paper with champagne gold.', 'warm', '{"primary": "#3A2A16", "secondary": "#7A3E00", "accent": "#E3C078", "background": "#FBF5E8", "surface": "#F4E9D2", "card": "#FFFCF5", "border": "#E4D5B7", "text": "#33261A", "muted": "#6B5738", "success": "#2F6630", "warning": "#7D5200", "danger": "#9C2A18", "information": "#2B5C86"}', '{"primary": "#2B1F11", "secondary": "#EBC98B", "accent": "#E3C078", "background": "#17110A", "surface": "#33271A", "card": "#221A11", "border": "#4A3A27", "text": "#F5EBDA", "muted": "#C6B498", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 3);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('emerald-professional', 'Emerald Professional', 'Deep emerald and clean white.', 'nature', '{"primary": "#064E3B", "secondary": "#0B6B50", "accent": "#F2C94C", "background": "#F4F9F7", "surface": "#E1F1EA", "card": "#FFFFFF", "border": "#CFE2DA", "text": "#0E2A22", "muted": "#48635A", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#053D2F", "secondary": "#7FE0BC", "accent": "#F2C94C", "background": "#06140F", "surface": "#123328", "card": "#0B231B", "border": "#1F4A3B", "text": "#E3F3EC", "muted": "#9FBFB2", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 4);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('royal-purple', 'Royal Purple', 'Purple and violet for feast days.', 'classic', '{"primary": "#3B1A6E", "secondary": "#6A2FC4", "accent": "#E3B6FF", "background": "#F9F6FD", "surface": "#EEE6FA", "card": "#FFFFFF", "border": "#DFD3EF", "text": "#23123F", "muted": "#5F5277", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#2E1457", "secondary": "#CDB0FF", "accent": "#E3B6FF", "background": "#110A1D", "surface": "#2A1C44", "card": "#1C1230", "border": "#41305F", "text": "#EFE8FA", "muted": "#B9AACF", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 5);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('minimal-slate', 'Minimal Slate', 'Slate, silver and white. Nothing distracts.', 'minimal', '{"primary": "#334155", "secondary": "#3B5470", "accent": "#E2E8F0", "background": "#F8FAFC", "surface": "#EDF1F5", "card": "#FFFFFF", "border": "#DAE0E8", "text": "#1E293B", "muted": "#52606F", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#1E293B", "secondary": "#B6C6DA", "accent": "#E2E8F0", "background": "#0D131C", "surface": "#212C3B", "card": "#161F2C", "border": "#344255", "text": "#E8EDF3", "muted": "#A6B2C1", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 6);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('ocean-breeze', 'Ocean Breeze', 'Deep teal and fresh cyan.', 'nature', '{"primary": "#0B4650", "secondary": "#0B6777", "accent": "#67E3F0", "background": "#F2FAFB", "surface": "#DDF1F4", "card": "#FFFFFF", "border": "#C9E0E4", "text": "#0C2A30", "muted": "#456067", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#083840", "secondary": "#7ADCEA", "accent": "#67E3F0", "background": "#051316", "surface": "#10323A", "card": "#0A2329", "border": "#1F4A53", "text": "#E0F3F6", "muted": "#9CBDC4", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 7);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('rose-elegance', 'Rose Elegance', 'Burgundy with soft rose.', 'warm', '{"primary": "#5E1430", "secondary": "#A01F52", "accent": "#F9B4C6", "background": "#FDF6F8", "surface": "#F9E6EC", "card": "#FFFFFF", "border": "#EED3DB", "text": "#34101E", "muted": "#75535F", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#4A0F26", "secondary": "#FFADC4", "accent": "#F9B4C6", "background": "#1A0A10", "surface": "#3A1A27", "card": "#27111A", "border": "#57303F", "text": "#FAE8EE", "muted": "#CFA9B6", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 8);
+
+insert into themes (code, name, description, category, light, dark, is_builtin, position) values ('graphite-modern', 'Graphite Modern', 'Charcoal with a bright orange.', 'minimal', '{"primary": "#26292E", "secondary": "#A34400", "accent": "#FF9F45", "background": "#F6F6F7", "surface": "#EAEBED", "card": "#FFFFFF", "border": "#D9DBDF", "text": "#1D2024", "muted": "#575C64", "success": "#17713F", "warning": "#8A5A00", "danger": "#B3261E", "information": "#1D5FA8"}', '{"primary": "#1B1D21", "secondary": "#FFB677", "accent": "#FF9F45", "background": "#0F1012", "surface": "#2A2D32", "card": "#1A1C1F", "border": "#3B3F46", "text": "#ECEDEF", "muted": "#AEB3BB", "success": "#7FDBA6", "warning": "#F3C766", "danger": "#FF9C93", "information": "#93C5FD"}', true, 9);
+
+update site_settings set value = value || case value->>'default_theme' when 'dark' then '{"default_theme":"navy-gold","default_mode":"dark"}'::jsonb when 'candle' then '{"default_theme":"elegant-ivory","default_mode":"light"}'::jsonb
+                  when 'auto' then '{"default_theme":"navy-gold","default_mode":"system"}'::jsonb else '{"default_theme":"navy-gold","default_mode":"light"}'::jsonb end where group_key = 'identity' and value ? 'default_theme';
+
+update pages set subtitle = replace(subtitle, 'Four voices, one harmony', 'Different voices, one home') where position('Four voices, one harmony' in subtitle) > 0;
+
+update pages set body = replace(body, 'Four voices, one harmony', 'Different voices, one home') where position('Four voices, one harmony' in body) > 0;
+
+update faqs set question = replace(question, 'Four voices, one harmony', 'Different voices, one home') where position('Four voices, one harmony' in question) > 0;
+
+update faqs set answer = replace(answer, 'Four voices, one harmony', 'Different voices, one home') where position('Four voices, one harmony' in answer) > 0;
+
+update site_settings set value = replace(value::text, 'Four voices, one harmony', 'Different voices, one home')::jsonb where group_key = 'home' and position('Four voices, one harmony' in value::text) > 0;
+
+update pages set subtitle = replace(subtitle, 'as one choir of four families: Soprano, Alto, Tenor and Bass.', 'as one choir: four voices in music, and mixed families in daily life.') where position('as one choir of four families: Soprano, Alto, Tenor and Bass.' in subtitle) > 0;
+
+update pages set body = replace(body, 'as one choir of four families: Soprano, Alto, Tenor and Bass.', 'as one choir: four voices in music, and mixed families in daily life.') where position('as one choir of four families: Soprano, Alto, Tenor and Bass.' in body) > 0;
+
+update hero_slides set subtitle = replace(subtitle, 'as one choir of four families: Soprano, Alto, Tenor and Bass.', 'as one choir: four voices in music, and mixed families in daily life.') where position('as one choir of four families: Soprano, Alto, Tenor and Bass.' in subtitle) > 0;
+
+update faqs set question = replace(question, 'as one choir of four families: Soprano, Alto, Tenor and Bass.', 'as one choir: four voices in music, and mixed families in daily life.') where position('as one choir of four families: Soprano, Alto, Tenor and Bass.' in question) > 0;
+
+update faqs set answer = replace(answer, 'as one choir of four families: Soprano, Alto, Tenor and Bass.', 'as one choir: four voices in music, and mixed families in daily life.') where position('as one choir of four families: Soprano, Alto, Tenor and Bass.' in answer) > 0;
+
+update site_settings set value = replace(value::text, 'as one choir of four families: Soprano, Alto, Tenor and Bass.', 'as one choir: four voices in music, and mixed families in daily life.')::jsonb where group_key = 'home' and position('as one choir of four families: Soprano, Alto, Tenor and Bass.' in value::text) > 0;
+
+update pages set subtitle = replace(subtitle, 'Four families, one voice', 'Four voices, one harmony') where position('Four families, one voice' in subtitle) > 0;
+
+update pages set body = replace(body, 'Four families, one voice', 'Four voices, one harmony') where position('Four families, one voice' in body) > 0;
+
+update hero_slides set subtitle = replace(subtitle, 'Four families, one voice', 'Four voices, one harmony') where position('Four families, one voice' in subtitle) > 0;
+
+update faqs set question = replace(question, 'Four families, one voice', 'Four voices, one harmony') where position('Four families, one voice' in question) > 0;
+
+update faqs set answer = replace(answer, 'Four families, one voice', 'Four voices, one harmony') where position('Four families, one voice' in answer) > 0;
+
+update site_settings set value = replace(value::text, 'Four families, one voice', 'Four voices, one harmony')::jsonb where group_key = 'home' and position('Four families, one voice' in value::text) > 0;
+
+update pages set subtitle = replace(subtitle, 'We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.', 'In music we are four voices: Soprano, Alto, Tenor and Bass. Each voice has its own leader.
+
+In daily life we are mixed families. A family brings together members of every voice, so that nobody stays alone and all support one another.') where position('We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.' in subtitle) > 0;
+
+update pages set body = replace(body, 'We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.', 'In music we are four voices: Soprano, Alto, Tenor and Bass. Each voice has its own leader.
+
+In daily life we are mixed families. A family brings together members of every voice, so that nobody stays alone and all support one another.') where position('We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.' in body) > 0;
+
+update hero_slides set subtitle = replace(subtitle, 'We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.', 'In music we are four voices: Soprano, Alto, Tenor and Bass. Each voice has its own leader.
+
+In daily life we are mixed families. A family brings together members of every voice, so that nobody stays alone and all support one another.') where position('We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.' in subtitle) > 0;
+
+update faqs set question = replace(question, 'We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.', 'In music we are four voices: Soprano, Alto, Tenor and Bass. Each voice has its own leader.
+
+In daily life we are mixed families. A family brings together members of every voice, so that nobody stays alone and all support one another.') where position('We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.' in question) > 0;
+
+update faqs set answer = replace(answer, 'We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.', 'In music we are four voices: Soprano, Alto, Tenor and Bass. Each voice has its own leader.
+
+In daily life we are mixed families. A family brings together members of every voice, so that nobody stays alone and all support one another.') where position('We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.' in answer) > 0;
+
+update site_settings set value = replace(value::text, 'We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.', 'In music we are four voices: Soprano, Alto, Tenor and Bass. Each voice has its own leader.
+
+In daily life we are mixed families. A family brings together members of every voice, so that nobody stays alone and all support one another.')::jsonb where group_key = 'home' and position('We are organised in four vocal families: Soprano, Alto, Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another.' in value::text) > 0;
+
+update pages set subtitle = replace(subtitle, 'After approval you receive a member number and your choir family.', 'After approval you receive a member number, your voice and your choir family.') where position('After approval you receive a member number and your choir family.' in subtitle) > 0;
+
+update pages set body = replace(body, 'After approval you receive a member number and your choir family.', 'After approval you receive a member number, your voice and your choir family.') where position('After approval you receive a member number and your choir family.' in body) > 0;
+
+update hero_slides set subtitle = replace(subtitle, 'After approval you receive a member number and your choir family.', 'After approval you receive a member number, your voice and your choir family.') where position('After approval you receive a member number and your choir family.' in subtitle) > 0;
+
+update faqs set question = replace(question, 'After approval you receive a member number and your choir family.', 'After approval you receive a member number, your voice and your choir family.') where position('After approval you receive a member number and your choir family.' in question) > 0;
+
+update faqs set answer = replace(answer, 'After approval you receive a member number and your choir family.', 'After approval you receive a member number, your voice and your choir family.') where position('After approval you receive a member number and your choir family.' in answer) > 0;
+
+update site_settings set value = replace(value::text, 'After approval you receive a member number and your choir family.', 'After approval you receive a member number, your voice and your choir family.')::jsonb where group_key = 'home' and position('After approval you receive a member number and your choir family.' in value::text) > 0;
+
+update pages set subtitle = replace(subtitle, 'work in their own family and', 'work in their own voice and') where position('work in their own family and' in subtitle) > 0;
+
+update pages set body = replace(body, 'work in their own family and', 'work in their own voice and') where position('work in their own family and' in body) > 0;
+
+update hero_slides set subtitle = replace(subtitle, 'work in their own family and', 'work in their own voice and') where position('work in their own family and' in subtitle) > 0;
+
+update faqs set question = replace(question, 'work in their own family and', 'work in their own voice and') where position('work in their own family and' in question) > 0;
+
+update faqs set answer = replace(answer, 'work in their own family and', 'work in their own voice and') where position('work in their own family and' in answer) > 0;
+
+update site_settings set value = replace(value::text, 'work in their own family and', 'work in their own voice and')::jsonb where group_key = 'home' and position('work in their own family and' in value::text) > 0;
+
+update pages set subtitle = replace(subtitle, 'Which voice family will I sing in?', 'Which voice will I sing?') where position('Which voice family will I sing in?' in subtitle) > 0;
+
+update pages set body = replace(body, 'Which voice family will I sing in?', 'Which voice will I sing?') where position('Which voice family will I sing in?' in body) > 0;
+
+update hero_slides set subtitle = replace(subtitle, 'Which voice family will I sing in?', 'Which voice will I sing?') where position('Which voice family will I sing in?' in subtitle) > 0;
+
+update faqs set question = replace(question, 'Which voice family will I sing in?', 'Which voice will I sing?') where position('Which voice family will I sing in?' in question) > 0;
+
+update faqs set answer = replace(answer, 'Which voice family will I sing in?', 'Which voice will I sing?') where position('Which voice family will I sing in?' in answer) > 0;
+
+update site_settings set value = replace(value::text, 'Which voice family will I sing in?', 'Which voice will I sing?')::jsonb where group_key = 'home' and position('Which voice family will I sing in?' in value::text) > 0;
+
+update pages set subtitle = replace(subtitle, 'Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.', 'The Director of Music places each member in Soprano, Alto, Tenor or Bass. The choir also has mixed families, where members of every voice support one another.') where position('Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.' in subtitle) > 0;
+
+update pages set body = replace(body, 'Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.', 'The Director of Music places each member in Soprano, Alto, Tenor or Bass. The choir also has mixed families, where members of every voice support one another.') where position('Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.' in body) > 0;
+
+update hero_slides set subtitle = replace(subtitle, 'Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.', 'The Director of Music places each member in Soprano, Alto, Tenor or Bass. The choir also has mixed families, where members of every voice support one another.') where position('Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.' in subtitle) > 0;
+
+update faqs set question = replace(question, 'Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.', 'The Director of Music places each member in Soprano, Alto, Tenor or Bass. The choir also has mixed families, where members of every voice support one another.') where position('Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.' in question) > 0;
+
+update faqs set answer = replace(answer, 'Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.', 'The Director of Music places each member in Soprano, Alto, Tenor or Bass. The choir also has mixed families, where members of every voice support one another.') where position('Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.' in answer) > 0;
+
+update site_settings set value = replace(value::text, 'Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.', 'The Director of Music places each member in Soprano, Alto, Tenor or Bass. The choir also has mixed families, where members of every voice support one another.')::jsonb where group_key = 'home' and position('Choir leaders place each member in the Soprano, Alto, Tenor or Bass family.' in value::text) > 0;
+
+insert into pages (slug, title, subtitle, body) select 'our-choir/voices', 'Vocal Sections', 'Four voices, one harmony', '' where exists (select 1 from pages) on conflict do nothing;
+
+UPDATE alembic_version SET version_num='0010' WHERE alembic_version.version_num = '0009';
+
 COMMIT;
 

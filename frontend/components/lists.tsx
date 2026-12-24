@@ -21,8 +21,8 @@ export const NewsRow = async ({ n }: { n: NewsItem }) => { const tx = await getT
   </article>
 ); };
 export const Families = ({ items }: { items: Family[] }) => (
-  <ul className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">{items.map((f) => (
-    <li key={f.id} className="bg-card">{f.image && <Pic media={f.image} sizes="(min-width:1024px) 25vw, 50vw" className="aspect-[4/3] w-full object-cover" />}<div className="p-6"><h3 className="font-serif text-2xl font-semibold">{f.name}</h3><p className="mt-2 text-muted">{f.description}</p></div></li>))}</ul>
+  <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{items.map((f) => (
+    <li key={f.id} className="card overflow-hidden">{f.image && <Pic media={f.image} sizes="(min-width:1024px) 25vw, 50vw" className="aspect-[4/3] w-full object-cover" />}<div className="p-6"><h3 className="font-serif text-2xl font-semibold">{f.name}</h3><p className="mt-2 text-muted">{f.description}</p></div></li>))}</ul>
 );
 export const Leaders = ({ items }: { items: LeaderItem[] }) => (
   <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{items.map((l) => (

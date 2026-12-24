@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ..core.deps import is_member, permissions_of
@@ -32,8 +32,19 @@ def alumni_users(db: Session) -> list[User]:
     return [u for u in db.scalars(select(User).where(User.account_status == "active", User.membership_status == "approved")) if is_alum(u)]
 
 
-def active_members(db: Session, family_id=None) -> list[User]:
+def for_person(model, user: User):
+    """What this person may see: for everyone, for the own voice, or for the own family."""
+    return and_(or_(model.section_id.is_(None), model.section_id == user.section_id), or_(model.family_id.is_(None), model.family_id == user.family_id))
+
+
+def reaches(x, user: User) -> bool:
+    return (x.section_id is None or x.section_id == user.section_id) and (x.family_id is None or x.family_id == user.family_id)
+
+
+def active_members(db: Session, family_id=None, section_id=None) -> list[User]:
     q = select(User).where(User.account_status == "active", User.membership_status == "approved")
     if family_id:
         q = q.where(User.family_id == family_id)
+    if section_id:
+        q = q.where(User.section_id == section_id)
     return [u for u in db.scalars(q) if is_member(u)]

@@ -97,7 +97,7 @@ def full(db: Session, t: T, user: User) -> dict:
     d["event"] = db.get(m.Event, t.event_id).title if t.event_id else ""
     if lead:
         d["checklist"] = t.checklist
-        d["people"] = sorted(({"id": p.user_id, "name": names[p.user_id].full_name, "phone": names[p.user_id].phone, "family": names[p.user_id].family.name if names[p.user_id].family else "", "answer": p.answer, "needs": p.needs,
+        d["people"] = sorted(({"id": p.user_id, "name": names[p.user_id].full_name, "phone": names[p.user_id].phone, "section": names[p.user_id].section.name if names[p.user_id].section else "", "family": names[p.user_id].family.name if names[p.user_id].family else "", "answer": p.answer, "needs": p.needs,
                                "vehicle": p.vehicle, "room": p.room} for p in t.people if p.user_id in names), key=lambda x: x["name"])
     me = next((p for p in t.people if p.user_id == user.id), None)
     if me:
@@ -114,7 +114,7 @@ def journeys(user: User = Depends(member), db: Session = Depends(get_db)):
     rows = [t for t in db.scalars(select(T).order_by(T.leaves_at.desc()).limit(200)) if runs(t, user) or t.status != "draft" and any(p.user_id == user.id for p in t.people)]
     d = {"can_manage": manages(user), "items": [brief(t, user) for t in rows]}
     if manages(user) or any(t.coordinator_id == user.id for t in rows):
-        d["people"] = [{"id": u.id, "name": u.full_name, "family": u.family.name if u.family else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)]
+        d["people"] = [{"id": u.id, "name": u.full_name, "section": u.section.name if u.section else "", "family": u.family.name if u.family else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)]
         d["events"] = [{"id": e.id, "title": e.title, "starts_at": e.starts_at} for e in db.scalars(select(m.Event).where(m.Event.status != "archived", m.Event.starts_at > now()).order_by(m.Event.starts_at).limit(60))]
     return d
 
@@ -265,7 +265,7 @@ def export(tid: UUID, request: Request, user: User = Depends(member), db: Sessio
     name = {x["id"]: x["name"] for x in d["vehicles"] + d["rooms"]}
     audit(db, user, "travel.exported", "travel", tid, d["title"], request=request)
     db.commit()
-    return csv_file("cims-journey", ["Name", "Phone", "Family", "Comes", "Vehicle", "Room"], [[p["name"], p["phone"], p["family"], {"yes": "yes", "no": "no"}.get(p["answer"], ""), name.get(p["vehicle"], ""), name.get(p["room"], "")] for p in d["people"]])
+    return csv_file("cims-journey", ["Name", "Phone", "Voice", "Family", "Comes", "Vehicle", "Room"], [[p["name"], p["phone"], p["section"], p["family"], {"yes": "yes", "no": "no"}.get(p["answer"], ""), name.get(p["vehicle"], ""), name.get(p["room"], "")] for p in d["people"]])
 
 
 @router.delete("/{tid}")

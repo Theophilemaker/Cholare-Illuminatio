@@ -11,7 +11,7 @@ from ... import models as m
 from ...core.db import Base, get_db
 from ...core.deps import audit, current_user, is_member, now, permissions_of, rate_limit
 from ...models import User
-from ...services.notify import is_alum
+from ...services.notify import for_person, is_alum
 from .custom_forms import may_fill
 from .documents import may_read
 from .site import visible_news
@@ -34,9 +34,9 @@ def search(q: str, user: User = Depends(current_user), db: Session = Depends(get
             out.append({"name": name, "items": rows})
     E, D, S, T, K, V, P = m.Event, m.Document, m.Song, m.Task, m.Decision, m.Video, m.PrivateVideo
     if "members.view" in mine:
-        add("Members", [(u.full_name, u.family.name if u.family else "", "/dashboard/admin/members") for u in db.scalars(select(User).where(has(User.full_name, User.email, User.membership_number)).order_by(User.full_name).limit(8))])
+        add("Members", [(u.full_name, ", ".join(x.name for x in (u.section, u.family) if x), "/dashboard/admin/members") for u in db.scalars(select(User).where(has(User.full_name, User.email, User.membership_number)).order_by(User.full_name).limit(8))])
     if inside:
-        s = select(E).where(has(E.title, E.venue, E.summary), E.status.in_(["published", "archived"]), or_(E.family_id.is_(None), E.family_id == user.family_id, "events.manage" in mine))
+        s = select(E).where(has(E.title, E.venue, E.summary), E.status.in_(["published", "archived"]), or_(for_person(E, user), "events.manage" in mine))
         add("Activities", [(e.title, e.starts_at.date().isoformat(), "/dashboard/events") for e in db.scalars(s.order_by(E.starts_at.desc()).limit(8))])
         t = select(T).where(has(T.title, T.description))
         if "tasks.manage" not in mine:

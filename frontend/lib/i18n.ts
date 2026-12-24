@@ -12,6 +12,7 @@ const W = {
   values: ['Motto and Values', "Intero n'indangagaciro", 'Devise et valeurs', 'Kaulimbiu na maadili'],
   choir: ['Our Choir', 'Korali yacu', 'Notre chœur', 'Kwaya yetu'],
   leadership: ['Choir Leadership', 'Ubuyobozi bwa korali', 'Direction du chœur', 'Uongozi wa kwaya'],
+  voices: ['Vocal Sections', 'Amajwi ya korali', 'Les voix du chœur', 'Sauti za kwaya'],
   families: ['Choir Families', 'Imiryango ya korali', 'Familles du chœur', 'Familia za kwaya'],
   membership: ['Membership', 'Ubunyamuryango', 'Adhésion', 'Uanachama'],
   join: ['Join Our Choir', 'Injira muri korali', 'Rejoindre le chœur', 'Jiunge na kwaya'],

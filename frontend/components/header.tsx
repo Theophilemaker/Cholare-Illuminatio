@@ -33,9 +33,9 @@ function Drop({ item, active }: { item: NavItem; active: boolean }) {
     <li ref={box} className="relative" onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)} onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
       onBlur={(e) => !box.current?.contains(e.relatedTarget as Node) && setOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus(); } }}>
       <button type="button" aria-expanded={open} onClick={(e) => setOpen(e.detail ? true : !open)}
-        className={`flex h-11 items-center gap-1 whitespace-nowrap px-2 text-[.90625rem] font-semibold ${alumni ? 'rounded-lg bg-navy text-gold dark:border' : `border-b-[3px] ${active ? 'border-gold' : 'border-transparent'} text-heading`}`}>
+        className={`flex h-11 items-center gap-1 whitespace-nowrap px-2 text-[.90625rem] font-semibold ${alumni ? 'rounded-lg border border-line bg-navy text-gold' : `border-b-[3px] ${active ? 'border-gold' : 'border-transparent'} text-heading`}`}>
         {t(item.key)}<ChevronDown size={14} aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`} /></button>
-      {open && <ul className={`absolute top-full z-50 min-w-64 rounded-xl border border-white/25 bg-navy p-2 text-white shadow-[0_12px_32px_rgb(3_10_26/.35)] ${alumni ? 'right-0' : 'left-0'}`}>
+      {open && <ul className={`absolute top-full z-50 pop min-w-64 rounded-xl border border-white/25 bg-navy p-2 text-white shadow-[0_12px_32px_rgb(3_10_26/.35)] ${alumni ? 'right-0' : 'left-0'}`}>
         {item.children!.map((c) => <li key={c.key}><Link href={c.href} aria-current={path === c.href ? 'page' : undefined} className="block rounded-lg px-3.5 py-2.5 text-[.9375rem] hover:bg-white/12 aria-[current]:text-gold">{t(c.key)}</Link></li>)}
       </ul>}
     </li>
@@ -49,7 +49,7 @@ function Drawer({ open, onClose, signedIn }: { open: boolean; onClose: () => voi
   useEffect(() => { const d = ref.current!; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
   useEffect(onClose, [path]); // eslint-disable-line
   return (
-    <dialog ref={ref} aria-label={t('menu')} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} className="m-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-navy p-0 text-white">
+    <dialog ref={ref} aria-label={t('menu')} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} className="from-right m-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-navy p-0 text-white">
       <div className="flex min-h-full flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2"><LangSelect /><ThemeSelect /><TextSize /><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-white/12"><X /></button></div>
         <SearchBox />

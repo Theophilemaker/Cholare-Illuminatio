@@ -108,16 +108,16 @@ def test_membership_flow_and_boundaries(capsys):
     assert r.status_code == 200 and c.get("/api/profile").json()["student_number"] == ""
     s, me = staff("secretary"), uid(c)
     assert s.post(f"/api/admin/members/{me}/decision", json={"decision": "rejected"}).status_code == 422  # reason required
-    fam = s.get("/api/site/families").json()[1]["id"]
-    r = s.post(f"/api/admin/members/{me}/decision", json={"decision": "approved", "family_id": fam})
+    fam = s.get("/api/site/sections").json()[1]["id"]
+    r = s.post(f"/api/admin/members/{me}/decision", json={"decision": "approved", "section_id": fam})
     assert r.status_code == 200 and re.fullmatch(r"CI-\d{4}-0001", r.json()["user"]["membership_number"])
     assert c.get("/api/member/events").status_code == 200
-    assert c.get("/api/notifications").json()["unread"] == 1
+    assert c.get("/api/notifications").json()["unread"] == 2
     # suspension signs the person out at once
-    assert s.put(f"/api/admin/members/{me}", json={"account_status": "suspended", "family_id": fam, "reason": "Test"}).status_code == 200
+    assert s.put(f"/api/admin/members/{me}", json={"account_status": "suspended", "section_id": fam, "reason": "Test"}).status_code == 200
     assert c.get("/api/dashboard").status_code == 401
     assert client().post("/api/auth/login", json={"email": "uwase@example.com", "password": PW}).status_code == 403
-    s.put(f"/api/admin/members/{me}", json={"account_status": "active", "family_id": fam})
+    s.put(f"/api/admin/members/{me}", json={"account_status": "active", "section_id": fam})
 
 
 def test_nobody_can_raise_their_own_rights():
@@ -206,8 +206,8 @@ def test_events_registration_and_attendance(capsys):
     sheet = e.get(f"/api/attendance/events/{ev['id']}").json()["people"]
     alto = staff("alto")
     mine = alto.get(f"/api/attendance/events/{ev['id']}").json()["people"]
-    assert mine and all(p["family"] == "Alto" for p in mine) and len(mine) < len(sheet)
-    other = next(p for p in sheet if p["family"] == "Bass")
+    assert mine and all(p["section"] == "Alto" for p in mine) and len(mine) < len(sheet)
+    other = next(p for p in sheet if p["section"] == "Bass")
     put = lambda c, u, s="present": c.put(f"/api/attendance/events/{ev['id']}", json={"marks": [{"user_id": u, "status": s}]}).status_code
     assert put(alto, mine[0]["id"]) == 200 and put(alto, other["id"]) == 403 and put(staff("treasurer"), other["id"]) == 403
     assert e.delete(f"/api/admin/content/events/{ev['id']}").status_code == 409  # has history

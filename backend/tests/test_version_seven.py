@@ -93,7 +93,7 @@ def test_private_videos_with_a_real_s3_stand_in(monkeypatch):
     import boto3
     mae, b, alto, a = staff("maestro"), staff("bass"), staff("alto"), staff("admin")
     data = b"\0\0\0\x20ftypisom" + b"v" * 5000
-    body = {"title": "Rehearsal in May", "audience": "family", "family_id": next(f["id"] for f in b.get("/api/site/families").json() if f["name"] == "Bass"), "size": len(data), "mime": "video/mp4", "permission": True}
+    body = {"title": "Rehearsal in May", "audience": "section", "section_id": next(f["id"] for f in b.get("/api/site/sections").json() if f["name"] == "Bass"), "size": len(data), "mime": "video/mp4", "permission": True}
     assert not mae.get("/api/videos/private").json()["ready"] and mae.post("/api/videos/private", json=body).status_code == 503
     srv = ThreadedMotoServer(port=0)
     srv.start()
@@ -131,7 +131,7 @@ def test_private_videos_with_a_real_s3_stand_in(monkeypatch):
 def test_journey_with_seats_rooms_and_private_needs():
     s, b, alto, t = staff("secretary"), staff("bass"), staff("alto"), staff("tenor")
     who = ids(s)
-    B, A, T = (who[f"{n} Family Leader"] for n in ("Bass", "Alto", "Tenor"))
+    B, A, T = (who[f"{n} Vocal Leader"] for n in ("Bass", "Alto", "Tenor"))
     body = {"title": "Concert in Musanze", "destination": "Musanze", "meeting_point": "Church", "leaves_at": f"{day(1)}T06:00:00+02:00", "returns_at": f"{day(2)}T18:00:00+02:00", "coordinator_id": T, "people_ids": [B, A],
             "vehicles": [{"name": "Bus", "seats": 1}], "rooms": [{"name": "Room 1", "beds": 2, "place": "Guest house"}], "timetable": [{"at": f"{day(1)}T09:00:00+02:00", "what": "Arrive"}], "checklist": [{"label": "Pay the bus"}]}
     assert b.post("/api/travel", json=body).status_code == 403 and s.post("/api/travel", json={**body, "returns_at": f"{day()}T06:00:00+02:00"}).status_code == 422
@@ -147,7 +147,7 @@ def test_journey_with_seats_rooms_and_private_needs():
     assert put(b, []).status_code == 404 and put(t, [{"user_id": B, "vehicle": bus}, {"user_id": A, "vehicle": bus}]).status_code == 409
     assert put(t, [{"user_id": B, "vehicle": bus, "room": room}, {"user_id": A, "room": room}]).status_code == 200
     me = b.get(u).json()["me"]
-    assert me["vehicle"]["name"] == "Bus" and me["with_room"] == ["Alto Family Leader"] and me["with_vehicle"] == []
+    assert me["vehicle"]["name"] == "Bus" and me["with_room"] == ["Alto Vocal Leader"] and me["with_vehicle"] == []
     with SessionLocal() as db:
         bd.run_daily(db, "schedule"), bd.run_daily(db, "schedule")
     titles = [n["title"] for n in b.get("/api/notifications").json()["items"]]
@@ -205,13 +205,13 @@ def test_form_with_two_steps():
 def test_checklist_search_and_own_data():
     s, b, a = staff("secretary"), staff("bass"), staff("admin")
     e = s.post("/api/admin/content/events", json={"title": "Feast day", "kind": "mass", "audience": "members", "status": "published", "starts_at": f"{day(5)}T10:00:00+02:00"}).json()["id"]
-    u, B = f"/api/events/{e}/checklist", ids(s)["Bass Family Leader"]
+    u, B = f"/api/events/{e}/checklist", ids(s)["Bass Vocal Leader"]
     assert b.put(u, json=[]).status_code == 403
     rows = s.put(u, json=[{"label": "Bring candles", "user_id": B}, {"label": "Call the priest"}]).json()["items"]
     assert [x["label"] for x in b.get(u).json()["items"]] == ["Bring candles"]
     assert b.put(f"{u}/{rows[0]['id']}", json={"done": True}).status_code == 200 and b.put(f"{u}/{rows[1]['id']}", json={"done": True}).status_code == 404 and s.get(u).json()["items"][0]["done"]
     groups = lambda c, q: {g["name"] for g in c.get("/api/search", params={"q": q}).json()["groups"]}
-    assert "Activities" in groups(b, "feast") and "Members" in groups(s, "Bass Family") and "Members" not in groups(b, "Bass Family") and groups(b, "%") == set() and client().get("/api/search?q=feast").status_code == 401
+    assert "Activities" in groups(b, "feast") and "Members" in groups(s, "Bass Vocal") and "Members" not in groups(b, "Bass Family") and groups(b, "%") == set() and client().get("/api/search?q=feast").status_code == 401
     r = b.get("/api/my-data")
     d = json.loads(r.text)
     assert d["account"]["email"].startswith("bass@") and "notifications" in d and "password" not in r.text and "Secretary" not in json.dumps(d["account"])

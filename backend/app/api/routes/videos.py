@@ -230,7 +230,8 @@ class PrivateIn(Strict):
     description: str = Field(default="", max_length=4000)
     category: Category = "rehearsal"
     recorded_on: date | None = None
-    audience: Literal["members", "family", "leaders", "people"] = "members"
+    audience: Literal["members", "section", "family", "leaders", "people"] = "members"
+    section_id: UUID | None = None
     family_id: UUID | None = None
     people_ids: list[UUID] = Field(default=[], max_length=300)
 
@@ -244,7 +245,7 @@ class PrivateNew(PrivateIn):
 def may_watch(v: P, user: User) -> bool:
     if "music.manage" in permissions_of(user) and is_leader(user):
         return True
-    return v.status == "ready" and is_member(user) and (v.audience == "members" or v.audience == "family" and v.family_id == user.family_id and user.family_id is not None
+    return v.status == "ready" and is_member(user) and (v.audience == "members" or v.audience == "section" and v.section_id == user.section_id and user.section_id is not None or v.audience == "family" and v.family_id == user.family_id and user.family_id is not None
                                                         or v.audience == "leaders" and is_leader(user) or v.audience == "people" and str(user.id) in v.people_ids)
 
 
@@ -254,11 +255,14 @@ def out(v: P, user: User) -> dict:
 
 
 def check(db: Session, body: PrivateIn) -> dict:
+    if body.audience == "section" and not (body.section_id and db.get(m.VocalSection, body.section_id)):
+        raise HTTPException(422, {"field": "section_id", "message": "Choose a voice from the list."})
     if body.audience == "family" and not (body.family_id and db.get(m.ChoirFamily, body.family_id)):
         raise HTTPException(422, {"field": "family_id", "message": "Choose a family from the list."})
     if body.audience == "people" and not body.people_ids:
         raise HTTPException(422, {"field": "people_ids", "message": "Choose at least one person."})
     d = body.model_dump(include=set(PrivateIn.model_fields))
+    d["section_id"] = body.section_id if body.audience == "section" else None
     d["family_id"] = body.family_id if body.audience == "family" else None
     d["people_ids"] = [str(i) for i in body.people_ids] if body.audience == "people" else []
     return d
@@ -268,7 +272,7 @@ def check(db: Session, body: PrivateIn) -> dict:
 def private_list(user: User = Depends(current_user), db: Session = Depends(get_db)):
     boss = "music.manage" in permissions_of(user)
     return {"ready": bucket.ready(), "can_manage": boss, "items": [out(v, user) for v in db.scalars(select(P).order_by(P.recorded_on.desc().nulls_last(), P.created_at.desc())) if may_watch(v, user)],
-            "people": [{"id": u.id, "name": u.full_name, "family": u.family.name if u.family else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)] if boss else []}
+            "people": [{"id": u.id, "name": u.full_name, "section": u.section.name if u.section else "", "family": u.family.name if u.family else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)] if boss else []}
 
 
 def need_bucket() -> None:

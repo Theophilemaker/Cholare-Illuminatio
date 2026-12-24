@@ -8,7 +8,8 @@
 | AI keys, Developer page, own style rules | yes | no | yes |
 | News, questions and answers, pictures, songs, translations | yes | yes | yes |
 | System settings, activity log, Automation Centre | yes | yes | yes |
-| Members, activities, attendance, committees, meetings, documents | no | yes | yes |
+| Theme management | yes | no | yes |
+| Members, voices, families, activities, attendance, committees, meetings, documents | no | yes | yes |
 | Finance, private requests, inventory, alumni, certificates, handover, reports | no | yes | yes |
 | Staff accounts | only people who cannot do more than the Admin | leaders and members | everybody |
 
@@ -27,13 +28,40 @@
 | Vice President | Members, activities, documents, care, reports. Sees finance but does not approve it |
 | Secretary | Members, news, meetings and minutes, documents, journeys, forms |
 | Treasurer | Records income, expenses and budgets. The President approves |
-| Member Follow-up (Suivi des membres) | Attendance, absences, contacts, birthdays, care, recognition |
-| Director of Music (Maestro) | Songs, lessons, rehearsals, videos, attendance |
-| Choir Family Leaders | Attendance of their own family |
+| Member Follow-up (Suivi des membres) | Applications, **mixed families**, social activities, attendance, absences, contacts, birthdays, care |
+| Director of Music (Maestro) | **The four voices and their leaders**, songs, lessons, rehearsals, videos, attendance |
+| Vocal Section Leaders (Soprano, Alto, Tenor, Bass) | Their own voice: attendance, progress in music, announcements |
+| Choir Family Leaders | Their own mixed family: activities, attendance of these activities, announcements |
 
 Another office, for example Protocol, Logistics or Vice Secretary: open **Staff accounts and roles > What each role can do** and press **Add an office**. Start with the permissions of a similar office, then change them. After that, give the office to a person under **Accounts**.
 
 **Follow-up of members** shows who was absent two times in a row or at half of the last activities. An excused absence does not count. Notes are short and respectful, because the member can read them, and they are deleted after a year.
+
+## Voices and families: two different things
+
+- A **voice** (Soprano, Alto, Tenor, Bass) is for singing. The Director of Music leads the four voices.
+- A **family** is for living together. It is mixed: it has members of every voice. Suivi des membres makes the families.
+- Every member can have one voice and one family. Changing one never changes the other.
+
+How to start, as **Suivi des membres** or **President**:
+
+1. Open **Members and families > Choir families** and press **Add family**. Write the name and choose a leader and an assistant. They get the role by themselves.
+2. Open **Place members**. Press **Propose for those without a family**. CIMS shows a fair division with every voice in every family. Nothing changes until you press **Accept this division**.
+3. To move one person, tick the name, choose the family and press **Move**. **History of moves** keeps every change.
+
+A family leader can write announcements, propose an activity and ask for a follow-up of a member. **Social activities** shows the proposals to accept or refuse. Use **Private** for a hospital visit or a loss: only this office and the coordinator see it.
+
+A member who thinks that the attendance is wrong opens **Events and rehearsals > Past** and presses **Explain or correct my attendance**. The leader of the voice, or of the family for a family activity, decides under **Attendance**.
+
+## Themes
+
+- Everybody: **My settings > Appearance and themes**. Press **Try it** to see a theme, then **Apply theme**. The choice follows the account to every device.
+- Admin: **System > Theme management**. Choose the standard for visitors, switch a theme off, or press **Copy** to make a theme of the choir. CIMS refuses colours that are hard to read.
+- The logo, the name and the motto never change with a theme.
+
+## The menu
+
+The sidebar shows only groups. A group opens a page with its parts, and the tabs at the top lead from one part to the next. Each person sees only what the role allows. **Make the sidebar small** leaves only the pictures.
 
 ## Where to find it
 
@@ -43,13 +71,16 @@ Another office, for example Protocol, Logistics or Vice Secretary: open **Staff 
 | Change the speed or movement of the banner | Design and banner > Homepage sections |
 | Change or delete the logo, name, motto or colours | Design and banner > Logo and colours |
 | Change the picture and words of the sign-in or registration page | Design and banner > Sign-in page or Registration page |
-| Choose the theme that new visitors see, or the colours of Advent, Lent, Easter and others | Design and banner > Logo and colours |
+| Choose the theme that new visitors see | Theme management |
+| Use the colours of Advent, Lent, Easter and others (in the theme Premium Navy & Gold) | Design and banner > Logo and colours |
 | Correct a French, Kinyarwanda or Kiswahili text | Languages |
 | Hide or show a part of the homepage | Design and banner > Homepage sections |
 | Change phone, email, map or social links | Design and banner > Contact and social links |
 | Change the text of any page | Pages |
 | Undo a mistake, or bring back something deleted | Activity log and undo |
-| Approve a new member and choose a family | Members |
+| Approve a new member and choose a voice | Members |
+| Make a mixed family | Choir families |
+| Put members in a voice or a family | Place members |
 | Change a leader's name, email or role, or give a new password | Staff accounts and roles |
 | Decide what the Secretary, Maestro and others can do | Staff accounts and roles > What each role can do |
 | Add a Gemini or Groq key, choose a model, switch AI on or off | AI settings |
@@ -71,7 +102,7 @@ When you write a new page or change an English text, open **Languages** and tick
 
 The Maestro, and the full-control roles, open **Music learning**:
 
-- **Library > Add material**: sheet music (PDF), practice recordings (MP3 is best), lyrics, exercises, videos and lessons, for all voices or one family. A file can be up to 4 MB. Tick **Give this to members as a lesson** to put it on their list with a due date.
+- **Library > Add material**: sheet music (PDF), practice recordings (MP3 is best), lyrics, exercises, videos and lessons, for all voices or one voice. A file can be up to 4 MB. Tick **Give this to members as a lesson** to put it on their list with a due date.
 - **Quizzes**: write questions, or let AI suggest some and check them. A quiz that members have taken can be hidden, not deleted.
 - **Rehearsal plans**: the plan appears for members at once. The evaluation stays with music leaders until you share it.
 - **Progress of members**: lessons, practice minutes and quiz results. Goals and practice notes stay private.

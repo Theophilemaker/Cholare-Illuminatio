@@ -19,6 +19,7 @@ def user_out(u: User) -> dict:
         "preferred_name": (u.profile.preferred_name if u.profile else "") or u.full_name.split(" ")[0],
         "photo_id": u.photo_id, "account_status": u.account_status, "membership_status": u.membership_status,
         "membership_number": u.membership_number, "joined_on": u.joined_on, "email_verified": bool(u.email_verified_at),
+        "section": {"id": u.section.id, "name": u.section.name} if u.section else None,
         "family": {"id": u.family.id, "name": u.family.name} if u.family else None,
         "roles": [{"code": r.role_code, "name": r.role.name} for r in sorted(u.roles, key=lambda r: r.role.position)],
         "permissions": sorted(permissions_of(u)), "is_full_access": is_full_access(u), "is_leader": is_leader(u),

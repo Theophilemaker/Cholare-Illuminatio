@@ -46,10 +46,11 @@ def annual(year: Year, user: User = Depends(VIEW), db: Session = Depends(get_db)
     count = lambda model, *w: db.scalar(select(func.count()).select_from(model).where(*w))
     during = (E.starts_at >= a, E.starts_at < b, E.status.in_(["published", "archived"]))
     left = count(m.MembershipEvent, m.MembershipEvent.note == "Moved to alumni", m.MembershipEvent.created_at >= a, m.MembershipEvent.created_at < b)
-    fam: dict = {}
-    for name, st, n in db.execute(select(m.ChoirFamily.name, R.status, func.count()).select_from(R).join(E, E.id == R.event_id).join(User, User.id == R.user_id)
-                                  .join(m.ChoirFamily, m.ChoirFamily.id == User.family_id, isouter=True).where(*during).group_by(m.ChoirFamily.name, R.status)):
+    fam, sec = {}, {}
+    for name, voice, st, n in db.execute(select(m.ChoirFamily.name, m.VocalSection.name, R.status, func.count()).select_from(R).join(E, E.id == R.event_id).join(User, User.id == R.user_id)
+                                  .join(m.ChoirFamily, m.ChoirFamily.id == User.family_id, isouter=True).join(m.VocalSection, m.VocalSection.id == User.section_id, isouter=True).where(*during).group_by(m.ChoirFamily.name, m.VocalSection.name, R.status)):
         fam.setdefault(name or "No family", []).append((st, n))
+        sec.setdefault(voice or "No voice", []).append((st, n))
     perms, T, p = permissions_of(user), m.Task, db.get(m.AnnualReport, year)
     names = dict(db.execute(select(User.id, User.full_name)).all())
     out = {"year": year, "now": year == local_now(db).year, "choir": get_group(db, "identity").name, "motto": get_group(db, "identity").motto,
@@ -57,6 +58,7 @@ def annual(year: Year, user: User = Depends(VIEW), db: Session = Depends(get_db)
            "members": {"now": len(active_members(db)), "joined": sum(1 for u in db.scalars(select(User).where(User.membership_status == "approved", User.joined_on.between(d1, d2))) if is_member(u)), "to_alumni": left},
            "activities": dict(db.execute(select(E.kind, func.count()).where(*during).group_by(E.kind)).all()),
            "attendance": marks(db.execute(select(R.status, func.count()).join(E, E.id == R.event_id).where(*during).group_by(R.status)).all()),
+           "sections": [{"name": k, **marks(v)} for k, v in sorted(sec.items())],
            "families": [{"name": k, **marks(v)} for k, v in sorted(fam.items())],
            "leaders": [{"name": x.name, "office": x.role_title} for x in db.scalars(select(m.Leader).where(m.Leader.is_published, func.coalesce(m.Leader.start_date, d1) <= d2, func.coalesce(m.Leader.end_date, d2) >= d1).order_by(m.Leader.position))],
            "work": {"tasks_completed": count(T, T.status == "completed", T.completed_at >= a, T.completed_at < b), "meetings": count(m.Meeting, m.Meeting.status == "held", m.Meeting.starts_at >= a, m.Meeting.starts_at < b), "decisions": count(m.Decision, m.Decision.decided_on.between(d1, d2))},

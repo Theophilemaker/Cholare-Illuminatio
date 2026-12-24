@@ -53,7 +53,7 @@ export function AlumniForm() { const tx = useTx();
       <Trap />
       {T('full_name', tx('Full name'), { autoComplete: 'name', maxLength: 120 }, true)}{T('email', tx('Email address'), { type: 'email', autoComplete: 'email' }, true)}
       {T('phone', tx('Phone number (optional)'), { type: 'tel', autoComplete: 'tel' })}{T('years_active', tx('Years in the choir'), { placeholder: 'e.g. 2016–2020', maxLength: 40 })}
-      <Field label={tx('Choir family')}>{(p) => <select {...p} name="voice_family" className="input"><option value="">{tx('Choose…')}</option>{['Soprano', 'Alto', 'Tenor', 'Bass'].map((x) => <option key={x}>{x}</option>)}</select>}</Field>
+      <Field label={tx('Voice')}>{(p) => <select {...p} name="voice_family" className="input"><option value="">{tx('Choose…')}</option>{['Soprano', 'Alto', 'Tenor', 'Bass'].map((x) => <option key={x}>{x}</option>)}</select>}</Field>
       {T('occupation', tx('Work or studies now'), { maxLength: 160 })}{T('location', tx('City and country'), { maxLength: 120 })}
       <div className="sm:col-span-2"><Field label={tx('Your story (optional)')} error={f.on('story')}>{(p) => <textarea {...p} name="story" rows={4} className="input" maxLength={4000} />}</Field></div>
       <div className="sm:col-span-2">

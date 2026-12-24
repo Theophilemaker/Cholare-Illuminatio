@@ -69,7 +69,7 @@ def options(user: User = Depends(member), db: Session = Depends(get_db)):
     organiser = bool({"tasks.manage", "meetings.manage", "committees.manage"} & perms or chair)
     every = bool({"tasks.manage", "meetings.manage"} & perms)
     C = m.Committee
-    return {"people": [{"id": u.id, "name": u.full_name, "family": u.family.name if u.family else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)] if organiser else [],
+    return {"people": [{"id": u.id, "name": u.full_name, "section": u.section.name if u.section else "", "family": u.family.name if u.family else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)] if organiser else [],
             "committees": [{"id": c.id, "name": c.name, "members": [x.user_id for x in c.members]} for c in db.scalars(select(C).where(C.is_active).order_by(C.name)) if every or c.id in chair],
             "tasks": "tasks.manage" in perms or bool(chair), "meetings": "meetings.manage" in perms or bool(chair),
             "tasks_all": "tasks.manage" in perms, "meetings_all": "meetings.manage" in perms}

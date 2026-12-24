@@ -83,7 +83,8 @@ async function extra(slug: string, q: Record<string, string | undefined>): Promi
     case 'about/history': return <Timeline />;
     case 'about/motto-and-values': return <><h2 className="mb-3 text-2xl">{tx('Our values')}</h2><ul className="font-serif text-xl leading-loose">{site.home.values.map((v) => <li key={v}>{v}</li>)}</ul></>;
     case 'our-choir/leadership': { const l = (await get<LeaderItem[]>('/site/leaders'))!; return l.length ? <Leaders items={l} /> : <Empty>{tx('The leadership team will be presented here soon.')}</Empty>; }
-    case 'our-choir/families': return <Families items={(await get<Family[]>('/site/families'))!} />;
+    case 'our-choir/voices': return <><Families items={(await get<Family[]>('/site/sections'))!} /><p className="mt-8"><Link href="/our-choir/families" className="link">{tx('Meet our mixed families')}</Link></p></>;
+    case 'our-choir/families': { const f = (await get<Family[]>('/site/families'))!; return <>{f.length ? <Families items={f} /> : <Empty>{tx('Our families will be presented here soon.')}</Empty>}<p className="mt-8">{tx('A family has members of every voice.')} <Link href="/our-choir/voices" className="link">{tx('Meet the four voices')}</Link></p></>; }
     case 'our-choir/membership': return <Link href="/register" className="btn-gold">{tx('Join Our Choir')}</Link>;
     case 'activities/rehearsals': return <Events kind="rehearsal" tz={tz} empty="No open rehearsals are planned. Members see all rehearsals in their dashboard." />;
     case 'activities/events': return <Events tz={tz} empty="New dates will appear here as soon as they are confirmed." />;

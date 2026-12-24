@@ -14,6 +14,7 @@ from ...core.db import get_db
 from ...core.deps import audit, current_user, jsonable, now, permissions_of
 from ...models import User
 from ...services import automation
+from ...services.groups import sync_leaders
 from ...services.notify import active_members, alumni_users, notify
 from ...services.site import local_now, media_by_id
 
@@ -41,6 +42,7 @@ RESOURCES: dict[str, Resource] = {
     "songs": Resource(m.Song, sc.SongIn, "music.manage", "title", [m.Song.title], [m.Song.title, m.Song.composer]),
     "videos": Resource(m.Video, sc.VideoIn, "music.manage", "title", [m.Video.created_at.desc()], [m.Video.title]),
     "events": Resource(m.Event, sc.EventIn, "events.manage", "title", [m.Event.starts_at.desc()], [m.Event.title]),
+    "sections": Resource(m.VocalSection, sc.FamilyIn, "sections.manage", "name", [m.VocalSection.position], [m.VocalSection.name]),
     "families": Resource(m.ChoirFamily, sc.FamilyIn, "families.manage", "name", [m.ChoirFamily.position], [m.ChoirFamily.name]),
     "greetings": Resource(m.GreetingTemplate, sc.GreetingIn, "birthdays.manage", "style", [m.GreetingTemplate.style], []),
     "alumni": Resource(m.AlumniProfile, sc.AlumniIn, "alumni.manage", "full_name", [m.AlumniProfile.created_at.desc()],
@@ -89,22 +91,31 @@ def tell_members(db: Session, name: str, obj, old: dict | None) -> None:
         moved = old and was == "published" == obj.status and (jsonable(obj)["starts_at"], obj.venue) != (old["starts_at"], old["venue"])
         if moved and obj.starts_at > now() and automation.enabled(db, "event_changes"):
             when = obj.starts_at.astimezone(local_now(db).tzinfo).strftime("%A %d %B, %H:%M")
-            n = notify(db, active_members(db, obj.family_id), f"Changed: {obj.title}", f"{when}. {obj.venue}", "/dashboard/events")
+            n = notify(db, active_members(db, obj.family_id, obj.section_id), f"Changed: {obj.title}", f"{when}. {obj.venue}", "/dashboard/events")
             automation.log_event(db, "event_changes", {"title": obj.title, "notices": n})
             return
         if obj.status == was or obj.status not in ("published", "cancelled") or (obj.status == "cancelled" and was != "published"):
             return
         when = obj.starts_at.astimezone(local_now(db).tzinfo).strftime("%A %d %B, %H:%M")
         title = f"Cancelled: {obj.title}" if obj.status == "cancelled" else f"New {obj.kind}: {obj.title}"
-        notify(db, active_members(db, obj.family_id), title, f"{when}. {obj.venue}", "/dashboard/events")
+        notify(db, active_members(db, obj.family_id, obj.section_id), title, f"{when}. {obj.venue}", "/dashboard/events")
     if name == "news" and obj.kind == "announcement" and obj.is_published and not (old and old["is_published"]):
         notify(db, alumni_users(db) if obj.audience == "alumni" else active_members(db), obj.title, obj.summary, f"/news/{obj.slug}")
+
+
+def follow_leaders(db: Session, name: str, obj, before: dict) -> None:
+    kind = {"sections": "section", "families": "family"}.get(name)
+    if kind:
+        old = [UUID(before[k]) for k in ("leader_id", "assistant_id") if before.get(k)]
+        sync_leaders(db, kind, [*old, *((obj.leader_id, obj.assistant_id) if obj else ())])
 
 
 @router.get("/{name}")
 def list_items(q: str = "", page: int = 1, size: int = 50, r: Resource = Depends(resource), db: Session = Depends(get_db)):
     size, page = min(max(size, 1), 100), max(page, 1)
     query = select(r.model)
+    if r.model is m.Event:  # proposals and private visits belong to the page of the social activities
+        query = query.where(m.Event.status.in_(["draft", "published", "cancelled", "archived"]))
     if q and r.search:
         query = query.where(or_(*[c.icontains(q, autoescape=True) for c in r.search]))
     total = db.scalar(select(func.count()).select_from(query.subquery()))
@@ -118,6 +129,7 @@ def create(name: str, request: Request, data: dict = Body(), r: Resource = Depen
     obj = r.model(**parse(r, data))
     db.add(obj)
     save(db)
+    follow_leaders(db, name, obj, {})
     tell_members(db, name, obj, None)
     audit(db, user, "content.created", name, obj.id, str(getattr(obj, r.label)), after=jsonable(obj), request=request)
     db.commit()
@@ -130,10 +142,13 @@ def update(name: str, item_id: UUID, request: Request, data: dict = Body(), r: R
     obj = db.get(r.model, item_id)
     if not obj:
         raise HTTPException(404, "This record no longer exists.")
+    if name == "events" and obj.status in ("proposed", "declined", "private"):
+        raise HTTPException(404, "This record no longer exists.")
     before = jsonable(obj)
     for k, v in parse(r, data).items():
         setattr(obj, k, v)
     save(db)
+    follow_leaders(db, name, obj, before)
     tell_members(db, name, obj, before)
     audit(db, user, "content.updated", name, obj.id, str(getattr(obj, r.label)), before=before, after=jsonable(obj), request=request)
     db.commit()
@@ -148,10 +163,16 @@ def remove(name: str, item_id: UUID, request: Request, r: Resource = Depends(res
         raise HTTPException(404, "This record no longer exists.")
     if name == "events" and db.scalar(select(m.AttendanceRecord.id).where(m.AttendanceRecord.event_id == obj.id).limit(1)):
         raise HTTPException(409, "This activity has attendance records. Archive it instead, so the history is kept.")
+    if name == "events" and obj.status in ("proposed", "declined", "private"):
+        raise HTTPException(404, "This record no longer exists.")
+    if name == "sections" and db.scalar(select(User.id).where(User.section_id == obj.id).limit(1)):
+        raise HTTPException(409, "This voice still has members. Move them to another voice first.")
     if name == "families" and db.scalar(select(User.id).where(User.family_id == obj.id).limit(1)):
         raise HTTPException(409, "This family still has members. Move them to another family first.")
     before = jsonable(obj)
     db.delete(obj)
+    db.flush()
+    follow_leaders(db, name, None, before)
     audit(db, user, "content.deleted", name, item_id, str(before[r.label]), before=before, request=request)
     db.commit()
     return {"ok": True}

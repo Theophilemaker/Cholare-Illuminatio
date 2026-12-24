@@ -58,13 +58,27 @@ class UserRole(Base):
 
 
 # ---------------------------------------------------------------- people
+class VocalSection(Base, Stamped):
+    """The musical structure: Soprano, Alto, Tenor, Bass. Each voice has its own leader."""
+    __tablename__ = "vocal_sections"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    leader_id: Mapped[uuid.UUID | None] = fk("users.id", use_alter=True)
+    assistant_id: Mapped[uuid.UUID | None] = fk("users.id", use_alter=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
 class ChoirFamily(Base, Stamped):
+    """The social structure: a mixed group with members of every voice, made by Suivi des membres."""
     __tablename__ = "choir_families"
     id: Mapped[uuid.UUID] = pk()
     name: Mapped[str] = mapped_column(String(60), unique=True)
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
     leader_id: Mapped[uuid.UUID | None] = fk("users.id", use_alter=True)
+    assistant_id: Mapped[uuid.UUID | None] = fk("users.id", use_alter=True)
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
@@ -83,7 +97,8 @@ class User(Base, Stamped):
     membership_status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending", index=True)
     membership_number: Mapped[str | None] = mapped_column(String(30), unique=True)
     joined_on: Mapped[date | None] = mapped_column(Date)
-    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id", index=True)
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id", index=True)  # the voice: chosen by the Director of Music
+    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id", index=True)  # the mixed family: chosen by Suivi des membres
     photo_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
     totp_secret_enc: Mapped[str | None] = mapped_column(Text)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
@@ -96,6 +111,7 @@ class User(Base, Stamped):
     terms_accepted_at: Mapped[datetime | None] = ts()
     roles: Mapped[list[UserRole]] = relationship(cascade="all, delete-orphan", lazy="selectin")
     profile: Mapped[MemberProfile | None] = relationship(cascade="all, delete-orphan", lazy="selectin", uselist=False)
+    section: Mapped[VocalSection | None] = relationship(foreign_keys=[section_id], lazy="selectin")
     family: Mapped[ChoirFamily | None] = relationship(foreign_keys=[family_id], lazy="selectin")
     __table_args__ = (
         CheckConstraint("account_status in ('active','suspended','deactivated')", name="ck_users_account_status"),
@@ -346,6 +362,7 @@ class PrivateVideo(Base, Stamped):
     category: Mapped[str] = mapped_column(String(40), default="rehearsal", server_default="rehearsal")
     recorded_on: Mapped[date | None] = mapped_column(Date)
     audience: Mapped[str] = mapped_column(String(10), default="members", server_default="members")
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id")
     family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
     people_ids: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     file_key: Mapped[str] = mapped_column(String(200))
@@ -353,7 +370,7 @@ class PrivateVideo(Base, Stamped):
     file_size: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(10), default="uploading", server_default="uploading")
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
-    __table_args__ = (CheckConstraint("audience in ('members','family','leaders','people')", name="ck_private_videos_audience"), CheckConstraint("status in ('uploading','ready')", name="ck_private_videos_status"))
+    __table_args__ = (CheckConstraint("audience in ('members','section','family','leaders','people')", name="ck_private_videos_audience"), CheckConstraint("status in ('uploading','ready')", name="ck_private_videos_status"))
 
 
 class Leader(Base, Stamped):
@@ -383,14 +400,22 @@ class Event(Base, Stamped):
     ends_at: Mapped[datetime | None] = ts()
     venue: Mapped[str] = mapped_column(String(200), default="", server_default="")
     audience: Mapped[str] = mapped_column(String(20), default="public", server_default="public")  # public|members
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id")
     family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
     image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
     status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
     registration_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     capacity: Mapped[int | None] = mapped_column(Integer)
     checklist: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{id, label, user_id, done}]
+    # Social activities (family gatherings, celebrations, visits) use the same table, calendar and attendance.
+    category: Mapped[str] = mapped_column(String(60), default="", server_default="", index=True)  # empty = not a social activity
+    coordinator_id: Mapped[uuid.UUID | None] = fk("users.id")
+    proposed_by: Mapped[uuid.UUID | None] = fk("users.id")
+    budget: Mapped[int | None] = mapped_column(Integer)  # Rwandan francs, an estimate
+    decision_note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    outcome: Mapped[str] = mapped_column(Text, default="", server_default="")
     __table_args__ = (
-        CheckConstraint("status in ('draft','published','cancelled','archived')", name="ck_events_status"),
+        CheckConstraint("status in ('draft','published','cancelled','archived','proposed','declined','private')", name="ck_events_status"),
         CheckConstraint("ends_at is null or ends_at >= starts_at", name="ck_events_times"),
     )
 
@@ -786,9 +811,9 @@ class MusicResource(Base, Stamped):
     topic: Mapped[str] = mapped_column(String(20), default="song", server_default="song")
     level: Mapped[str] = mapped_column(String(10), default="easy", server_default="easy")
     song_id: Mapped[uuid.UUID | None] = fk("songs.id", index=True)
-    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id", index=True)  # empty = for every voice
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id", index=True)  # empty = for every voice
     youtube_id: Mapped[str] = mapped_column(String(20), default="", server_default="")
-    is_assigned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # everyone in the family should complete it
+    is_assigned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # everyone in the voice should complete it
     due_on: Mapped[date | None] = mapped_column(Date)
     rights_note: Mapped[str] = mapped_column(String(300), default="", server_default="")
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
@@ -853,7 +878,7 @@ class Quiz(Base, Stamped):
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     category: Mapped[str] = mapped_column(String(20), default="theory", server_default="theory")
     level: Mapped[str] = mapped_column(String(10), default="easy", server_default="easy")
-    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id")
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     questions: Mapped[list[QuizQuestion]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="QuizQuestion.position")
@@ -890,7 +915,7 @@ class RehearsalItem(Base):
     minutes: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(String(200))
     song_id: Mapped[uuid.UUID | None] = fk("songs.id")
-    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id")
     instructions: Mapped[str] = mapped_column(String(1000), default="", server_default="")
 
 
@@ -1162,6 +1187,7 @@ class Poll(Base, Stamped):
     id: Mapped[uuid.UUID] = pk()
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id")
     family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
     is_anonymous: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     results: Mapped[str] = mapped_column(String(10), default="closed", server_default="closed")
@@ -1319,3 +1345,68 @@ class AuditLog(Base):
     after: Mapped[dict | None] = mapped_column(JSONB)
     ip: Mapped[str] = mapped_column(String(60), default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+# ---------------------------------------------------------------- voices and families
+class GroupPost(Base):
+    """An official announcement of a leader to one voice or one family. Nobody can answer here: CIMS has no chat."""
+    __tablename__ = "group_posts"
+    id: Mapped[uuid.UUID] = pk()
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id", "CASCADE", index=True)
+    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id", "CASCADE", index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("(section_id is null) <> (family_id is null)", name="ck_group_posts_one"),)
+
+
+class GroupMove(Base):
+    """Every change of voice or family. The names stay, also when the group is deleted later."""
+    __tablename__ = "group_moves"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    from_name: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    to_name: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    by_id: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("kind in ('section','family')", name="ck_group_moves_kind"),)
+
+
+class AttendanceRequest(Base):
+    """A member asks to correct the own attendance. A leader decides, and the member cannot change the record alone."""
+    __tablename__ = "attendance_requests"
+    id: Mapped[uuid.UUID] = pk()
+    event_id: Mapped[uuid.UUID] = fk("events.id", "CASCADE", False)
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False)
+    wanted: Mapped[str] = mapped_column(String(10))
+    note: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (UniqueConstraint("event_id", "user_id"), CheckConstraint("wanted in ('present','late','excused')", name="ck_attendance_requests_wanted"),
+                      CheckConstraint("status in ('waiting','accepted','declined')", name="ck_attendance_requests_status"))
+
+
+# ---------------------------------------------------------------- appearance
+class Theme(Base, Stamped):
+    __tablename__ = "themes"
+    code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    description: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    category: Mapped[str] = mapped_column(String(20))
+    light: Mapped[dict] = mapped_column(JSONB)
+    dark: Mapped[dict] = mapped_column(JSONB)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    is_builtin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class UserPreference(Base):
+    """How one person wants to see CIMS. It follows the person to every device."""
+    __tablename__ = "user_preferences"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    look: Mapped[dict] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

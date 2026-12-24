@@ -9,7 +9,7 @@ import { get, getSite, getTx } from '@/lib/server';
 import type { EventItem, Family, LeaderItem, Media, NewsItem, Slide, VideoItem } from '@/lib/types';
 
 const ICONS: Record<string, LucideIcon> = { music: Music, users: Users, heart: HeartHandshake, trophy: Trophy, book: BookOpen, calendar: CalendarDays, star: Star, mic: Mic, church: Church, sparkles: Sparkles };
-type Home = { slides: Slide[]; events: EventItem[]; news: NewsItem[]; families: Family[]; leaders: LeaderItem[]; gallery: Media[]; videos: VideoItem[] };
+type Home = { slides: Slide[]; events: EventItem[]; news: NewsItem[]; sections: Family[]; families: Family[]; leaders: LeaderItem[]; gallery: Media[]; videos: VideoItem[] };
 
 export default async function HomePage() { const tx = await getTx();
   const [site, d, jar] = [await getSite(), (await get<Home>('/site/home'))!, await cookies()];
@@ -34,7 +34,8 @@ export default async function HomePage() { const tx = await getTx();
     {h.show_intro && <section className="border-y border-line bg-card"><div className="wrap grid items-center gap-8 py-16 lg:grid-cols-[1.3fr_1fr] lg:gap-16">
       <div><h2 className="text-[clamp(2rem,3.4vw,3rem)] leading-tight">{h.intro_title}</h2><p className="mt-4 max-w-[60ch] text-lg leading-relaxed">{h.intro_text}</p><Link href="/about/our-story" className="btn-gold mt-6">{t('story')}<ArrowRight size={18} aria-hidden /></Link></div>
       {h.values.length > 0 && <ul className="border-l-4 border-gold pl-7 font-serif text-2xl leading-relaxed text-heading">{h.values.map((v) => <li key={v}>{v}</li>)}</ul>}</div></section>}
-    {h.show_families && d.families.length > 0 && <section className="wrap py-16"><Head title={t('families')} href="/our-choir/families" /><Families items={d.families} /></section>}
+    {h.show_families && d.sections.length > 0 && <section className="wrap py-16"><Head title={t('voices')} href="/our-choir/voices" /><Families items={d.sections} /></section>}
+    {h.show_families && d.families.length > 0 && <section className="wrap pb-16"><Head title={t('families')} href="/our-choir/families" /><Families items={d.families} /></section>}
     {h.show_leadership && d.leaders.length > 0 && <section className="wrap pb-16"><Head title={t('leadership')} href="/our-choir/leadership" /><Leaders items={d.leaders.slice(0, 4)} /></section>}
     {h.show_gallery && d.gallery.length > 0 && <section className="wrap pb-16"><Head title={t('gallery')} href="/media/gallery" /><Gallery items={d.gallery} /></section>}
     {h.show_videos && d.videos.length > 0 && <section className="wrap pb-16"><Head title={t('videos')} href="/media/videos" /><Videos items={d.videos} /></section>}

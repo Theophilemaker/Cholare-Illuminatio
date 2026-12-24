@@ -38,7 +38,14 @@ class Identity(In):
     logo_id: UUID | None = None
     navy: Color = "#071C46"
     gold: Color = "#F5B51B"
-    default_theme: Literal["light", "dark", "candle", "contrast", "auto"] = "light"
+    default_theme: S(40) = "navy-gold"  # code of a theme; it is chosen under Themes
+    default_mode: Literal["light", "dark", "system"] = "light"
+
+    @field_validator("default_theme", mode="before")
+    @classmethod
+    def older(cls, v):
+        """An undo can bring back a choice from before the ten themes."""
+        return "navy-gold" if v in ("light", "dark", "contrast", "auto") else "elegant-ivory" if v == "candle" else v
 
 
 class LoginPage(In):
@@ -80,7 +87,7 @@ class Home(In):
     notice_url: Url = ""
     intro_title: S(120) = "Voices raised together in faith"
     intro_text: S(1200) = ("Chorale Illuminatio brings together students, graduates and friends who love to sing. We rehearse, learn and serve "
-                           "as one choir of four families: Soprano, Alto, Tenor and Bass.")
+                           "as one choir: four voices in music, and mixed families in daily life.")
     mission: S(400) = "To glorify God through choral music, build a united community, and inspire others with our song."
     vision: S(400) = "A vibrant, united and inspiring choir for a better world."
     values: list[S(80, True)] = Field(default=["Faith", "Unity", "Musical excellence", "Service", "Love"], max_length=10)
@@ -296,7 +303,14 @@ class FamilyIn(In):
     description: S(2000) = ""
     image_id: UUID | None = None
     leader_id: UUID | None = None
+    assistant_id: UUID | None = None
     position: int = Field(default=0, ge=0, le=999)
+
+    @model_validator(mode="after")
+    def two_people(self):
+        if self.leader_id and self.leader_id == self.assistant_id:
+            raise ValueError("Choose two different people as leader and assistant")
+        return self
 
 
 class GreetingIn(In):
@@ -314,6 +328,7 @@ class EventIn(In):
     ends_at: datetime | None = None
     venue: S(200) = ""
     audience: Literal["public", "members"] = "public"
+    section_id: UUID | None = None
     family_id: UUID | None = None
     image_id: UUID | None = None
     status: Literal["draft", "published", "cancelled", "archived"] = "draft"
@@ -324,6 +339,8 @@ class EventIn(In):
     def times(self):
         if self.starts_at.tzinfo is None or (self.ends_at and self.ends_at.tzinfo is None):
             raise ValueError("Times need a time zone")
+        if self.section_id and self.family_id:
+            raise ValueError("Choose a voice or a family, not both")
         if self.ends_at and self.ends_at < self.starts_at:
             raise ValueError("The end time must be after the start time")
         return self

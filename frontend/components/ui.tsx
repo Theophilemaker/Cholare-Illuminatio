@@ -32,7 +32,7 @@ export function Logo({ onDark = false, big = false }: { onDark?: boolean; big?: 
   const { identity: i } = useSite().site;
   const [first, ...rest] = i.name.split(' ');
   return (
-    <span className="flex items-center gap-3">
+    <span className="flex items-center gap-3" style={onDark ? { '--gold': i.gold } as React.CSSProperties : undefined /* the official gold, in every theme */}>
       {i.logo ? <Pic media={i.logo} alt="" sizes="160px" eager className={`${big ? 'h-24' : 'h-16'} w-auto max-w-36 object-contain`} /> : <img src="/brand/logo-mark.svg" alt="" width={46} height={64} className={big ? 'h-28 w-auto' : 'h-16 w-auto'} />}
       <span className="block">
         <span className={`block font-serif leading-[1.05] tracking-wide uppercase ${big ? 'text-[clamp(1.5rem,8vw,1.875rem)] sm:text-4xl' : 'text-xl'} ${onDark ? 'text-white' : 'text-heading'}`}>{first}{rest.length > 0 && <><br />{rest.join(' ')}</>}</span>
@@ -74,7 +74,7 @@ export function Check({ label, checked, onChange, error, required, disabled }: {
   const tx = useTx();
   return (
     <div>
-      <label className={`flex min-h-9 items-start gap-3 py-1.5 ${disabled ? 'opacity-60' : ''}`}><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--navy)]" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={!!error} required={required} disabled={disabled} /><span className="text-[.9375rem]">{typeof label === 'string' ? tx(label) : label}</span></label>
+      <label className={`flex min-h-9 items-start gap-3 py-1.5 ${disabled ? 'opacity-60' : ''}`}><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--link)]" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={!!error} required={required} disabled={disabled} /><span className="text-[.9375rem]">{typeof label === 'string' ? tx(label) : label}</span></label>
       {error && <p className="text-sm font-medium text-bad">{tx(error)}</p>}
     </div>
   );

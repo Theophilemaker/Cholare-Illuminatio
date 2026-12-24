@@ -5,7 +5,7 @@ export const NAV: NavItem[] = [
   { key: 'about', href: '/about/our-story', children: [
     { key: 'story', href: '/about/our-story' }, { key: 'mission', href: '/about/mission-and-vision' }, { key: 'history', href: '/about/history' }, { key: 'values', href: '/about/motto-and-values' }] },
   { key: 'choir', href: '/our-choir/leadership', children: [
-    { key: 'leadership', href: '/our-choir/leadership' }, { key: 'families', href: '/our-choir/families' }, { key: 'membership', href: '/our-choir/membership' }, { key: 'join', href: '/join' }] },
+    { key: 'leadership', href: '/our-choir/leadership' }, { key: 'voices', href: '/our-choir/voices' }, { key: 'families', href: '/our-choir/families' }, { key: 'membership', href: '/our-choir/membership' }, { key: 'join', href: '/join' }] },
   { key: 'activities', href: '/activities/events', children: [
     { key: 'rehearsals', href: '/activities/rehearsals' }, { key: 'events', href: '/activities/events' }, { key: 'performances', href: '/activities/performances' }, { key: 'calendar', href: '/activities/calendar' }] },
   { key: 'music', href: '/music/repertoire', children: [

@@ -8,18 +8,18 @@ PDF = b"%PDF-1.4\n" + b"x" * 5000
 
 
 def fam(c):
-    return {f["name"]: f["id"] for f in c.get("/api/site/families").json()}
+    return {f["name"]: f["id"] for f in c.get("/api/site/sections").json()}
 
 
 def test_library_files_and_rights():
     t, b, s = staff("maestro"), staff("bass"), staff("secretary")
     mk = lambda **k: t.post("/api/music/resources", json={"kind": "sheet", "title": "Kyrie, bass line", **k})
     assert s.post("/api/music/resources", json={"kind": "sheet", "title": "x y"}).status_code == 403
-    r = mk(family_id=fam(t)["Bass"], is_assigned=True, due_on=day(-1)).json()["id"]
+    r = mk(section_id=fam(t)["Bass"], is_assigned=True, due_on=day(-1)).json()["id"]
     assert b.get(f"/api/music/resources/{r}").status_code == 404  # a draft is hidden
     up = lambda c, d, n="a.pdf": c.put(f"/api/music/resources/{r}/file", files={"file": (n, d, "application/pdf")}).status_code
     assert up(b, PDF) in (403, 404) and up(t, b"<html>", "x.pdf") == 422 and up(t, b"MZ" + b"0" * 99, "x.mp3") == 422 and up(t, PDF[:5] + b"0" * (4 * 1024 * 1024)) == 413 and up(t, PDF, "../../Kyrie <b>.pdf") == 200
-    t.put(f"/api/music/resources/{r}", json={"kind": "sheet", "title": "Kyrie, bass line", "family_id": fam(t)["Bass"], "is_assigned": True, "due_on": day(-1), "is_published": True})
+    t.put(f"/api/music/resources/{r}", json={"kind": "sheet", "title": "Kyrie, bass line", "section_id": fam(t)["Bass"], "is_assigned": True, "due_on": day(-1), "is_published": True})
     assert any("New lesson" in n["title"] for n in b.get("/api/notifications").json()["items"])
     assert client().get(f"/api/music/resources/{r}/file").status_code == 401
     f = b.get(f"/api/music/resources/{r}/file")
@@ -31,8 +31,8 @@ def test_library_files_and_rights():
     assert lesson()["late"]
     b.post(f"/api/music/resources/{r}/done", json={"done": True})
     assert lesson()["done"] and not lesson()["late"]
-    row = next(x for x in t.get("/api/music/progress").json() if x["name"] == "Bass Family Leader")
-    assert row["done"] == 1 and b.get("/api/music/progress").status_code == 403
+    row = next(x for x in t.get("/api/music/progress").json() if x["name"] == "Bass Vocal Leader")
+    assert row["done"] == 1 and {x["section"] for x in b.get("/api/music/progress").json()} == {"Bass"} and staff("secretary").get("/api/music/progress").status_code == 403
     assert t.delete(f"/api/music/resources/{r}").status_code == 200 and b.get(f"/api/music/resources/{r}/file").status_code == 404
 
 
@@ -76,7 +76,7 @@ def test_rehearsal_plan_and_private_review():
     assert [i["song"] for i in d["items"]] == [None, "Gloria"] and d["review"]["objectives"] == "Clean entries" and d["review"]["to_improve"] == ""
     t.put(f"/api/music/rehearsals/{ev}", json={**plan, "share_review": True})
     assert b.get(f"/api/music/rehearsals/{ev}").json()["review"]["to_improve"] == "Basses drag"
-    t.post("/api/music/feedback", json={"user_id": ids(staff("secretary"))["Bass Family Leader"], "text": "Lovely low notes."})
+    t.post("/api/music/feedback", json={"user_id": ids(staff("secretary"))["Bass Vocal Leader"], "text": "Lovely low notes."})
     assert b.get("/api/music/overview").json()["feedback"][0]["text"] == "Lovely low notes." and staff("alto").get("/api/music/overview").json()["feedback"] == []
 
 

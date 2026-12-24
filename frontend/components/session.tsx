@@ -1,8 +1,9 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import type { User } from '@/lib/types';
+import { useLook } from './theme';
 import { Field, Notice, PasswordInput, useTx } from './ui';
 
 type S = { user: User; reload: () => Promise<void>; can: (p: string) => boolean };
@@ -10,11 +11,11 @@ const Ctx = createContext<S | null>(null);
 export const useUser = () => useContext(Ctx)!;
 
 export function SessionGate({ children, passwordScreen }: { children: ReactNode; passwordScreen: ReactNode }) { const tx = useTx();
-  const path = usePathname();
+  const path = usePathname(); const { adopt } = useLook();
   const [user, setUser] = useState<User | null>(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(''); const first = useRef(true);
   const reload = useCallback(async () => {
-    try { const d = await api('/auth/me'); if (d.user) { setUser(d.user); setErr(''); } else location.assign('/login?next=' + encodeURIComponent(path)); }
+    try { const d = await api('/auth/me'); if (d.user) { if (first.current) { first.current = false; adopt(d.look, true); } setUser(d.user); setErr(''); } else { adopt(null, false); location.assign('/login?next=' + encodeURIComponent(path)); } }
     catch (e) { setErr((e as ApiError).message); }
   }, []); // eslint-disable-line
   useEffect(() => { reload(); }, [reload]);

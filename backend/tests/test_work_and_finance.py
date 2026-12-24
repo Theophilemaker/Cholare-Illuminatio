@@ -15,7 +15,7 @@ def day(n=0):
 def test_committee_chair_leads_only_own_committee():
     s, chair, other = staff("secretary"), staff("tenor"), staff("bass")
     p = ids(s)
-    T, B = p["Tenor Family Leader"], p["Bass Family Leader"]
+    T, B = p["Tenor Vocal Leader"], p["Bass Vocal Leader"]
     r = s.post("/api/committees", json={"name": "Liturgy", "chair_id": T, "member_ids": [B]})
     assert r.status_code == 201 and set(r.json()["member_ids"]) == {T, B}  # the chair is always a member
     liturgy = r.json()["id"]
@@ -43,8 +43,8 @@ def test_committee_chair_leads_only_own_committee():
 
 def test_task_reminders_are_sent_once():
     s, b = staff("secretary"), staff("bass")
-    s.post("/api/tasks", json={"title": "Print programmes", "assignee_ids": [ids(s)["Bass Family Leader"]], "due_on": day(1)})
-    s.post("/api/tasks", json={"title": "Late job", "assignee_ids": [ids(s)["Bass Family Leader"]], "due_on": day(-1)})
+    s.post("/api/tasks", json={"title": "Print programmes", "assignee_ids": [ids(s)["Bass Vocal Leader"]], "due_on": day(1)})
+    s.post("/api/tasks", json={"title": "Late job", "assignee_ids": [ids(s)["Bass Vocal Leader"]], "due_on": day(-1)})
     assert b.get("/api/tasks?status=overdue").json()["items"][0]["title"] == "Late job"
     for _ in range(2):
         assert s.post("/api/admin/jobs/daily").json()["status"] == "ok"
@@ -55,7 +55,7 @@ def test_task_reminders_are_sent_once():
 def test_minutes_need_a_second_person():
     s, v, b = staff("secretary"), staff("vicepresident"), staff("bass")
     p = ids(s)
-    B = p["Bass Family Leader"]
+    B = p["Bass Vocal Leader"]
     r = s.post("/api/meetings", json={"title": "Planning", "starts_at": day() + "T18:00:00+02:00", "people_ids": [B, p["Secretary"]], "agenda": "1. Concert"})
     assert r.status_code == 201
     mid = r.json()["id"]
@@ -125,14 +125,14 @@ def test_receipts_are_private():
 
 def test_replies_to_events(capsys):
     e, b = staff("maestro"), staff("bass")
-    fams = {f["name"]: f["id"] for f in b.get("/api/site/families").json()}
+    fams = {f["name"]: f["id"] for f in b.get("/api/site/sections").json()}
     mk = lambda **k: e.post("/api/admin/content/events", json={"title": "Practice", "starts_at": day(3) + "T18:00:00+02:00", "status": "published", "audience": "members", **k}).json()["id"]
-    ev, alto = mk(), mk(family_id=fams["Alto"])
+    ev, alto = mk(), mk(section_id=fams["Alto"])
     assert b.put(f"/api/member/events/{ev}/reply", json={"answer": "no", "note": "Exam"}).status_code == 200
     assert b.put(f"/api/member/events/{ev}/reply", json={"answer": "yes"}).status_code == 200
     assert b.put(f"/api/member/events/{alto}/reply", json={"answer": "yes"}).status_code == 404
     got = e.get(f"/api/admin/events/{ev}/people").json()["replies"]
-    assert [(x["name"], x["answer"]) for x in got] == [("Bass Family Leader", "yes")]
+    assert [(x["name"], x["answer"]) for x in got] == [("Bass Vocal Leader", "yes")]
     assert b.get(f"/api/admin/events/{ev}/people").status_code == 403
 
 

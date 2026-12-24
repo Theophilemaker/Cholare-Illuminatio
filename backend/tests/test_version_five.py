@@ -54,7 +54,7 @@ def test_member_becomes_alumni_and_loses_member_rights():
     s, p = staff("secretary"), staff("president")
     b = staff("bass")
     who = ids(s)
-    assert s.post(f"/api/admin/members/{who['Bass Family Leader']}/to-alumni").status_code == 409  # still a leader
+    assert s.post(f"/api/admin/members/{who['Bass Vocal Leader']}/to-alumni").status_code == 409  # still a leader
     pw = p.post("/api/admin/users", json={"full_name": "Paul Mugisha", "email": "paul@example.com", "roles": []}).json()
     u = pw["user"]["id"]
     c = client()
@@ -82,7 +82,7 @@ def test_mentorship_needs_three_yeses():
     mine = b.get("/api/mentorship").json()["mine"][0]
     assert mine["contact"] is None and mine["mentor"] is None and a.get("/api/mentorship").json()["mentoring"][0]["contact"] is None
     assert act(a, "refuse", note="Too busy") == 200 and act(s, "propose", mentor_id=mentor["id"]) == 200 and act(a, "accept") == 200
-    assert b.get("/api/mentorship").json()["mine"][0]["contact"]["email"] == "diane@example.com" and a.get("/api/mentorship").json()["mentoring"][0]["contact"]["name"] == "Bass Family Leader"
+    assert b.get("/api/mentorship").json()["mine"][0]["contact"]["email"] == "diane@example.com" and a.get("/api/mentorship").json()["mentoring"][0]["contact"]["name"] == "Bass Vocal Leader"
     assert act(b, "end") == 200 and b.get("/api/mentorship").json()["mine"][0]["contact"] is None
 
 
@@ -118,7 +118,7 @@ def test_history_needs_a_source():
 def test_certificates_can_be_checked_and_withdrawn():
     v, b, a = staff("vicepresident"), staff("bass"), staff("alto")
     who = ids(v)
-    body = {"user_ids": [who["Bass Family Leader"]], "guests": ["Guest Singer", "Guest Singer"], "kind": "service", "title": "Certificate of Service", "body": "served the choir.", "signers": [{"name": "Jean", "office": "President"}], "issued_on": day()}
+    body = {"user_ids": [who["Bass Vocal Leader"]], "guests": ["Guest Singer", "Guest Singer"], "kind": "service", "title": "Certificate of Service", "body": "served the choir.", "signers": [{"name": "Jean", "office": "President"}], "issued_on": day()}
     go = lambda c, **k: c.post("/api/certificates", json={**body, **k})
     assert go(b).status_code == 403 and go(staff("secretary")).status_code == 403 and go(v, user_ids=[who["Vice President"]]).status_code == 403 and go(v, user_ids=[], guests=[]).status_code == 422 and go(v, issued_on=day(1)).status_code == 422
     made = go(v).json()["ids"]
@@ -129,7 +129,7 @@ def test_certificates_can_be_checked_and_withdrawn():
     assert c["qr"].startswith("data:image/svg") and a.get(f"/api/certificates/{c['id']}").status_code == 404
     check = lambda code: client().get(f"/api/site/certificate/{code}").json()
     ok = check(c["code"].lower())
-    assert ok["valid"] and ok["holder"] == "Bass Family Leader" and "user_id" not in ok and check("AAAAAAAAAAAA") == {"found": False}
+    assert ok["valid"] and ok["holder"] == "Bass Vocal Leader" and "user_id" not in ok and check("AAAAAAAAAAAA") == {"found": False}
     n = [x["number"] for x in v.get("/api/certificates").json()["issued"]]
     assert len(set(n)) == 2 and all(x.startswith("CERT-") for x in n)
     assert b.post(f"/api/certificates/{c['id']}/withdraw", json={"reason": "wrong"}).status_code == 403 and v.post(f"/api/certificates/{c['id']}/withdraw", json={"reason": "Wrong name"}).status_code == 200

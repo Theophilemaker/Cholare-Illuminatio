@@ -5,14 +5,16 @@ PERMISSIONS: dict[str, str] = {
     "news.manage": "Write news, announcements, questions and answers, and the leadership page",
     "media.manage": "Upload, edit and delete pictures",
     "events.manage": "Create and edit rehearsals and events",
-    "attendance.manage": "Record attendance for every family",
+    "attendance.manage": "Record attendance for every voice and family",
     "music.manage": "Manage songs and videos",
     "music.teach": "Prepare lessons, quizzes and rehearsal plans, and give feedback",
     "translations.manage": "Write and correct translations",
     "members.view": "See members and applicants",
-    "members.manage": "Approve members, assign families and suspend accounts",
+    "members.manage": "Approve members, assign their voice and suspend accounts",
     "members.follow": "Follow up members: see who is often absent and note each contact",
-    "families.manage": "Edit choir families and their leaders",
+    "sections.manage": "Lead the four voices: choose their leaders and place members in a voice",
+    "families.manage": "Make the mixed choir families, choose their leaders and place or move members",
+    "social.manage": "Plan family gatherings, celebrations and visits, and decide about proposals",
     "users.manage": "Create staff accounts, assign roles and reset passwords",
     "roles.manage": "Change what each role can do",
     "committees.manage": "Create committees and choose their members",
@@ -44,13 +46,14 @@ PERMISSIONS: dict[str, str] = {
     "travel.manage": "Plan journeys: people, transport, rooms and timetable",
     "forms.manage": "Build forms and choose who decides about the answers",
     "automation.manage": "Switch automations on and off, run them and approve their drafts",
+    "themes.manage": "Switch themes on and off, set the standard theme and add themes of the choir",
     "developer.manage": "See technical health and the API list, and change the website code style",
 }
 
 # The Admin looks after the website and the technical side. The President leads everything about the choir. Only the Super Admin has both.
 ADMIN = ["content.manage", "news.manage", "media.manage", "music.manage", "translations.manage", "submissions.manage", "members.view", "users.manage", "roles.manage",
-         "ai.use", "ai.configure", "settings.manage", "audit.view", "automation.manage", "developer.manage", "forms.manage"]
-PRESIDENT = [p for p in PERMISSIONS if p not in ("content.manage", "ai.configure", "developer.manage")]
+         "ai.use", "ai.configure", "settings.manage", "audit.view", "automation.manage", "developer.manage", "forms.manage", "themes.manage"]
+PRESIDENT = [p for p in PERMISSIONS if p not in ("content.manage", "ai.configure", "developer.manage", "themes.manage")]
 
 # code, name, full access, leadership, description, permissions
 ROLES = [
@@ -59,12 +62,12 @@ ROLES = [
     ("president", "President", False, True, "Leads everything about the choir: members, activities, music, finance, care, documents and leaders.", PRESIDENT),
     ("vice_president", "Vice President", False, True, "Oversees members, activities and reports.",
      ["news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
-      "families.manage", "submissions.manage", "alumni.manage", "birthdays.manage", "ai.use", "reports.view",
+      "social.manage", "submissions.manage", "alumni.manage", "birthdays.manage", "ai.use", "reports.view",
       "committees.manage", "tasks.manage", "meetings.manage", "finance.view", "translations.manage",
       "documents.manage", "documents.approve", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "care.welfare",
       "history.manage", "certificates.issue", "handover.manage", "reports.annual", "travel.manage", "forms.manage", "members.follow"]),
     ("maestro", "Director of Music", False, True, "Leads music, rehearsals and attendance.",
-     ["events.manage", "attendance.manage", "music.manage", "media.manage", "members.view", "families.manage", "ai.use",
+     ["events.manage", "attendance.manage", "music.manage", "media.manage", "members.view", "sections.manage", "ai.use",
       "reports.view", "tasks.manage", "music.teach", "documents.manage", "recognition.manage", "polls.manage", "inventory.manage"]),
     ("secretary", "Secretary", False, True, "Keeps records, news and correspondence.",
      ["news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
@@ -73,9 +76,10 @@ ROLES = [
       "documents.manage", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "history.manage", "reports.annual", "travel.manage", "forms.manage"]),
     ("treasurer", "Treasurer", False, True, "Records income, expenses and budgets. Another leader approves.",
      ["members.view", "reports.view", "ai.use", "finance.view", "finance.manage", "inventory.manage"]),
-    ("member_followup", "Member Follow-up", False, True, "Stays close to every member: attendance, absences, birthdays and care.",
-     ["members.view", "members.follow", "attendance.manage", "care.feedback", "care.welfare", "birthdays.manage", "recognition.manage", "reports.view", "ai.use"]),
-    ("family_leader", "Choir Family Leader", False, True, "Records attendance for their own family.", []),
+    ("member_followup", "Member Follow-up", False, True, "Stays close to every member: applications, mixed families, celebrations, absences and care.",
+     ["members.view", "members.manage", "members.follow", "families.manage", "social.manage", "attendance.manage", "care.feedback", "care.welfare", "birthdays.manage", "recognition.manage", "reports.view", "ai.use"]),
+    ("vocal_leader", "Vocal Section Leader", False, True, "Leads one voice: attendance, practice and announcements of the voice.", []),
+    ("family_leader", "Choir Family Leader", False, True, "Leads one mixed family: its members, activities and announcements.", []),
     ("member", "Choir Member", False, False, "Approved member of the choir.", []),
     ("alumni", "Alumni", False, False, "Former member with alumni access only.", []),
 ]

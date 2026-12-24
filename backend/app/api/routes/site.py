@@ -28,6 +28,8 @@ def public_settings(db: Session) -> dict:
     s["identity"]["logo"] = media_by_id(db, s["identity"]["logo_id"])
     for g in ("login_page", "register_page"):
         s[g]["image"] = media_by_id(db, s[g]["image_id"])
+    T = m.Theme
+    s["themes"] = [{"code": t.code, "name": t.name, "description": t.description, "category": t.category, "light": t.light, "dark": t.dark} for t in db.scalars(select(T).where(T.is_active).order_by(T.position, T.name))]
     sysg = get_group(db, "system")
     s["registration_open"], s["ai_public_assistant"], s["timezone"] = sysg.registration_open, sysg.ai_public_assistant, sysg.timezone
     return s
@@ -61,7 +63,7 @@ def home(db: Session = Depends(get_db)):
         "slides": [out(db, s) for s in db.scalars(select(m.HeroSlide).where(m.HeroSlide.is_active).order_by(m.HeroSlide.position))],
         "events": [out(db, e) for e in events],
         "news": [out(db, n) for n in db.scalars(visible_news(db).where(m.NewsPost.kind != "story").limit(3))],
-        "families": families(db)[:8],
+        "sections": sections(db)[:8], "families": families(db)[:8],
         "leaders": leaders(db)[:5],
         "gallery": gallery(db)[:6],
         "videos": videos(db)[:3],
@@ -138,9 +140,18 @@ def songs(db: Session = Depends(get_db)):
     return [jsonable(s, hide=("notes",)) for s in db.scalars(select(m.Song).where(m.Song.is_public).order_by(m.Song.title).limit(500))]
 
 
+@router.get("/site/sections")
+def sections(db: Session = Depends(get_db)):
+    """The four voices."""
+    return families(db, m.VocalSection)
+
+
 @router.get("/site/families")
-def families(db: Session = Depends(get_db)):
-    F = m.ChoirFamily
+def public_families(db: Session = Depends(get_db)):
+    return families(db)
+
+
+def families(db: Session, F=m.ChoirFamily):
     return [{"id": f.id, "name": f.name, "description": f.description, "image": media_by_id(db, f.image_id)}
             for f in db.scalars(select(F).order_by(F.position, F.name))]
 

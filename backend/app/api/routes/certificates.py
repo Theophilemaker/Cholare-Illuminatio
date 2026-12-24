@@ -65,7 +65,7 @@ def options(_: User = Depends(CAN), db: Session = Depends(get_db)):
     for eid, uid in db.execute(select(R.event_id, R.user_id).where(R.status.in_(["present", "late"]))):
         came.setdefault(eid, []).append(uid)
     today = local_now(db).date()
-    return {"people": [{"id": u.id, "name": u.full_name, "family": u.family.name if u.family else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)],
+    return {"people": [{"id": u.id, "name": u.full_name, "section": u.section.name if u.section else "", "family": u.family.name if u.family else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)],
             "templates": [jsonable(t, hide=("created_at", "updated_at")) for t in db.scalars(select(T).where(T.is_active).order_by(T.name))],
             "events": [{"id": e.id, "title": e.title, "date": e.starts_at.astimezone(local_now(db).tzinfo).date(), "people": came.get(e.id, [])} for e in db.scalars(select(E).where(E.starts_at < now(), E.status != "draft").order_by(E.starts_at.desc()).limit(60))],
             "signers": [{"name": x.name, "office": x.role_title} for x in db.scalars(select(L).where(or_(L.end_date.is_(None), L.end_date >= today)).order_by(L.position))], "today": today}

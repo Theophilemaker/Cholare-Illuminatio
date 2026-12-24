@@ -37,7 +37,7 @@ def overview(user: User = Depends(CAN), db: Session = Depends(get_db)):
         k, c = marks.get(u.id, []), contacts.get(u.id, [])
         row = next((i for i, s in enumerate(k) if s != "absent"), len(k))  # absences one after the other, up to now
         absent, due = k.count("absent"), min((x.next_on for x in c if x.next_on and not x.is_done), default=None)
-        out.append({"id": u.id, "name": u.full_name, "phone": u.phone, "family": u.family.name if u.family else "", "recorded": len(k), "absent": absent, "excused": k.count("excused"), "in_a_row": row,
+        out.append({"id": u.id, "name": u.full_name, "phone": u.phone, "section": u.section.name if u.section else "", "family": u.family.name if u.family else "", "recorded": len(k), "absent": absent, "excused": k.count("excused"), "in_a_row": row,
                     "attention": row >= 2 or len(k) >= 4 and absent * 2 >= len(k), "last": {"at": c[0].created_at, "by": names.get(c[0].by_id, ""), "kind": c[0].kind} if c else None, "next_on": due, "due": bool(due and due <= today)})
     return sorted(out, key=lambda x: (not x["due"], not x["attention"], -x["in_a_row"], -x["absent"], x["name"]))
 

@@ -19,7 +19,8 @@ from ...core.db import get_db
 from ...core.deps import audit, jsonable, member, now, permissions_of, rate_limit, require
 from ...models import User
 from ...schemas import VideoIn
-from ...services.notify import active_members, notify
+from ...services.groups import leads
+from ...services.notify import for_person, reaches, active_members, notify
 from ...services.site import local_now
 from ...services.storage import get_storage
 
@@ -39,7 +40,7 @@ def teaches(user: User) -> bool:
 
 
 def lookups(db: Session) -> tuple[dict, dict]:
-    return (dict(db.execute(select(m.Song.id, m.Song.title)).all()), dict(db.execute(select(m.ChoirFamily.id, m.ChoirFamily.name)).all()))
+    return (dict(db.execute(select(m.Song.id, m.Song.title)).all()), dict(db.execute(select(m.VocalSection.id, m.VocalSection.name)).all()))
 
 
 # ---------------------------------------------------------------- library
@@ -56,7 +57,7 @@ class ResourceIn(In):
     topic: Literal["song", "theory", "notation", "rhythm", "breathing", "warmup", "technique", "terminology"] = "song"
     level: Level = "easy"
     song_id: UUID | None = None
-    family_id: UUID | None = None
+    section_id: UUID | None = None
     youtube_id: Annotated[str, AfterValidator(_yt)] = ""
     is_assigned: bool = False
     due_on: date | None = None
@@ -64,9 +65,9 @@ class ResourceIn(In):
     is_published: bool = False
 
 
-def out(r: R, songs: dict, fams: dict, use: m.ResourceUse | None, full: bool = False) -> dict:
+def out(r: R, songs: dict, secs: dict, use: m.ResourceUse | None, full: bool = False) -> dict:
     hide = ("file_backend", "file_key", "created_by") + (() if full else ("body",))
-    return {**jsonable(r, hide=hide), "song": songs.get(r.song_id), "family": fams.get(r.family_id), "has_file": bool(r.file_key), "done": bool(use and use.done_at)}
+    return {**jsonable(r, hide=hide), "song": songs.get(r.song_id), "section": secs.get(r.section_id), "has_file": bool(r.file_key), "done": bool(use and use.done_at)}
 
 
 def visible(user: User):
@@ -74,15 +75,15 @@ def visible(user: User):
 
 
 @router.get("/resources")
-def resources(kind: str = "", family: str = "", topic: str = "", song: UUID | None = None, q: str = "", page: int = 1, user: User = Depends(member), db: Session = Depends(get_db)):
+def resources(kind: str = "", section: str = "", topic: str = "", song: UUID | None = None, q: str = "", page: int = 1, user: User = Depends(member), db: Session = Depends(get_db)):
     s = visible(user)
     if kind:
         s = s.where(R.kind.in_(kind.split(",")))
-    if family:
+    if section:
         try:
-            s = s.where(or_(R.family_id == UUID(family), R.family_id.is_(None)))
+            s = s.where(or_(R.section_id == UUID(section), R.section_id.is_(None)))
         except ValueError:
-            raise HTTPException(422, "Unknown family.")
+            raise HTTPException(422, "Unknown section.")
     if topic:
         s = s.where(R.topic == topic)
     if song:
@@ -90,10 +91,10 @@ def resources(kind: str = "", family: str = "", topic: str = "", song: UUID | No
     if q:
         s = s.outerjoin(m.Song, m.Song.id == R.song_id).where(or_(R.title.icontains(q, autoescape=True), m.Song.title.icontains(q, autoescape=True), m.Song.composer.icontains(q, autoescape=True)))
     total = db.scalar(select(func.count()).select_from(s.subquery()))
-    songs, fams = lookups(db)
+    songs, secs = lookups(db)
     use = {u.resource_id: u for u in db.scalars(select(U).where(U.user_id == user.id))}
     rows = db.scalars(s.order_by(R.is_assigned.desc(), R.created_at.desc()).limit(50).offset((max(page, 1) - 1) * 50))
-    return {"total": total, "items": [out(r, songs, fams, use.get(r.id)) for r in rows]}
+    return {"total": total, "items": [out(r, songs, secs, use.get(r.id)) for r in rows]}
 
 
 def find(db: Session, rid: UUID, user: User) -> R:
@@ -127,7 +128,7 @@ def done(rid: UUID, body: dict, user: User = Depends(member), db: Session = Depe
 
 def announce(db: Session, r: R, was: bool) -> None:
     if r.is_published and r.is_assigned and not was:
-        notify(db, active_members(db, r.family_id), f"New lesson: {r.title}", f"Due {r.due_on:%d %B %Y}" if r.due_on else "", "/dashboard/music")
+        notify(db, active_members(db, section_id=r.section_id), f"New lesson: {r.title}", f"Due {r.due_on:%d %B %Y}" if r.due_on else "", "/dashboard/music")
 
 
 @router.post("/resources", status_code=201)
@@ -228,18 +229,18 @@ def download(rid: UUID, request: Request, user: User = Depends(member), db: Sess
 # ---------------------------------------------------------------- my learning page
 @router.get("/overview")
 def overview(user: User = Depends(member), db: Session = Depends(get_db)):
-    songs, fams = lookups(db)
+    songs, secs = lookups(db)
     use = {u.resource_id: u for u in db.scalars(select(U).where(U.user_id == user.id))}
     today, S, A = local_now(db).date(), m.PracticeSession, m.QuizAttempt
-    lessons = list(db.scalars(select(R).where(R.is_published, R.is_assigned, or_(R.family_id.is_(None), R.family_id == user.family_id)).order_by(R.due_on.nulls_last(), R.created_at)))
+    lessons = list(db.scalars(select(R).where(R.is_published, R.is_assigned, or_(R.section_id.is_(None), R.section_id == user.section_id)).order_by(R.due_on.nulls_last(), R.created_at)))
     monday = today - timedelta(days=today.weekday())
     weeks = []
     for i in range(7, -1, -1):
         a = monday - timedelta(weeks=i)
         weeks.append({"from": a, "minutes": db.scalar(select(func.coalesce(func.sum(S.minutes), 0)).where(S.user_id == user.id, S.practised_on >= a, S.practised_on < a + timedelta(days=7)))})
     names = dict(db.execute(select(User.id, User.full_name)).all())
-    return {"family": {"id": user.family_id, "name": fams.get(user.family_id)} if user.family_id else None,
-            "lessons": [{**out(r, songs, fams, use.get(r.id)), "late": bool(r.due_on and r.due_on < today and not (use.get(r.id) and use[r.id].done_at))} for r in lessons],
+    return {"section": {"id": user.section_id, "name": secs.get(user.section_id)} if user.section_id else None,
+            "lessons": [{**out(r, songs, secs, use.get(r.id)), "late": bool(r.due_on and r.due_on < today and not (use.get(r.id) and use[r.id].done_at))} for r in lessons],
             "goals": [jsonable(g) for g in db.scalars(select(m.PracticeGoal).where(m.PracticeGoal.user_id == user.id).order_by(m.PracticeGoal.progress == 100, m.PracticeGoal.target_on.nulls_last()))],
             "slots": [jsonable(x) for x in db.scalars(select(m.PracticeSlot).where(m.PracticeSlot.user_id == user.id).order_by(m.PracticeSlot.weekday))],
             "sessions": [jsonable(x) for x in db.scalars(select(S).where(S.user_id == user.id).order_by(S.practised_on.desc(), S.created_at.desc()).limit(20))], "weeks": weeks,
@@ -354,7 +355,7 @@ class QuizIn(In):
     description: str = Field(default="", max_length=2000)
     category: Literal["theory", "song", "vocal"] = "theory"
     level: Level = "easy"
-    family_id: UUID | None = None
+    section_id: UUID | None = None
     is_published: bool = False
     questions: list[QuestionIn] = Field(min_length=1, max_length=50)
 
@@ -364,16 +365,16 @@ Q, A = m.Quiz, m.QuizAttempt
 
 @router.get("/quizzes")
 def quizzes(user: User = Depends(member), db: Session = Depends(get_db)):
-    s = select(Q) if teaches(user) else select(Q).where(Q.is_published, or_(Q.family_id.is_(None), Q.family_id == user.family_id))
-    _, fams = lookups(db)
+    s = select(Q) if teaches(user) else select(Q).where(Q.is_published, or_(Q.section_id.is_(None), Q.section_id == user.section_id))
+    _, secs = lookups(db)
     best = {q: (b, n) for q, b, n in db.execute(select(A.quiz_id, func.max(func.floor(A.score * 100.0 / A.total)), func.count()).where(A.user_id == user.id).group_by(A.quiz_id))}
-    return [{**jsonable(q, hide=("created_by",)), "family": fams.get(q.family_id), "count": len(q.questions), "best": int(best[q.id][0]) if q.id in best else None, "tries": best.get(q.id, (None, 0))[1]}
+    return [{**jsonable(q, hide=("created_by",)), "section": secs.get(q.section_id), "count": len(q.questions), "best": int(best[q.id][0]) if q.id in best else None, "tries": best.get(q.id, (None, 0))[1]}
             for q in db.scalars(s.order_by(Q.created_at.desc()).limit(200))]
 
 
 def get_quiz(db: Session, qid: UUID, user: User) -> Q:
     q = db.get(Q, qid)
-    if not q or not (teaches(user) or (q.is_published and q.family_id in (None, user.family_id))):
+    if not q or not (teaches(user) or (q.is_published and q.section_id in (None, user.section_id))):
         raise HTTPException(404, "This quiz is not available.")
     return q
 
@@ -478,7 +479,7 @@ class ItemIn(In):
     minutes: int = Field(ge=1, le=300)
     title: str = Field(min_length=1, max_length=200)
     song_id: UUID | None = None
-    family_id: UUID | None = None
+    section_id: UUID | None = None
     instructions: str = Field(default="", max_length=1000)
 
 
@@ -493,7 +494,7 @@ class RehearsalIn(In):
 
 def get_event(db: Session, eid: UUID, user: User) -> m.Event:
     e = db.get(m.Event, eid)
-    if not e or not (teaches(user) or (e.status == "published" and e.family_id in (None, user.family_id))):
+    if not e or not (teaches(user) or (e.status == "published" and reaches(e, user))):
         raise HTTPException(404, "Activity not found.")
     return e
 
@@ -503,7 +504,7 @@ def rehearsals(user: User = Depends(member), db: Session = Depends(get_db)):
     E = m.Event
     s = select(E).where(E.kind.in_(["rehearsal", "workshop", "concert", "mass"]), E.starts_at > now() - timedelta(days=60), E.status.in_(["published", "draft"] if teaches(user) else ["published"]))
     if not teaches(user):
-        s = s.where(or_(E.family_id.is_(None), E.family_id == user.family_id))
+        s = s.where(for_person(E, user))
     n = dict(db.execute(select(m.RehearsalItem.event_id, func.count()).group_by(m.RehearsalItem.event_id)).all())
     return [{**jsonable(e, hide=("description",)), "items": n.get(e.id, 0)} for e in db.scalars(s.order_by(E.starts_at.desc()).limit(60))]
 
@@ -511,23 +512,23 @@ def rehearsals(user: User = Depends(member), db: Session = Depends(get_db)):
 @router.get("/rehearsals/{eid}")
 def rehearsal(eid: UUID, user: User = Depends(member), db: Session = Depends(get_db)):
     e, r = get_event(db, eid, user), db.get(m.RehearsalReview, eid)
-    songs, fams = lookups(db)
-    items = [{**jsonable(i), "song": songs.get(i.song_id), "family": fams.get(i.family_id)} for i in db.scalars(select(m.RehearsalItem).where(m.RehearsalItem.event_id == eid).order_by(m.RehearsalItem.position))]
+    songs, secs = lookups(db)
+    items = [{**jsonable(i), "song": songs.get(i.song_id), "section": secs.get(i.section_id)} for i in db.scalars(select(m.RehearsalItem).where(m.RehearsalItem.event_id == eid).order_by(m.RehearsalItem.position))]
     review = jsonable(r, hide=("event_id", "updated_by", "created_at", "updated_at")) if r else {"objectives": "", "went_well": "", "to_improve": "", "next_steps": "", "share_review": False}
     if not teaches(user) and not review["share_review"]:
         review = {**review, "went_well": "", "to_improve": "", "next_steps": ""}
     ids = {i["song_id"] for i in items if i["song_id"]}
     use = {u.resource_id: u for u in db.scalars(select(U).where(U.user_id == user.id))}
-    mats = [out(x, songs, fams, use.get(x.id)) for x in db.scalars(visible(user).where(R.song_id.in_(ids), or_(R.family_id.is_(None), R.family_id == user.family_id, teaches(user))))] if ids else []
+    mats = [out(x, songs, secs, use.get(x.id)) for x in db.scalars(visible(user).where(R.song_id.in_(ids), or_(R.section_id.is_(None), R.section_id == user.section_id, teaches(user))))] if ids else []
     return {"event": jsonable(e), "items": items, "review": review, "materials": mats, "can_edit": teaches(user)}
 
 
 @router.put("/rehearsals/{eid}")
 def save_rehearsal(eid: UUID, body: RehearsalIn, request: Request, user: User = Depends(TEACH), db: Session = Depends(get_db)):
     e = get_event(db, eid, user)
-    songs, fams = lookups(db)
-    if any((i.song_id and i.song_id not in songs) or (i.family_id and i.family_id not in fams) for i in body.items):
-        raise HTTPException(422, "Choose songs and families from the list.")
+    songs, secs = lookups(db)
+    if any((i.song_id and i.song_id not in songs) or (i.section_id and i.section_id not in secs) for i in body.items):
+        raise HTTPException(422, "Choose songs and voices from the list.")
     db.execute(delete(m.RehearsalItem).where(m.RehearsalItem.event_id == eid))
     db.add_all(m.RehearsalItem(event_id=eid, position=n, **i.model_dump()) for n, i in enumerate(body.items))
     db.merge(m.RehearsalReview(event_id=eid, updated_by=user.id, **body.model_dump(exclude={"items"})))
@@ -555,8 +556,11 @@ def feedback(body: FeedbackIn, request: Request, user: User = Depends(TEACH), db
 
 
 @router.get("/progress")
-def progress(user: User = Depends(TEACH), db: Session = Depends(get_db)):
-    """What members completed. Practice minutes are what each person wrote down themselves."""
+def progress(user: User = Depends(member), db: Session = Depends(get_db)):
+    """The leader of a voice sees that voice. What members completed. Practice minutes are what each person wrote down themselves."""
+    voices = {s.id for s in leads(db, user)["section"]}
+    if not teaches(user) and not voices:
+        raise HTTPException(403, "Your role does not allow this action.")
     since = local_now(db).date() - timedelta(days=30)
     lessons = list(db.scalars(select(R).where(R.is_published, R.is_assigned)))
     done_by: dict = {}
@@ -567,7 +571,9 @@ def progress(user: User = Depends(TEACH), db: Session = Depends(get_db)):
     marks = {u: (round(float(a)), n) for u, a, n in db.execute(select(A.user_id, func.avg(A.score * 100.0 / A.total), func.count()).group_by(A.user_id))}
     rows = []
     for u in active_members(db):
-        todo = {r.id for r in lessons if r.family_id in (None, u.family_id)}
-        rows.append({"id": u.id, "name": u.full_name, "family": u.family.name if u.family else "", "lessons": len(todo), "done": len(todo & done_by.get(u.id, set())),
+        if not teaches(user) and u.section_id not in voices:
+            continue
+        todo = {r.id for r in lessons if r.section_id in (None, u.section_id)}
+        rows.append({"id": u.id, "name": u.full_name, "section": u.section.name if u.section else "", "lessons": len(todo), "done": len(todo & done_by.get(u.id, set())),
                      "minutes": mins.get(u.id, 0), "quiz": marks.get(u.id, (None, 0))[0], "tries": marks.get(u.id, (None, 0))[1]})
-    return sorted(rows, key=lambda r: (r["family"], r["name"]))
+    return sorted(rows, key=lambda r: (r["section"], r["name"]))

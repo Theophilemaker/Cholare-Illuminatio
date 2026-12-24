@@ -12,7 +12,7 @@ from .core.db import SessionLocal
 from .core.deps import audit, now
 from .core.permissions import ROLES
 from .core.security import hash_password
-from .seed_content import FAMILIES, FAQS, FINANCE_CATEGORIES, GREETINGS, PAGES, SLIDES, STAFF
+from .seed_content import SECTIONS, FAQS, FINANCE_CATEGORIES, GREETINGS, PAGES, SLIDES, STAFF
 
 
 def seed() -> None:
@@ -23,13 +23,11 @@ def seed() -> None:
                 db.add(m.Role(code=code, name=name, is_full_access=full, is_leadership=lead, description=desc, position=i,
                               permissions=[m.RolePermission(permission=p) for p in perms]))
         db.flush()
-        fams = {}
-        for i, (name, desc) in enumerate(FAMILIES):
-            f = db.scalar(select(m.ChoirFamily).where(m.ChoirFamily.name == name))
-            if not f:
-                f = m.ChoirFamily(name=name, description=desc, position=i)
-                db.add(f)
-            fams[name] = f
+        # The four voices. The mixed families are made by Suivi des membres, with real people.
+        voices = {s.name: s for s in db.scalars(select(m.VocalSection))}
+        if not voices:
+            voices = {name: m.VocalSection(name=name, description=desc, position=i) for i, (name, desc) in enumerate(SECTIONS)}
+            db.add_all(voices.values())
         first_time = not db.scalar(select(m.Page.id).limit(1))
         if first_time:  # content is written once; later edits in the dashboard are never overwritten
             db.add_all(m.HeroSlide(position=i, **s) for i, s in enumerate(SLIDES))
@@ -40,19 +38,19 @@ def seed() -> None:
             db.add_all(m.FinanceCategory(kind=k, name=n) for k, names in FINANCE_CATEGORIES.items() for n in names)
         db.flush()
         made = []
-        for name, email, roles, family in STAFF:
-            if db.scalar(select(m.UserRole.user_id).where(m.UserRole.role_code == roles[0]).limit(1)) and roles[0] != "family_leader":
+        for name, email, roles, voice in STAFF:
+            if db.scalar(select(m.UserRole.user_id).where(m.UserRole.role_code == roles[0]).limit(1)) and roles[0] != "vocal_leader":
                 continue  # this position already has a person
-            if db.scalar(select(m.User.id).where(m.User.email == email)) or (family and fams[family].leader_id):
+            if db.scalar(select(m.User.id).where(m.User.email == email)) or (voice and (voice not in voices or voices[voice].leader_id)):
                 continue
             pw = temporary_password()
             u = m.User(email=email, full_name=name, password_hash=hash_password(pw), must_change_password=True, email_verified_at=now(),
-                       membership_status="approved", family_id=fams[family].id if family else None, profile=m.MemberProfile(),
+                       membership_status="approved", section_id=voices[voice].id if voice else None, profile=m.MemberProfile(),
                        roles=[m.UserRole(role_code=r, role=db.get(m.Role, r)) for r in [*roles, "member"]])
             db.add(u)
             db.flush()
-            if family:
-                fams[family].leader_id = u.id
+            if voice:
+                voices[voice].leader_id = u.id
             audit(db, None, "account.created", "user", u.id, f"{name} (first setup)")
             made.append((name, email, pw))
         db.commit()

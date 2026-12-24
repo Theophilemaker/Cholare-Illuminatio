@@ -80,12 +80,12 @@ def alumni(db: Session, user: User) -> str:
 
 
 def attendance(db: Session, user: User) -> str:
-    """Numbers by month and family, and by activity. A person is never named, and very small groups are left out."""
-    A, E, F = m.AttendanceRecord, m.Event, m.ChoirFamily
+    """Numbers by month and voice, and by activity. A person is never named, and very small groups are left out."""
+    A, E, F = m.AttendanceRecord, m.Event, m.VocalSection
     month, came = func.to_char(E.starts_at, "YYYY-MM"), func.count().filter(A.status.in_(["present", "late"]))
-    rows = db.execute(select(month, F.name, came, func.count()).join(E, E.id == A.event_id).join(User, User.id == A.user_id).join(F, F.id == User.family_id).where(E.starts_at > now() - timedelta(days=185)).group_by(month, F.name).order_by(month, F.name)).all()
+    rows = db.execute(select(month, F.name, came, func.count()).join(E, E.id == A.event_id).join(User, User.id == A.user_id).join(F, F.id == User.section_id).where(E.starts_at > now() - timedelta(days=185)).group_by(month, F.name).order_by(month, F.name)).all()
     ev = db.execute(select(E.title, E.starts_at, came, func.count()).join(A, A.event_id == E.id).where(E.starts_at > now() - timedelta(days=95)).group_by(E.id).order_by(E.starts_at)).all()
-    return "By month and family (came / recorded):\n" + ("\n".join(f"{a} {b}: {c}/{n}" for a, b, c, n in rows if n >= 5) or "too few records") + "\nBy activity:\n" + ("\n".join(f"{t}, {s:%d %b}: {c}/{n}" for t, s, c, n in ev if n >= 5) or "too few records")
+    return "By month and voice (came / recorded):\n" + ("\n".join(f"{a} {b}: {c}/{n}" for a, b, c, n in rows if n >= 5) or "too few records") + "\nBy activity:\n" + ("\n".join(f"{t}, {s:%d %b}: {c}/{n}" for t, s, c, n in ev if n >= 5) or "too few records")
 
 
 def history(db: Session, user: User) -> str:

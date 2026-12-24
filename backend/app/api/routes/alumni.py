@@ -53,7 +53,7 @@ def own(db: Session, user: User) -> A:
         p.user_id = user.id  # the same confirmed address registered on the website earlier
         db.commit()
     if not p:  # an account that got the role in "Staff accounts" has no record yet
-        p = A(user_id=user.id, email=user.email, full_name=user.full_name, phone=user.phone, voice_family=user.family.name if user.family else "", status="approved")
+        p = A(user_id=user.id, email=user.email, full_name=user.full_name, phone=user.phone, voice_family=user.section.name if user.section else "", status="approved")
         db.add(p)
         db.commit()
     return p
@@ -328,8 +328,8 @@ def to_alumni(uid: UUID, request: Request, actor: User = Depends(require("member
     give_role(db, u, "alumni")
     start, end = u.joined_on.year if u.joined_on else None, local_now(db).year
     if not db.scalar(select(A.id).where(A.user_id == uid)):
-        db.add(A(user_id=uid, email=u.email, full_name=u.full_name, phone=u.phone, years_active=f"{start}–{end}" if start and start != end else str(end), voice_family=u.family.name if u.family else "", status="approved"))
-    u.family_id = None
+        db.add(A(user_id=uid, email=u.email, full_name=u.full_name, phone=u.phone, years_active=f"{start}–{end}" if start and start != end else str(end), voice_family=u.section.name if u.section else "", status="approved"))
+    u.family_id = u.section_id = None
     db.add(m.MembershipEvent(user_id=uid, actor_id=actor.id, from_status="approved", to_status="approved", note="Moved to alumni"))
     end_sessions(db, uid)
     notify(db, [u], "Welcome to the alumni of the choir", "", "/dashboard/alumni")

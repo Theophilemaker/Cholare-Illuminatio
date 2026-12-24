@@ -1,12 +1,18 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { PwaBoot } from '@/components/pwa';
+import { ThemeProvider } from '@/components/theme';
 import { SiteProvider } from '@/components/ui';
-import { asSize, asTheme } from '@/lib/themes';
+import { COOKIE, htmlData, palette, pickTheme, readLook, standardLook, themeCss } from '@/lib/themes';
 import { getLang, getSite, getWords } from '@/lib/server';
 
+async function getLook() {
+  const [site, jar] = [await getSite(), await cookies()];
+  const look = readLook(jar.get(COOKIE)?.value, standardLook(site.identity), { theme: jar.get('cims_theme')?.value, text: jar.get('cims_text')?.value });
+  return { ...look, theme: pickTheme(site.themes, look.theme, site.identity.default_theme)?.code ?? look.theme };
+}
 export async function generateMetadata(): Promise<Metadata> {
   const { identity: i } = await getSite();
   return {
@@ -16,16 +22,17 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 export async function generateViewport(): Promise<Viewport> {
-  return { themeColor: (await getSite()).identity.navy };
+  const [{ themes, identity }, look] = [await getSite(), await getLook()]; const t = pickTheme(themes, look.theme, identity.default_theme);
+  return { themeColor: t ? palette(t, look.mode === 'dark', identity).primary : identity.navy };
 }
 
 export default async function Root({ children }: { children: ReactNode }) {
-  const [site, jar] = [await getSite(), await cookies()];
-  const [lang, words] = [await getLang(), await getWords()];
-  const size = asSize(jar.get('cims_text')?.value);
+  const [site, lang, words, look] = [await getSite(), await getLang(), await getWords(), await getLook()];
   return (
-    <html lang={lang} data-text={size} data-size={size > 100 ? 'big' : 'normal'} data-theme={asTheme(jar.get('cims_theme')?.value, site.identity.default_theme)} style={{ '--navy': site.identity.navy, '--gold': site.identity.gold, fontSize: `${size}%` } as CSSProperties} suppressHydrationWarning>
-      <body><SiteProvider site={site} lang={lang} words={words}><PwaBoot />{children}</SiteProvider></body>
+    <html lang={lang} {...htmlData(look)} style={{ fontSize: `${look.text}%` }} suppressHydrationWarning>
+      {/* The colours come with the first bytes of the page, so a wrong theme never flashes. */}
+      <head><style id="cims-theme" dangerouslySetInnerHTML={{ __html: themeCss(site.themes, look, site.identity) }} suppressHydrationWarning /></head>
+      <body><SiteProvider site={site} lang={lang} words={words}><ThemeProvider start={look}><PwaBoot />{children}</ThemeProvider></SiteProvider></body>
     </html>
   );
 }

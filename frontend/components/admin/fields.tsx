@@ -50,7 +50,7 @@ function Items({ f, v, set }: { f: F; v: V; set: (p: V) => void }) { const tx = 
     {a.length < (f.max ?? 8) && <button type="button" onClick={() => up([...a, hi ? { icon: 'music', title: '', text: '', url: '' } : ''])} className="btn-soft btn-sm mt-2.5"><Plus size={16} aria-hidden />{tx('Add')}</button>}</fieldset>;
 }
 function Remote({ f, p, v, set }: { f: F; p: any; v: V; set: (x: V) => void }) { const tx = useTx();
-  const { data } = useData<any>(f.remote!); const list: any[] = data?.items ?? data ?? [];
+  const { data } = useData<any>(f.remote!); const list: any[] = data?.items ?? data?.people ?? data ?? [];
   return <select {...p} value={v[f.k] ?? ''} onChange={(e) => set({ [f.k]: e.target.value || null })} className="input"><option value="">{tx(f.options?.[0]?.[1] ?? 'None')}</option>{list.map((x) => <option key={x.id} value={x.id}>{x.full_name ?? x.name}</option>)}</select>;
 }
 

@@ -2,7 +2,7 @@
 No choir history, member or event is invented: those pages wait for real information."""
 
 D = "@choraleilluminatio.rw"
-STAFF = [  # name shown, sign-in email, roles, family that they lead
+STAFF = [  # name shown, sign-in email, roles, voice that they lead
     ("Super Admin", "superadmin" + D, ["super_admin"], None),
     ("Admin", "admin" + D, ["admin"], None),
     ("President", "president" + D, ["president"], None),
@@ -11,13 +11,13 @@ STAFF = [  # name shown, sign-in email, roles, family that they lead
     ("Secretary", "secretary" + D, ["secretary"], None),
     ("Treasurer", "treasurer" + D, ["treasurer"], None),
     ("Member Follow-up", "followup" + D, ["member_followup"], None),
-    ("Soprano Family Leader", "soprano" + D, ["family_leader"], "Soprano"),
-    ("Alto Family Leader", "alto" + D, ["family_leader"], "Alto"),
-    ("Tenor Family Leader", "tenor" + D, ["family_leader"], "Tenor"),
-    ("Bass Family Leader", "bass" + D, ["family_leader"], "Bass"),
+    ("Soprano Vocal Leader", "soprano" + D, ["vocal_leader"], "Soprano"),
+    ("Alto Vocal Leader", "alto" + D, ["vocal_leader"], "Alto"),
+    ("Tenor Vocal Leader", "tenor" + D, ["vocal_leader"], "Tenor"),
+    ("Bass Vocal Leader", "bass" + D, ["vocal_leader"], "Bass"),
 ]
 
-FAMILIES = [
+SECTIONS = [
     ("Soprano", "The highest voices of the choir. Sopranos often carry the melody."),
     ("Alto", "The warm lower women's voices that give the harmony its colour."),
     ("Tenor", "The higher men's voices that bring brightness and energy."),
@@ -29,7 +29,7 @@ SLIDES = [
          caption="A vibrant choir community that sings in faith, grows in musical excellence, and serves with love.",
          primary_label="Explore Our Choir", primary_url="/about/our-story", secondary_label="Join Our Community", secondary_url="/join",
          fallback_image="/brand/login.webp", focal_x=30, focal_y=30, overlay=80),
-    dict(eyebrow="Together in Song", title="Closer to God", subtitle="Four families, one voice",
+    dict(eyebrow="Together in Song", title="Closer to God", subtitle="Four voices, one harmony",
          caption="Soprano, Alto, Tenor and Bass meet to rehearse, pray and serve the Church through music.",
          primary_label="Meet the Families", primary_url="/our-choir/families", secondary_label="See Our Events", secondary_url="/activities/events",
          fallback_image="/brand/hero-cross.webp", focal_x=60, focal_y=35, overlay=80),
@@ -43,18 +43,19 @@ W = "\n\n*The choir's leadership will publish the full text here.*"
 PAGES = [
     ("about/our-story", "Our Story", "Who we are and why we sing",
      "Chorale Illuminatio is a choir that sings in faith, grows in musical excellence and serves with love.\n\nOur members are mainly students of the University of Rwanda and "
-     "Rwanda Polytechnic, together with graduates and other friends who share our love of sacred music.\n\n## How we live as a choir\n\nWe are organised in four vocal families: Soprano, Alto, "
-     "Tenor and Bass. Each family has a leader who helps its members learn, attend and support one another."),
+     "Rwanda Polytechnic, together with graduates and other friends who share our love of sacred music.\n\n## How we live as a choir\n\nIn music we are four voices: Soprano, Alto, Tenor and Bass. Each voice has its own leader.\n\n"
+     "In daily life we are mixed families. A family brings together members of every voice, so that nobody stays alone and all support one another."),
     ("about/mission-and-vision", "Mission and Vision", "What guides us", ""),
     ("about/history", "Choir History", "Milestones on our journey", "Our verified history is being prepared." + W),
     ("about/motto-and-values", "Motto and Values", "Cantabo Domino in vita mea",
      "## Our motto\n\n**Cantabo Domino in vita mea** means *I will sing to the Lord all my life*. The words come from Psalm 104 (103 in the Latin Bible).\n\n## Our slogan\n\nSing in Faith. Grow Together. Serve with Love."),
     ("our-choir/leadership", "Choir Leadership", "The people who serve the choir", ""),
-    ("our-choir/families", "Choir Families", "Four voices, one harmony", ""),
+    ("our-choir/voices", "Vocal Sections", "Four voices, one harmony", ""),
+    ("our-choir/families", "Choir Families", "Different voices, one home", ""),
     ("our-choir/membership", "Membership", "Who can join and how it works",
      "Membership is mainly for students of the University of Rwanda and Rwanda Polytechnic. Graduates and other friends of the choir can also apply.\n\n## How to join\n\n"
      "1. Create an account with your name, email and phone number.\n2. Confirm your email address.\n3. Sign in and complete your profile.\n4. A choir leader reviews your request.\n"
-     "5. After approval you receive a member number and your choir family."),
+     "5. After approval you receive a member number, your voice and your choir family."),
     ("activities/rehearsals", "Rehearsals", "Open rehearsal times", ""),
     ("activities/events", "Events", "What is coming up", ""),
     ("activities/performances", "Concerts and Performances", "Hear us sing", ""),
@@ -67,7 +68,7 @@ PAGES = [
      "## Reading the page\n\n- The **treble clef** marks the G above middle C. Sopranos and altos read from it.\n- The **bass clef** marks the F below middle C.\n- Tenors usually read a treble clef and sing one octave lower.\n\n"
      "## Practise well\n\nShort daily practice helps more than one long session. Learn the rhythm first, then the notes, then the words."),
     ("music/development", "Musical Development", "How we grow as musicians",
-     "Members grow through regular rehearsals, work in their own family and guidance from the Maestro. In their dashboard they find lessons, a practice planner, quizzes and feedback from the Maestro."),
+     "Members grow through regular rehearsals, work in their own voice and guidance from the Maestro. In their dashboard they find lessons, a practice planner, quizzes and feedback from the Maestro."),
     ("media/gallery", "Photo Gallery", "Moments of song and service", ""),
     ("media/videos", "Videos", "Watch and listen", ""),
     ("news", "News & Updates", "The latest from the choir", ""),
@@ -103,7 +104,7 @@ FAQS = [
     ("Who can join Chorale Illuminatio?", "Students of the University of Rwanda and Rwanda Polytechnic, graduates, and other friends of the choir can apply. A choir leader reviews every request."),
     ("How do I join the choir?", "Choose Join Our Choir, create an account, confirm your email address and complete your profile. You will be told when a leader has made a decision."),
     ("Do I need to read music?", "Tell us about your experience in your profile. Reading music helps, and our learning page is a good first step."),
-    ("Which voice family will I sing in?", "Choir leaders place each member in the Soprano, Alto, Tenor or Bass family."),
+    ("Which voice will I sing?", "The Director of Music places each member in Soprano, Alto, Tenor or Bass. The choir also has mixed families, where members of every voice support one another."),
     ("Can I sign in with Google or Microsoft?", "Yes, when those buttons are active on the sign-in page. A choir leader still approves your membership."),
     ("How do I invite the choir to sing at an event?", "Send a message from the Contact page with the date, place and kind of event."),
     ("I am a former member. How do I stay connected?", "Open the Alumni Portal and choose Alumni Registration."),

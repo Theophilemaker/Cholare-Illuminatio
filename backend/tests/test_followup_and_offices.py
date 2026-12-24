@@ -6,12 +6,12 @@ from test_work_and_finance import day, ids  # noqa: F401
 def test_followup_finds_absent_members_and_reminds():
     f, b, s, t = staff("followup"), staff("bass"), staff("secretary"), staff("tenor")
     who = ids(s)
-    B, T = who["Bass Family Leader"], who["Tenor Family Leader"]
+    B, T = who["Bass Vocal Leader"], who["Tenor Vocal Leader"]
     for n in (3, 2, 1):
         e = s.post("/api/admin/content/events", json={"title": f"Rehearsal {n}", "kind": "rehearsal", "audience": "members", "status": "published", "starts_at": f"{day(-n)}T10:00:00+02:00"}).json()["id"]
         assert f.put(f"/api/attendance/events/{e}", json={"marks": [{"user_id": B, "status": "absent"}, {"user_id": T, "status": "excused"}]}).status_code == 200
     rows = {x["name"]: x for x in f.get("/api/followup").json()}
-    assert rows["Bass Family Leader"]["attention"] and rows["Bass Family Leader"]["in_a_row"] == 3 and not rows["Tenor Family Leader"]["attention"] and "Member Follow-up" not in rows
+    assert rows["Bass Vocal Leader"]["attention"] and rows["Bass Vocal Leader"]["in_a_row"] == 3 and not rows["Tenor Vocal Leader"]["attention"] and "Member Follow-up" not in rows
     assert b.get("/api/followup").status_code == s.get("/api/followup").status_code == staff("admin").get("/api/followup").status_code == 403 and staff("president").get("/api/followup").status_code == 200
     u = f"/api/followup/{B}"
     assert f.post(u, json={"kind": "call", "next_on": day()}).status_code == 422 and f.get(f"/api/followup/{uid(f)}").status_code == 404
@@ -22,7 +22,7 @@ def test_followup_finds_absent_members_and_reminds():
         x.next_on = bd.local_now(db).date()
         db.commit()
         bd.run_daily(db, "schedule"), bd.run_daily(db, "schedule")
-    assert [n["title"] for n in f.get("/api/notifications").json()["items"]].count("Contact again: Bass Family Leader") == 1 and f.get("/api/followup").json()[0]["due"]
+    assert [n["title"] for n in f.get("/api/notifications").json()["items"]].count("Contact again: Bass Vocal Leader") == 1 and f.get("/api/followup").json()[0]["due"]
     assert f.post(u, json={"kind": "visit"}).json()["contacts"][1]["is_done"] and f.get("/api/finance/entries").status_code == 403
 
 

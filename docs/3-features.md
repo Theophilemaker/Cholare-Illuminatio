@@ -7,7 +7,10 @@
 | Website, menus, search | 1 | Tested | |
 | English, French, Kinyarwanda and Kiswahili on every screen, in the first website texts and in the most important emails | 1 | Tested | Review by fluent speakers |
 | Leaders correct translations in the dashboard, with an AI suggestion | 1 | Tested; AI simulated | API key for suggestions |
-| Five themes (light, dark, candlelight, high contrast, same as device), standard theme, 7 colour pairs for the Church year | 1 | Tested | |
+| Ten themes, each with light, dark and same as device; high contrast on top of every theme; 7 colour pairs for the Church year | 8 | Tested: every theme on the main pages, contrast checked | |
+| Appearance page: live preview, search, categories, text size, density, sidebar, movement; the choice follows the account | 8 | Tested | |
+| Theme management for the Admin: standard, on and off, own themes | 8 | Tested | |
+| Grouped sidebar, group pages, breadcrumbs, linked tabs, new dashboard with charts | 8 | Tested | |
 | Moving banner with editable pictures, titles, captions, buttons, order | 1 | Tested | |
 | Logo, colours, sign-in and registration pictures and texts | 1 | Tested | |
 | Pages, news, leadership, questions and answers | 1 | Tested | Real choir history and leaders |
@@ -20,8 +23,11 @@
 | Contact form, inbox, newsletter sign-up | 1 | Tested | Newsletter sending is planned |
 | Installable app, offline page | 1 | Tested in Chromium | Check on an iPhone and an Android phone |
 | Birthdays: privacy, card, greetings, daily job, 29 February | 1–2 | Tested | Cron online |
-| Choir families, activities, calendar, event registration | 2 | Tested | |
-| Attendance, member and attendance reports, CSV export | 2 | Tested | |
+| Four voices, each with a leader and an assistant | 8 | Tested | |
+| Mixed families made by Suivi des membres: leaders, placement, fair division, history of moves, announcements | 8 | Tested | |
+| Social activities: proposal by a family leader, decision, private visits, result | 8 | Tested | |
+| Activities, calendar, event registration | 2 | Tested | |
+| Attendance, corrections asked by members, reports, CSV export | 2, 8 | Tested | |
 | Committees, chairpersons and their members | 2 | Tested | |
 | Tasks: assign, report progress, check, complete, reminders | 2 | Tested | |
 | Meetings, attendance, minutes with approval, decisions, actions | 2 | Tested | |
@@ -35,7 +41,7 @@
 | Guestbook, checked by a leader before it is public | 4 | Tested | |
 | Notifications in the app, next-day reminders | 2 | Implemented; notifications tested | |
 | Song list, YouTube video list (by link) | 3 | Implemented | |
-| Learning materials for all voices or one family: lessons, sheet music, recordings, lyrics, exercises, videos | 3 | Tested | Permission for each work |
+| Learning materials for all voices or one voice: lessons, sheet music, recordings, lyrics, exercises, videos | 3 | Tested | Permission for each work |
 | Personal goals, weekly practice plan, reminders, practice history | 3 | Tested | Daily job online |
 | Quizzes with three question types, results and AI draft questions | 3 | Tested; AI simulated | API key for drafts |
 | Rehearsal plan, evaluation after the rehearsal, feedback and progress of members | 3 | Tested | |
@@ -54,7 +60,7 @@
 | Developer page: health, own style, API list | 6 | Tested | |
 | Each person chooses which notices to receive | 6 | Tested | |
 | Upload to YouTube in parts, continue after a broken connection | 8 | Tested with a stand-in for Google, not yet with a real channel | Google project; YouTube check for public uploads |
-| Private videos for members, a family, leaders or chosen people | 8 | Tested with a stand-in for the storage, not yet with a real bucket | Cloudflare R2 or another S3 bucket |
+| Private videos for members, a voice, a family, leaders or chosen people | 8 | Tested with a stand-in for the storage, not yet with a real bucket | Cloudflare R2 or another S3 bucket |
 | Offices of the choir, also own offices with their own permissions | 7 | Tested | |
 | Follow-up of members: absences, contacts, reminders | 7 | Tested | |
 | Journeys: people, vehicles, rooms, timetable, checklist, reminders | 8 | Tested | |

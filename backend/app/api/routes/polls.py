@@ -14,7 +14,7 @@ from ... import models as m
 from ...core.db import get_db
 from ...core.deps import audit, member, now, permissions_of, require
 from ...models import User
-from ...services.notify import active_members, notify
+from ...services.notify import for_person, reaches, active_members, notify
 from ...services.table import csv_file
 
 router = APIRouter(prefix="/polls", tags=["Polls and surveys"])
@@ -42,6 +42,7 @@ class PollIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     title: str = Field(min_length=2, max_length=200)
     description: str = Field(default="", max_length=3000)
+    section_id: UUID | None = None
     family_id: UUID | None = None
     is_anonymous: bool = True
     results: Literal["voted", "closed", "leaders"] = "closed"
@@ -77,8 +78,8 @@ def results(p: P, db: Session) -> dict:
 
 
 def out(p: P, user: User, voted: bool, db: Session, full: bool = False) -> dict:
-    d = {"id": p.id, "title": p.title, "description": p.description, "family_id": p.family_id, "is_anonymous": p.is_anonymous, "results": p.results, "status": "closed" if p.status == "open" and not is_open(p) else p.status,
-         "closes_at": p.closes_at, "voted": voted, "for_me": p.family_id is None or p.family_id == user.family_id}
+    d = {"id": p.id, "title": p.title, "description": p.description, "section_id": p.section_id, "family_id": p.family_id, "is_anonymous": p.is_anonymous, "results": p.results, "status": "closed" if p.status == "open" and not is_open(p) else p.status,
+         "closes_at": p.closes_at, "voted": voted, "for_me": reaches(p, user)}
     d["can_see_results"] = p.status != "draft" and (manages(user) or p.results == "voted" and (voted or not is_open(p)) or p.results == "closed" and not is_open(p))
     if manages(user):
         d["count"] = db.scalar(select(func.count()).select_from(W).where(W.poll_id == p.id))
@@ -91,14 +92,14 @@ def out(p: P, user: User, voted: bool, db: Session, full: bool = False) -> dict:
 
 def find(db: Session, pid: UUID, user: User, lock: bool = False) -> P:
     p = db.scalar(select(P).where(P.id == pid).with_for_update()) if lock else db.get(P, pid)
-    if not p or not manages(user) and (p.status == "draft" or p.family_id and p.family_id != user.family_id):
+    if not p or not manages(user) and (p.status == "draft" or not reaches(p, user)):
         raise HTTPException(404, "This poll is not available.")
     return p
 
 
 @router.get("")
 def polls(user: User = Depends(member), db: Session = Depends(get_db)):
-    s = select(P) if manages(user) else select(P).where(P.status != "draft", or_(P.family_id.is_(None), P.family_id == user.family_id))
+    s = select(P) if manages(user) else select(P).where(P.status != "draft", for_person(P, user))
     mine = set(db.scalars(select(W.poll_id).where(W.user_id == user.id)))
     rows = [out(p, user, p.id in mine, db) for p in db.scalars(s.order_by(P.created_at.desc()).limit(200))]
     return sorted(rows, key=lambda d: {"open": 0, "draft": 1, "closed": 2}[d["status"]])
@@ -110,6 +111,8 @@ def poll(pid: UUID, user: User = Depends(member), db: Session = Depends(get_db))
 
 
 def fill(p: P, body: PollIn, db: Session) -> None:
+    if body.section_id and (body.family_id or not db.get(m.VocalSection, body.section_id)):
+        raise HTTPException(422, {"field": "section_id", "message": "Choose a voice or a family, not both."})
     if body.family_id and not db.get(m.ChoirFamily, body.family_id):
         raise HTTPException(422, {"field": "family_id", "message": "Choose a family from the list."})
     for k, v in body.model_dump(exclude={"questions"}).items():
@@ -156,7 +159,7 @@ def status(pid: UUID, body: State, request: Request, user: User = Depends(CAN), 
         first = p.status == "draft"
         p.status, p.closes_at = "open", end
         if first:
-            notify(db, active_members(db, p.family_id), f"New poll: {p.title}", p.description[:200], "/dashboard/polls")
+            notify(db, active_members(db, p.family_id, p.section_id), f"New poll: {p.title}", p.description[:200], "/dashboard/polls")
     elif p.status == "open":
         p.status = "closed"
     audit(db, user, f"poll.{p.status}", "poll", p.id, p.title, request=request)
@@ -193,8 +196,8 @@ def vote(pid: UUID, body: dict, user: User = Depends(member), db: Session = Depe
     p = find(db, pid, user)
     if not is_open(p):
         raise HTTPException(409, "This poll is closed.")
-    if p.family_id and p.family_id != user.family_id:
-        raise HTTPException(403, "This poll is for another choir family.")
+    if not reaches(p, user):
+        raise HTTPException(403, "This poll is for another group of the choir.")
     answers = {str(q.id): check(q, body.get(str(q.id))) for q in p.questions}
     # The unique (poll, user) row makes a second answer impossible, also when somebody clicks twice.
     if not db.execute(insert(W).values(poll_id=pid, user_id=user.id).on_conflict_do_nothing().returning(W.user_id)).scalar():
@@ -222,4 +225,4 @@ def not_answered(db: Session, start: datetime, end: datetime):
     """Polls that end soon, with the members who have not answered yet."""
     for p in db.scalars(select(P).where(P.status == "open", P.closes_at > start, P.closes_at <= end)):
         done = set(db.scalars(select(W.user_id).where(W.poll_id == p.id)))
-        yield p, [u for u in active_members(db, p.family_id) if u.id not in done]
+        yield p, [u for u in active_members(db, p.family_id, p.section_id) if u.id not in done]

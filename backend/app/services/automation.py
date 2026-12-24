@@ -171,12 +171,12 @@ def birthdays(db, p):
     return run_birthdays(db)
 
 
-@auto("reminders", "Activities", "Activities of tomorrow", "Reminds the members, or the family, one day before each published activity.")
+@auto("reminders", "Activities", "Activities of tomorrow", "Reminds the members, or the voice or family, one day before each published activity.")
 def reminders(db, p):
     tz, n = local_now(db).tzinfo, 0
     for e in tomorrow_events(db):
         local = e.starts_at.astimezone(tz)
-        n += tell_once(db, f"reminder:{e.id}:{local.date()}", active_members(db, e.family_id), f"Tomorrow: {e.title}", f"{local:%H:%M}. {e.venue}", "/dashboard/events")
+        n += tell_once(db, f"reminder:{e.id}:{local.date()}", active_members(db, e.family_id, e.section_id), f"Tomorrow: {e.title}", f"{local:%H:%M}. {e.venue}", "/dashboard/events")
     return {"notices": n}
 
 
@@ -210,17 +210,17 @@ def event_preparation(db, p):
     return {"notices": n}
 
 
-@auto("attendance_missing", "Activities", "Attendance not recorded", "Reminds the leaders, one day after an activity, when nobody or only some families were recorded.", need="attendance.manage")
+@auto("attendance_missing", "Activities", "Attendance not recorded", "Reminds the leaders, one day after an activity, when nobody or only some members were recorded.", need="attendance.manage")
 def attendance_missing(db, p):
     n, A = 0, m.AttendanceRecord
-    leaders = {f.id: f.leader_id for f in db.scalars(select(m.ChoirFamily))}
+    leaders = {g.id: g.leader_id for G in (m.VocalSection, m.ChoirFamily) for g in db.scalars(select(G))}
     for e in db.scalars(select(m.Event).where(m.Event.status == "published", m.Event.kind != "reunion", m.Event.starts_at < now() - timedelta(hours=12), m.Event.starts_at > now() - timedelta(days=4))):
-        people = active_members(db, e.family_id)
+        people = active_members(db, e.family_id, e.section_id)
         done = set(db.scalars(select(A.user_id).where(A.event_id == e.id)))
         missing = [u for u in people if u.id not in done]
         if not missing:
             continue
-        who = {leaders.get(u.family_id) for u in missing} - {None}
+        who = {leaders.get(u.family_id if e.family_id else u.section_id) for u in missing} - {None}
         users = {u.id: u for u in [*users_with(db, "attendance.manage"), *(db.get(User, i) for i in who)] if u and u.account_status == "active"}
         n += tell_once(db, f"attendance:{e.id}", users.values(), f"Record the attendance: {e.title}", "", "/dashboard/attendance")
     return {"notices": n}

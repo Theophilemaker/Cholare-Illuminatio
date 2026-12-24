@@ -38,7 +38,7 @@ def test_documents_need_a_second_leader_and_stay_closed():
     v2 = up(d).json()["versions"][0]["id"]
     assert act(s, vid, "submit") == 409 and act(s, v2, "submit") == 200 and act(v, v2, "approve") == 200
     assert "Constitution" in seen(b) and "Constitution" not in seen(client()) and b.get(f"/api/documents/files/{v2}").content == PDF and b.get(f"/api/documents/files/{vid}").status_code == 404
-    assert "versions" not in b.get(f"/api/documents/{d}").json() and any(o["name"] == "Bass Family Leader" for o in s.get(f"/api/documents/{d}").json()["opens"])
+    assert "versions" not in b.get(f"/api/documents/{d}").json() and any(o["name"] == "Bass Vocal Leader" for o in s.get(f"/api/documents/{d}").json()["opens"])
     # the approved version stays while a new one is prepared
     v3 = up(d, PDF + b"3").json()["versions"][0]["id"]
     assert b.get(f"/api/documents/{d}").json()["current"]["number"] == 2 and b.get(f"/api/documents/files/{v3}").status_code == 404
@@ -51,7 +51,7 @@ def test_documents_need_a_second_leader_and_stay_closed():
     y = up(x, c=p).json()["versions"][0]["id"]
     assert act(p, y, "submit") == 200 and act(p, y, "approve") == 403 and act(v, y, "approve") == 200 and "Letter" in seen(t)
     # a document for named people: other managers do not even see the title
-    n = mk(title="Private letter", audience="people", people_ids=[ids(s)["Bass Family Leader"]]).json()["id"]
+    n = mk(title="Private letter", audience="people", people_ids=[ids(s)["Bass Vocal Leader"]]).json()["id"]
     y = up(n).json()["versions"][0]["id"]
     assert "Private letter" not in seen(staff("maestro")) and mk(audience="people").status_code == 422
     act(s, y, "submit"), act(v, y, "approve")
@@ -64,8 +64,8 @@ def test_recognition_belongs_to_the_member():
     s, b, a = staff("secretary"), staff("bass"), staff("alto")
     who = ids(s)
     give = lambda c, name, **k: c.post("/api/recognition", json={"user_id": who[name], "kind": "service", "title": "Helped at Easter", "awarded_on": day(), **k})
-    assert give(b, "Alto Family Leader").status_code == 403 and give(s, "Secretary").status_code == 403 and give(s, "Bass Family Leader", awarded_on=day(1)).status_code == 422
-    i = give(s, "Bass Family Leader").json()["id"]
+    assert give(b, "Alto Vocal Leader").status_code == 403 and give(s, "Secretary").status_code == 403 and give(s, "Bass Vocal Leader", awarded_on=day(1)).status_code == 422
+    i = give(s, "Bass Vocal Leader").json()["id"]
     wall = lambda c: [x["title"] for x in c.get("/api/recognition").json()["wall"]]
     assert "Helped at Easter" in wall(a) and a.post(f"/api/recognition/{i}/share", json={"shared": False}).status_code == 404
     b.post(f"/api/recognition/{i}/share", json={"shared": False})
@@ -89,7 +89,7 @@ def test_private_requests_reach_only_the_right_people():
     p.get(f"/api/care/inbox/{rid}")
     p.post(f"/api/care/inbox/{rid}", json={"text": "Internal note"})
     d = p.post(f"/api/care/inbox/{rid}", json={"text": "We will call you", "to_sender": True}).json()
-    assert d["status"] == "in_progress" and d["sender"] == "Bass Family Leader" and d["seen_by"][0]["name"] == "President"
+    assert d["status"] == "in_progress" and d["sender"] == "Bass Vocal Leader" and d["seen_by"][0]["name"] == "President"
     mine = next(x for x in b.get("/api/care").json()["mine"] if x["reference"] == r3)
     assert [n["text"] for n in mine["notes"]] == ["We will call you"] and staff("alto").post(f"/api/care/{rid}/answer", json={"text": "hello"}).status_code == 404
     # anonymous: no name anywhere, and the code opens the answer
@@ -132,8 +132,8 @@ def test_polls_one_answer_and_real_anonymity():
     assert [x["count"] for x in o[0]["options"]] == [1, 2] and [x["count"] for x in o[1]["options"]] == [2, 1] and o[2]["average"] == 4.0 and "'=cmd()" in s.get(u + "/export.csv").text
     s.post(u + "/status", json={"status": "closed"})
     assert b.get(u).json()["outcome"]["count"] == 3 and s.post(u + "/status", json={"status": "open"}).status_code == 409
-    fam = next(f["id"] for f in s.get("/api/site/families").json() if f["name"] == "Alto")
-    f = s.post("/api/polls", json={"title": "Alto only", "family_id": fam, "questions": q[:1]}).json()["id"]
+    fam = next(f["id"] for f in s.get("/api/site/sections").json() if f["name"] == "Alto")
+    f = s.post("/api/polls", json={"title": "Alto only", "section_id": fam, "questions": q[:1]}).json()["id"]
     s.post(f"/api/polls/{f}/status", json={"status": "open"})
     assert b.get(f"/api/polls/{f}").status_code == 404 and b.post(f"/api/polls/{f}/vote", json={}).status_code == 404 and a.get(f"/api/polls/{f}").status_code == 200
 

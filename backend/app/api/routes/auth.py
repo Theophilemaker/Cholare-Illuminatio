@@ -14,9 +14,10 @@ from ...core.config import get_settings
 from ...core.db import get_db
 from ...core.deps import COOKIE, audit, basic_user, client_ip, current_user, load_session, now, optional_user, rate_limit
 from ...core.security import check_password_strength, decrypt, encrypt, hash_password, verify_password
-from ...models import LoginSession, MemberProfile, OAuthIdentity, User
+from ...models import LoginSession, MemberProfile, OAuthIdentity, User, UserPreference
 from ...services.accounts import (announce_application, consume_token, end_sessions, send_reset, send_verification, start_session,
                                   user_out)
+from ...services.groups import leads
 from ...services.site import get_group
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -209,8 +210,9 @@ def logout(response: Response, s: LoginSession | None = Depends(load_session), d
 
 
 @router.get("/me")
-def me(user: User | None = Depends(optional_user)):
-    return {"user": user_out(user) if user else None}
+def me(user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    look = db.get(UserPreference, user.id) if user else None
+    return {"user": {**user_out(user), "leads": {k: [{"id": g.id, "name": g.name} for g in v] for k, v in leads(db, user).items()}} if user else None, "look": look.look if look else None}
 
 
 class PasswordIn(BaseModel):
