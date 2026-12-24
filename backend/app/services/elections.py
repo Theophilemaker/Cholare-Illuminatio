@@ -56,7 +56,7 @@ def why_not(db: Session, e) -> dict:
     if e.min_attendance:
         A = m.AttendanceRecord
         came = {u: round(100 * a / n) for u, a, n in db.execute(select(A.user_id, func.count().filter(A.status.in_(["present", "late"])), func.count()).join(m.Event, m.Event.id == A.event_id)
-                                                               .where(m.Event.starts_at > now() - timedelta(days=365)).group_by(A.user_id))}
+                                                               .where(A.status.in_(m.COUNTED), m.Event.starts_at > now() - timedelta(days=365)).group_by(A.user_id))}
     d = {}
     for u in active_members(db):
         d[u] = (out.get(str(u.id)) or ("Not a member for long enough" if e.min_months and not (u.joined_on and u.joined_on <= first) else "")

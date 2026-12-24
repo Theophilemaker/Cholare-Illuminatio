@@ -410,6 +410,20 @@ The security centre shows sign-ins, wrong passwords, leaders without two-step si
 
 **Backup and recovery** needs the private storage (Developer > Video storage). CIMS then writes an encrypted copy each week and reads it back as a test. If it fails, the Admin gets a notice.
 
+## Words and score that follow the music
+
+Open the song in the practice studio. Press **Let the words follow**, play the recording, and press the button when each line begins. Save. For the score, open it with **Show it here** and do the same for each page. Members see it at once.
+
+In **Sheet music**, open a score and press **Give to members** to give it to single persons. You see how much each one has read.
+
+## Reasons, badges and certificates
+
+In **Recognition**, press **Reasons and badges**. Make your own reasons with a picture and a colour. A reason can be switched off, not deleted. Beside a recognition, **Make a certificate** opens the certificate form with the name and the title filled in.
+
+## A lost member card
+
+Open the person under Members and press **Stop the old card**. The old code stops at once. The member finds the new code under Member card.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

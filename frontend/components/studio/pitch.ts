@@ -28,3 +28,13 @@ export function readNotes(text: string): [number, number][] | null {
   return out.length && out.length <= 40 ? out : null;
 }
 export const writeNotes = (n: [number, number][]) => n.map(([m, b]) => `${['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][m % 12]}${Math.floor(m / 12) - 1}${b === 1 ? '' : `:${b}`}`).join(' ');
+
+/** When each note began, in thousandths of a second from where it should begin; null when it cannot be measured.
+ *  got = [beat, midi]. A delay that is the same for all notes comes from the phone, not from the singer, so it is taken away. */
+export function onsets(got: [number, number][], notes: [number, number][], starts: number[], beat: number): (number | null)[] {
+  const near = (p: number, m: number) => { const c = (p - m) * 100; return Math.abs(c - 1200 * Math.round(c / 1200)) < 90; };
+  const raw = notes.map(([m, l], k) => { const from = starts[k] - Math.min(0.5, (notes[k - 1]?.[1] ?? 1) * 0.5), to = starts[k] + l * 0.75; let last = -9, was = false;
+    for (const [b, p] of got) { if (b >= to) break; const hit = near(p, m); if (b < from) { was = hit; last = b; continue; } if (hit && (!was || (b - last) * beat > 0.11)) return (b - starts[k]) * beat * 1000; if (hit && was && k && notes[k - 1][0] === m) { last = b; continue; } was = hit; last = b; }
+    return null; });
+  const v = raw.filter((x): x is number => x !== null); if (v.length < 2) return raw.map(() => null); const lag = Math.max(-250, Math.min(250, median(v)!)); return raw.map((x) => (x === null ? null : Math.round(x - lag)));
+}

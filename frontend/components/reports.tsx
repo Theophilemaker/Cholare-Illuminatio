@@ -9,7 +9,7 @@ import { FormModal, Select, TASK } from './work';
 
 type Opt = [string, string][];
 const EVENT: Record<string, string> = { rehearsal: 'Rehearsals', concert: 'Concerts', mass: 'Masses', prayer: 'Prayers', workshop: 'Workshops', meeting: 'Meetings', outreach: 'Outreach', reunion: 'Reunions', retreat: 'Retreats', competition: 'Competitions', celebration: 'Celebrations', event: 'Other activities' };
-const MARK: Opt = [['present', 'Present'], ['late', 'Late'], ['excused', 'Excused'], ['absent', 'Absent']];
+const MARK: Opt = [['present', 'Present'], ['late', 'Late'], ['excused', 'Excused'], ['absent', 'Absent'], ['pending', 'Not confirmed'], ['na', 'Not for this person']];
 const MEET: Record<string, string> = { planned: 'Planned', held: 'Held', cancelled: 'Cancelled' };
 const DEC: Record<string, string> = { open: 'Open', in_progress: 'In progress', done: 'Done', withdrawn: 'Withdrawn' };
 const WORDS: Opt = [['foreword', 'Foreword'], ['highlights', 'Highlights of the year'], ['challenges', 'Difficulties'], ['plans', 'Plans for the next year']];
@@ -27,7 +27,7 @@ export function PrintReports() {
     {f.kind === 'annual' ? <Annual key={year} year={year} /> : f.kind === 'event' ? ev ? <EventReport key={ev} id={ev} /> : <Empty>{tx('There are no activities yet.')}</Empty> : com ? <CommitteeReport key={com + year} id={com} year={year} /> : <Empty>{tx('There are no committees yet.')}</Empty>}</>;
 }
 const Head = ({ title, sub }: { title: string; sub: string }) => { const { identity: i } = useSite().site; return <div className="border-b-4 border-gold pb-5"><p className="font-serif text-lg uppercase tracking-wide">{i.name}</p><h1 className="mt-1 text-4xl">{title}</h1><p className="mt-1 text-lg text-muted">{sub}</p></div>; };
-const marks = (tx: any, a: any): [string, ReactNode][] => [...MARK.map(([k, l]): [string, ReactNode] => [tx(l), a[k]]), [tx('Came (present or late)'), a.rate === null ? '–' : `${a.rate}%`]];
+const marks = (tx: any, a: any): [string, ReactNode][] => [...MARK.slice(0, 4).map(([k, l]): [string, ReactNode] => [tx(l), a[k]]), [tx('Came (present or late)'), a.rate === null ? '–' : `${a.rate}%`]];
 
 function Annual({ year }: { year: string }) {
   const tx = useTx(); const { data: d, error, load } = useData<any>(`/reports/annual/${year}`); const [edit, setEdit] = useState(false); if (!d) return <Wait error={error} />;

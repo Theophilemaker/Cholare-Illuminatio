@@ -41,6 +41,7 @@ class IssueIn(BaseModel):
     event_id: UUID | None = None
     signers: list[Signer] = Field(min_length=1, max_length=2)
     issued_on: date
+    award_id: UUID | None = None
 
 
 def row(c: C) -> dict:
@@ -85,6 +86,14 @@ def issue(body: IssueIn, request: Request, user: User = Depends(CAN), db: Sessio
         raise HTTPException(422, {"field": "issued_on", "message": "The date cannot be in the future."})
     if body.event_id and not db.get(m.Event, body.event_id):
         raise HTTPException(422, {"field": "event_id", "message": "Choose an activity from the list."})
+    award = None
+    if body.award_id:
+        award = db.scalar(select(m.Award).where(m.Award.id == body.award_id).with_for_update())
+        if not award or [award.user_id] != body.user_ids or guests:
+            raise HTTPException(422, {"field": "user_ids", "message": "This recognition belongs to another person."})
+        old = db.get(C, award.certificate_id) if award.certificate_id else None
+        if old and not old.revoked_at:
+            raise HTTPException(409, "This recognition already has a certificate.")
     # The lock stops two leaders from taking the same number at the same moment.
     db.execute(text("select pg_advisory_xact_lock(4211)"))
     year = body.issued_on.year
@@ -99,6 +108,8 @@ def issue(body: IssueIn, request: Request, user: User = Depends(CAN), db: Sessio
         if u:
             notify(db, [u], f"New certificate: {body.title}", "", "/dashboard/certificates")
     db.flush()
+    if award:
+        award.certificate_id = made[0].id
     audit(db, user, "certificate.issued", "certificate", made[0].id, f"{body.title}: {len(made)}, {made[0].number}", request=request)
     db.commit()
     return {"ids": [c.id for c in made]}

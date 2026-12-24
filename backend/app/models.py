@@ -449,6 +449,10 @@ class EventRegistration(Base):
     __table_args__ = (UniqueConstraint("event_id", "email"),)
 
 
+# These four count in every number. "pending" and "na" (not applicable) never do.
+COUNTED = ("present", "late", "excused", "absent")
+
+
 class AttendanceRecord(Base):
     __tablename__ = "attendance_records"
     id: Mapped[uuid.UUID] = pk()
@@ -460,7 +464,7 @@ class AttendanceRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     __table_args__ = (
         UniqueConstraint("event_id", "user_id"),
-        CheckConstraint("status in ('present','absent','late','excused')", name="ck_attendance_status"),
+        CheckConstraint("status in ('present','absent','late','excused','pending','na')", name="ck_attendance_status"),
     )
 
 
@@ -835,6 +839,7 @@ class MusicResource(Base, Stamped):
     is_assigned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # everyone in the voice should complete it
     due_on: Mapped[date | None] = mapped_column(Date)
     rights_note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    timing: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [[second, line or page], …], so words and score follow the music
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     file_backend: Mapped[str] = mapped_column(String(20), default="", server_default="")
     file_key: Mapped[str] = mapped_column(String(300), default="", server_default="")
@@ -856,6 +861,9 @@ class ResourceUse(Base):
     opened: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_opened_at: Mapped[datetime | None] = ts()
     done_at: Mapped[datetime | None] = ts()
+    pages: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # pages of a score that were read
+    page_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_page: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class PracticeGoal(Base, Stamped):
@@ -1002,6 +1010,7 @@ class Mentorship(Base, Stamped):
     note: Mapped[str] = mapped_column(String(500), default="", server_default="")
     started_on: Mapped[date | None] = mapped_column(Date)
     ended_on: Mapped[date | None] = mapped_column(Date)
+    feedback: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # {"mentee": {"stars", "text"}, "mentor": {…}}
     __table_args__ = (CheckConstraint("status in ('requested','proposed','active','ended','declined','cancelled')", name="ck_mentorships_status"),)
 
 
@@ -1162,7 +1171,20 @@ class Award(Base, Stamped):
     awarded_on: Mapped[date] = mapped_column(Date)
     is_shared: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))  # the member decides who sees it
     text: Mapped[str] = mapped_column(Text, default="", server_default="")
+    certificate_id: Mapped[uuid.UUID | None] = fk("certificates.id")
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+class AwardKind(Base, Stamped):
+    """A reason for recognition, with its own badge. The choir makes and changes them."""
+    __tablename__ = "award_kinds"
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    about: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    icon: Mapped[str] = mapped_column(String(20), default="star", server_default="star")
+    colour: Mapped[str] = mapped_column(String(10), default="gold", server_default="gold")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
 
 
 # ---------------------------------------------------------------- feedback, prayer, welfare and safeguarding
@@ -1180,6 +1202,11 @@ class CareRequest(Base):
     status: Mapped[str] = mapped_column(String(20), default="new", server_default="new")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     closed_at: Mapped[datetime | None] = ts()
+    file_backend: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    file_key: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    file_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    file_mime: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    file_size: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     notes: Mapped[list[CareNote]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="CareNote.created_at")
     __table_args__ = (CheckConstraint("kind in ('suggestion','concern','complaint','prayer','welfare','safeguarding')", name="ck_care_requests_kind"),
                       CheckConstraint("status in ('new','in_progress','closed')", name="ck_care_requests_status"))
@@ -1790,6 +1817,8 @@ class VocalResult(Base):
     title: Mapped[str] = mapped_column(String(160))
     score: Mapped[int] = mapped_column(Integer)
     cents: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # distance for each note, null = nothing heard
+    rhythm: Mapped[int | None] = mapped_column(Integer)  # points for starting each note on time; null = not measured
+    timing: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # for each note: thousandths of a second too early (-) or too late (+)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (CheckConstraint("score between 0 and 100", name="ck_vocal_results_score"),)
 
@@ -1975,4 +2004,49 @@ class BackupJob(Base):
     error: Mapped[str] = mapped_column(String(200), default="", server_default="")
     tested_at: Mapped[datetime | None] = ts()
     test_ok: Mapped[bool | None] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- version 15
+class ResourcePerson(Base):
+    """Material that a music leader gives to one person, not to a whole voice."""
+    __tablename__ = "resource_people"
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("music_resources.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    due_on: Mapped[date | None] = mapped_column(Date)
+    given_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CardEvent(Base):
+    """The life of a member card. The code itself is never written here."""
+    __tablename__ = "card_events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # issued | renewed
+    by_id: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BackupFile(Base):
+    """A picture or file that has an encrypted copy in the private storage."""
+    __tablename__ = "backup_files"
+    key: Mapped[str] = mapped_column(String(300), primary_key=True)
+    backend: Mapped[str] = mapped_column(String(20))
+    mime: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    gone_at: Mapped[datetime | None] = ts()  # no record uses it any more; the copy is deleted 60 days later
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RestoreLog(Base):
+    """Written each time when data was brought back, by hand or by CIMS."""
+    __tablename__ = "restore_logs"
+    id: Mapped[uuid.UUID] = pk()
+    done_on: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(10))  # neon | files | test | other
+    reason: Mapped[str] = mapped_column(String(500))
+    result: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    by_id: Mapped[uuid.UUID | None] = fk("users.id")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

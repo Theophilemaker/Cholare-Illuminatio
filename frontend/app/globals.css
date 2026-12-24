@@ -105,3 +105,16 @@ dialog[open].from-left { animation-name: slide-in; } dialog[open].from-right { a
 .paper-bad { position: absolute; inset: 0; display: grid; place-items: center; rotate: -18deg; font: 700 7rem var(--font-serif); color: rgb(179 38 30 / .3); pointer-events: none; }
 @page certificate { size: A4 landscape; margin: 0; }
 @media print { .paper { zoom: 1 !important; page: certificate; break-after: page; box-shadow: none; } }
+
+/* The footer: each column comes up in turn, and each link takes its own colour under the pointer. */
+.foot-link { color: rgb(255 255 255 / .88); text-decoration: none; transition: color .18s var(--ease), translate .18s var(--ease); }
+a.foot-link { display: inline-block; }
+.foot-link:hover, .foot-link:focus-visible { color: var(--hover, #ffd15c); translate: 4px 0; }
+.foot-dot { display: grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .6); color: #fff; font-size: .8125rem; font-weight: 700; line-height: 1; text-decoration: none; transition: background-color .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease), translate .18s var(--ease), scale .18s var(--ease); }
+.foot-dot:hover, .foot-dot:focus-visible { background: var(--hover); border-color: var(--hover); color: var(--on); translate: 0 -3px; scale: 1.08; }
+@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
+  .foot-in { animation: foot-in linear both; animation-timeline: view(); animation-range: entry calc(var(--i, 0) * 3%) entry calc(35% + var(--i, 0) * 6%); }
+} }
+@keyframes foot-in { from { translate: 0 34px; } }
+[data-motion=reduced] .foot-in { animation: none; } [data-motion=reduced] .foot-link:hover, [data-motion=reduced] .foot-dot:hover { translate: none; scale: none; }
+[data-links=marked] a.foot-link { text-decoration: underline; }

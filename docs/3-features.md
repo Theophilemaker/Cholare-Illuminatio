@@ -113,11 +113,21 @@
 | Security centre, last sign-ins, sign out on other devices | 14 | Tested |  |
 | Backup and recovery: weekly encrypted copy, test, download | 14 | Tested with a test storage | The private S3 storage |
 | Translation desk with check by a person | 14 | Tested. The AI draft was not tested with a real AI service | An AI key |
+| Rhythm in vocal training, words and score pages that follow the music, songs by difficulty | 15 | Tested with test sounds, not with a real singer | A music leader sets the times once |
+| Sheet music for single members, with reading progress | 15 | Tested |  |
+| Own reasons with badges, certificate from a recognition | 15 | Tested |  |
+| File with a suggestion or request, also without a name | 15 | Tested |  |
+| Feedback at the end of a mentorship, more topics | 15 | Tested |  |
+| Statuses Not confirmed and Not for this person | 15 | Tested |  |
+| Insights as Excel and CSV, birthdays, announcements and budget in the command centre | 15 | Tested |  |
+| History of the member card, stop a lost card | 15 | Tested |  |
+| Copies of pictures and files, bring back missing files, list of recoveries | 15 | Tested with a test storage | The private S3 storage |
+| Footer with letter circles, own colours and movement | 15 | Tested |  |
 
 ## Not in this version
 
-- Judging breath, colour of the voice, words or feeling. Vocal training measures only the pitch of single notes.
-- Bringing a backup back with one button. The steps use Neon, so nothing is overwritten by mistake.
+- Judging breath, colour of the voice, words or feeling. Vocal training measures the pitch and the start of single notes.
+- Bringing records back with one button. The steps use Neon, so nothing is overwritten by mistake. Missing pictures and files can come back with one button.
 
 An unlisted YouTube link is not private.
 

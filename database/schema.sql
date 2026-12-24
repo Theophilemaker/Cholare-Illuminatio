@@ -3115,5 +3115,122 @@ insert into vocal_exercises (title, about, notes, bpm, level) values ('Half step
 
 UPDATE alembic_version SET version_num='0017' WHERE alembic_version.version_num = '0016';
 
+-- Running upgrade 0017 -> 0018
+
+CREATE TABLE award_kinds (
+    code VARCHAR(20) NOT NULL, 
+    name VARCHAR(80) NOT NULL, 
+    about VARCHAR(300) DEFAULT '' NOT NULL, 
+    icon VARCHAR(20) DEFAULT 'star' NOT NULL, 
+    colour VARCHAR(10) DEFAULT 'gold' NOT NULL, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_award_kinds PRIMARY KEY (code)
+);
+
+CREATE TABLE backup_files (
+    key VARCHAR(300) NOT NULL, 
+    backend VARCHAR(20) NOT NULL, 
+    mime VARCHAR(100) NOT NULL, 
+    size INTEGER NOT NULL, 
+    sha256 VARCHAR(64) NOT NULL, 
+    gone_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_backup_files PRIMARY KEY (key)
+);
+
+CREATE TABLE card_events (
+    id BIGSERIAL NOT NULL, 
+    user_id UUID NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    by_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_card_events PRIMARY KEY (id), 
+    CONSTRAINT fk_card_events_by_id FOREIGN KEY(by_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_card_events_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_card_events_user_id ON card_events (user_id);
+
+CREATE TABLE restore_logs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    done_on DATE NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    reason VARCHAR(500) NOT NULL, 
+    result VARCHAR(500) DEFAULT '' NOT NULL, 
+    by_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_restore_logs PRIMARY KEY (id), 
+    CONSTRAINT fk_restore_logs_by_id FOREIGN KEY(by_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE resource_people (
+    resource_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    due_on DATE, 
+    given_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_resource_people PRIMARY KEY (resource_id, user_id), 
+    CONSTRAINT fk_resource_people_given_by FOREIGN KEY(given_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_resource_people_resource_id FOREIGN KEY(resource_id) REFERENCES music_resources (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_resource_people_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_resource_people_user_id ON resource_people (user_id);
+
+ALTER TABLE awards ADD COLUMN certificate_id UUID;
+
+ALTER TABLE awards ADD CONSTRAINT fk_awards_certificate_id FOREIGN KEY(certificate_id) REFERENCES certificates (id) ON DELETE SET NULL;
+
+ALTER TABLE care_requests ADD COLUMN file_backend VARCHAR(20) DEFAULT '' NOT NULL;
+
+ALTER TABLE care_requests ADD COLUMN file_key VARCHAR(300) DEFAULT '' NOT NULL;
+
+ALTER TABLE care_requests ADD COLUMN file_name VARCHAR(200) DEFAULT '' NOT NULL;
+
+ALTER TABLE care_requests ADD COLUMN file_mime VARCHAR(100) DEFAULT '' NOT NULL;
+
+ALTER TABLE care_requests ADD COLUMN file_size INTEGER DEFAULT '0' NOT NULL;
+
+ALTER TABLE mentorships ADD COLUMN feedback JSONB DEFAULT '{}' NOT NULL;
+
+ALTER TABLE music_resources ADD COLUMN timing JSONB DEFAULT '[]' NOT NULL;
+
+ALTER TABLE resource_use ADD COLUMN pages JSONB DEFAULT '[]' NOT NULL;
+
+ALTER TABLE resource_use ADD COLUMN page_count INTEGER DEFAULT '0' NOT NULL;
+
+ALTER TABLE resource_use ADD COLUMN last_page INTEGER DEFAULT '0' NOT NULL;
+
+ALTER TABLE vocal_results ADD COLUMN rhythm INTEGER;
+
+ALTER TABLE vocal_results ADD COLUMN timing JSONB DEFAULT '[]' NOT NULL;
+
+ALTER TABLE attendance_records DROP CONSTRAINT ck_attendance_status;
+
+ALTER TABLE attendance_records ADD CONSTRAINT ck_attendance_status CHECK (status in ('present','absent','late','excused','pending','na'));
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('attendance', 'Faithful attendance', 'Came to almost every activity.', 'calendar', 'blue', 0);
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('commitment', 'Commitment', 'Keeps promises, also when it is hard.', 'flame', 'wine', 1);
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('improvement', 'Musical progress', 'Sings clearly better than before.', 'sprout', 'green', 2);
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('service', 'Service', 'Works for others without being asked.', 'hands', 'teal', 3);
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('leadership', 'Good leadership', 'Guides others with patience.', 'crown', 'gold', 4);
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('achievement', 'Achievement', 'Reached something special.', 'trophy', 'gold', 5);
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('performance', 'Outstanding performance', 'Sang or played with great care.', 'mic', 'purple', 6);
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('community', 'Community service', 'Helped people outside the choir.', 'heart', 'wine', 7);
+
+insert into award_kinds (code, name, about, icon, colour, position) values ('years', 'Long membership', 'Many faithful years in the choir.', 'medal', 'blue', 8);
+
+UPDATE alembic_version SET version_num='0018' WHERE alembic_version.version_num = '0017';
+
 COMMIT;
 

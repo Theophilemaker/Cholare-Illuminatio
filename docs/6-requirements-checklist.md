@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 14. The new complete SRS (43 parts) is compared in its own table at the end.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 15. The new complete SRS (43 parts) is compared in its own table at the end.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -41,7 +41,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 32 Search and reports | Done | Website search, one search for the dashboard, filters and reports work. The report builder and Excel files work. Each person arranges the dashboard |
 | 33 AI services | Done | Keys, models, fallback, limits, usage and estimated cost |
 | 34 AI assistants | Done | All 20: one on the website and 19 in the dashboard. They read counts and published texts, never names or money. Quality depends on the AI service that you choose |
-| 35 Automation Centre | Done | 33 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Leaders build own automations on the screen. Summaries of documents and the report of the day are off until the Admin turns them on. Runs once a day |
+| 35 Automation Centre | Done | 34 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Leaders build own automations on the screen. Summaries of documents and the report of the day are off until the Admin turns them on. Runs once a day |
 | 36 Notifications and email | Partly | In-app notices, read status, personal choice of topics, the most important emails, email to registered guests. The Admin changes the email texts; daily news by email; notices on the phone. Not yet tested with a real mail server or phone |
 | 37 Four languages | Done | Needs review by fluent speakers. A new text written by a leader stays in English until somebody translates it under **Languages** |
 | 38 Security and privacy | Done | Deletion rules, own data as a file, two-step sign-in, activity log, backup of the records for the Admin |
@@ -98,7 +98,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 18 Alumni, 19 Finance, 20 Inventory, 21 Transport | Done | Finance can be compared with the bank statement |
 | 22 Documents and knowledge | Done | Answers from the content of documents. A scanned PDF has no text to read |
 | 23 Media, 24 Certificates | Done | Certificates are printed to PDF by the browser. QR code and public check work |
-| 25–26 AI and automation | Done | 20 assistants, 33 automations, own automations made on the screen. They run once a day |
+| 25–26 AI and automation | Done | 20 assistants, 34 automations, own automations made on the screen. They run once a day |
 | 27, 33 Notifications and email | Partly | Notices on the phone and editable email texts work, but are not yet tested with a real phone and mail server. SMTP is set on the server, not on a screen, so the password stays outside the database |
 | 28 Administration | Done | Maintenance mode and a backup of the records. Neon keeps the complete backup |
 | 29 Roles | Done | As you asked, Super Admin and Admin are one role, Admin, with everything. The SRS keeps them apart and keeps finance and care away from technical staff |
@@ -111,31 +111,31 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 37 Help centre | Done | 14 step-by-step guides with a search, questions and answers, contact and assistant |
 | 42 Tests | Done | Server tests and browser walkthroughs. Real Google, Microsoft, email, YouTube and storage accounts can be tested only by you |
 
-## The 21 advanced features (version 14)
+## The 21 advanced features (versions 14 and 15)
 
 | Feature | State | Notes |
 | --- | --- | --- |
-| 1 Vocal training and pitch | Done | Exercises, pitch line while singing, points for each note, progress, next exercise, exercises for a voice. The sound never leaves the phone. It measures only pitch, not breath, colour or rhythm |
-| 2 SATB practice studio | Done | Each voice alone, volume, speed, loop, marks, learned, link to the sheet music. Text and score do not move together with the music |
+| 1 Vocal training and pitch | Done | Exercises, pitch line while singing, points for each note, progress, next exercise, exercises for a voice. The sound never leaves the phone. It measures pitch and rhythm of single notes, not breath, colour or feeling |
+| 2 SATB practice studio | Done | Each voice alone, volume, speed, loop, marks, learned, link to the sheet music. Words and pages follow the music after a leader set the times |
 | 3 Performance planner | Done | Order, person, day, needs, readiness of each voice, approval by the Director of Music, files, print, evaluation |
 | 4 Voice portfolio | Done | Recordings, notes, goals, feedback, history. The member decides who listens |
-| 5 Sheet music | Done | PDF, zoom, highlight, notes, bookmarks, notes of the music leaders for all. A score is given to a voice, not to single persons |
-| 6 QR check-in | Done | Changing code in the hall, scan of the card, no double record, corrections, scans without internet. Statuses are present, late, excused and absent |
+| 5 Sheet music | Done | PDF, zoom, highlight, notes, bookmarks, notes of the music leaders for all. Scores for single members, reading progress |
+| 6 QR check-in | Done | Changing code in the hall, scan of the card, no double record, corrections, scans without internet. Statuses: present, late, excused, absent, not confirmed, not for this person |
 | 7 Availability and absences | Done | Answers with a last day, reminders, who has not answered, absence requests with a decision |
 | 8 Journeys | Done before | Version 7. No change |
 | 9 Approval centre | Done | One list. The decision stays on the page of each part, with its rules |
 | 10 History | Done | Now also with video, document, activity and a filter |
-| 11 Recognition | Done | Proposals by members, decision by another person, certificates. No ranking |
-| 12 Suggestions and votes | Done before | Versions 4 and 13 |
-| 13 Mentorship | Done | Now with meetings, notes and reminders |
+| 11 Recognition | Done | Own reasons, badges, proposals, certificates. No ranking |
+| 12 Suggestions and votes | Done | Versions 4 and 13, files since version 15 |
+| 13 Mentorship | Done | Meetings, notes, reminders and feedback |
 | 14 Service to others | Done | Projects, helpers, hours, money through Finance, result on the website |
 | 15 Card and poster studio | Done | Ten occasions, three styles, five colours, four sizes, picture and PDF, approval. The logo stays as it is |
-| 16 Performance insights | Done | Facts by fixed rules with their numbers. AI only writes a summary of sums |
-| 17 Member card | Done | Now with a public check. A new code makes the old card invalid |
+| 16 Performance insights | Done | Facts by fixed rules with their numbers. AI only writes a summary of sums. Excel and CSV |
+| 17 Member card | Done | Public check, history, and a leader can stop a lost card |
 | 18 Security centre | Done | For each member and for the Admin |
-| 19 Backup and recovery | Partly | Weekly encrypted copy, test, download, notice. Needs the private storage. Files and pictures are not inside, and bringing data back is done by hand in Neon |
+| 19 Backup and recovery | Done, needs the private storage | Weekly encrypted copy, test, download, notice, copies of pictures and files, list of recoveries. Records come back by hand through Neon, on purpose |
 | 20 Translation desk | Done | AI draft, change by hand, check by a person |
-| 21 Command centre | Done | Parts follow the role and the permissions |
+| 21 Command centre | Done | Parts follow the role. Birthdays, announcements and budget too |
 
 Different by your decision: Super Admin and Admin are one role, and there is no chat inside CIMS.
 

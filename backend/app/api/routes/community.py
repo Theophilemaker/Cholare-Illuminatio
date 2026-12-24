@@ -17,6 +17,7 @@ from ...core.security import sign
 from ...models import User
 from ...services.groups import leads
 from ...services.notify import active_members, notify, reaches, users_with
+from .recognition import valid_kind
 from ...services.site import get_group, local_now, media_by_id
 
 router = APIRouter(tags=["Community"])
@@ -154,10 +155,13 @@ def check_in_self(body: DoorIn, request: Request, user: User = Depends(member), 
     a = db.scalar(select(R).where(R.event_id == e.id, R.user_id == user.id).with_for_update())
     if a and a.status in ("present", "late"):
         return {"title": e.title, "status": a.status, "again": True}
-    if a:  # a leader has already written something else
+    if a and a.status != "pending":  # a leader has already written something else
         raise HTTPException(409, "A leader has already recorded your attendance. Ask for a correction under Events and rehearsals.")
     status = "late" if now() > e.starts_at + timedelta(minutes=15) else "present"
-    db.add(R(event_id=e.id, user_id=user.id, status=status, note="", recorded_by=user.id))
+    if a:
+        a.status, a.recorded_by = status, user.id
+    else:
+        db.add(R(event_id=e.id, user_id=user.id, status=status, note="", recorded_by=user.id))
     audit(db, user, "attendance.self", "attendance", e.id, f"{e.title}: {user.full_name}", request=request)
     db.commit()
     return {"title": e.title, "status": status, "again": False}
@@ -196,12 +200,11 @@ def pick_events(_: User = Depends(require("history.manage")), user: User = Depen
 
 # ---------------------------------------------------------------- nominations
 N = m.Nomination
-KIND = Literal["attendance", "commitment", "improvement", "service", "leadership", "achievement"]
 
 
 class NominateIn(In):
     user_id: UUID
-    kind: KIND
+    kind: str = Field(max_length=20)
     reason: str = Field(min_length=10, max_length=1000)
 
 
@@ -222,6 +225,7 @@ def nominate(body: NominateIn, user: User = Depends(member), db: Session = Depen
     rate_limit(db, f"nominate:{user.id}", 5, 86400)
     if body.user_id == user.id or body.user_id not in {u.id for u in active_members(db)}:
         raise HTTPException(422, {"field": "user_id", "message": "Choose another active member."})
+    valid_kind(db, body.kind)
     db.add(N(created_by=user.id, **body.model_dump()))
     notify(db, [u for u in users_with(db, "recognition.manage") if u.id not in (user.id, body.user_id)], "A member is proposed for recognition", "", "/dashboard/recognition")
     db.commit()

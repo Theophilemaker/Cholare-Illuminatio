@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ... import models as m
@@ -65,7 +66,7 @@ def exercises(user: User = Depends(member), db: Session = Depends(get_db)):
     # The next step by a simple rule: first what was given and not tried, then the easiest one below 80.
     pick = next((x for x in items if x["is_assigned"] and x["best"] is None), None) or next((x for x in items if (x["best"] or 0) < 80), None)
     return {"items": items, "can_edit": boss, "can_see": boss or bool(leads(db, user)["section"]), "voice": user.section.name if user.section else "", "next": pick["id"] if pick else None,
-            "history": [{"id": r.id, "title": r.title, "score": r.score, "cents": r.cents, "created_at": r.created_at} for r in mine[:60]]}
+            "history": [{"id": r.id, "title": r.title, "score": r.score, "rhythm": r.rhythm, "cents": r.cents, "created_at": r.created_at} for r in mine[:60]]}
 
 
 def tell_exercise(db: Session, x, was: bool):
@@ -110,6 +111,7 @@ def drop_exercise(xid: UUID, request: Request, user: User = Depends(TEACH), db: 
 
 class ResultIn(In):
     exercise_id: UUID
+    timing: list[Annotated[int, Field(ge=-4000, le=4000)] | None] = Field(default=[], max_length=40)
     cents: list[Annotated[int, Field(ge=-1200, le=1200)] | None] = Field(min_length=1, max_length=40)
 
 
@@ -121,10 +123,13 @@ def result(body: ResultIn, user: User = Depends(member), db: Session = Depends(g
     if not x or len(body.cents) != len(x.notes):
         raise HTTPException(422, "This exercise has changed. Load the page again.")
     points = [0 if c is None else max(0, min(100, round(100 - (abs(c) - 25) * 0.8))) for c in body.cents]
-    r = S(user_id=user.id, exercise_id=x.id, title=x.title, score=round(sum(points) / len(points)), cents=body.cents)
+    # Rhythm: full points within a tenth of a second, none from half a second on. A note that was not heard has none.
+    heard_ = [t for t in body.timing if t is not None]
+    on_time = [0 if t is None else max(0, min(100, round(100 - (abs(t) - 100) / 4))) for t in body.timing] if heard_ and len(body.timing) == len(x.notes) else []
+    r = S(user_id=user.id, exercise_id=x.id, title=x.title, score=round(sum(points) / len(points)), cents=body.cents, timing=body.timing if on_time else [], rhythm=round(sum(on_time) / len(on_time)) if on_time else None)
     db.add(r)
     db.commit()
-    return {"score": r.score, "points": points}
+    return {"score": r.score, "points": points, "rhythm": r.rhythm, "on_time": on_time}
 
 
 @router.get("/singers")
@@ -260,8 +265,24 @@ def practice_song(sid: UUID, user: User = Depends(member), db: Session = Depends
     used = {u.resource_id for u in db.scalars(select(m.ResourceUse).where(m.ResourceUse.user_id == user.id, m.ResourceUse.done_at.is_not(None)))}
     return {"id": s.id, "title": s.title, "composer": s.composer, "skills": s.skills, "guidance": s.guidance, "my_section": user.section.name if user.section else "",
             "tracks": [{"id": r.id, "title": r.title, "section": secs.get(r.section_id), "mine": bool(r.section_id and r.section_id == user.section_id), "done": r.id in used} for r in rows if r.kind == "audio" and r.file_key],
-            "lyrics": [{"id": r.id, "title": r.title, "body": r.body} for r in rows if r.kind == "lyrics" and r.body], "sheets": [{"id": r.id, "title": r.title, "section": secs.get(r.section_id)} for r in rows if r.kind == "sheet" and r.file_mime == "application/pdf"],
+            "can_time": teaches(user), "lyrics": [{"id": r.id, "title": r.title, "body": r.body, "timing": r.timing} for r in rows if r.kind == "lyrics" and r.body], "sheets": [{"id": r.id, "title": r.title, "section": secs.get(r.section_id), "timing": r.timing} for r in rows if r.kind == "sheet" and r.file_mime == "application/pdf"],
             "marks": [{"id": x.id, "seconds": x.seconds, "label": x.label} for x in db.scalars(select(T).where(T.song_id == sid, T.user_id == user.id).order_by(T.seconds))]}
+
+
+class TimingIn(In):
+    timing: list[tuple[Annotated[float, Field(ge=0, le=7200)], Annotated[int, Field(ge=0, le=2000)]]] = Field(max_length=500)
+
+
+@router.put("/timing/{rid}")
+def save_timing(rid: UUID, body: TimingIn, request: Request, user: User = Depends(TEACH), db: Session = Depends(get_db)):
+    """At which second each line of the words, or each page of the score, begins."""
+    r = find_resource(db, rid, user)
+    if r.kind not in ("lyrics", "sheet"):
+        raise HTTPException(422, "Only words and sheet music can follow a recording.")
+    r.timing = [list(x) for x in sorted(body.timing)]
+    audit(db, user, "music.updated", "music", rid, r.title, request=request)
+    db.commit()
+    return {"timing": r.timing}
 
 
 class MarkIn(In):
@@ -298,21 +319,83 @@ class NoteIn(In):
     is_public: bool = False
 
 
+def reading(u) -> int | None:
+    """Percent of the pages that were on the screen."""
+    return round(100 * min(len(u.pages), u.page_count) / u.page_count) if u and u.page_count else None
+
+
 @router.get("/scores")
 def scores(user: User = Depends(member), db: Session = Depends(get_db)):
     songs, secs = lookups(db)
     R = m.MusicResource
     n = dict(db.execute(select(N.resource_id, func.count()).where(N.user_id == user.id).group_by(N.resource_id)).all())
+    P, U = m.ResourcePerson, m.ResourceUse
+    given = {p.resource_id: p for p in db.scalars(select(P).where(P.user_id == user.id))}
+    use = {u.resource_id: u for u in db.scalars(select(U).where(U.user_id == user.id))}
     rows = db.scalars(select(R).where(R.kind == "sheet", R.file_mime == "application/pdf", *([] if teaches(user) else [R.is_published])).order_by(R.title))
-    return [{"id": r.id, "title": r.title, "song": songs.get(r.song_id), "section": secs.get(r.section_id), "notes": n.get(r.id, 0)} for r in rows]
+    return [{"id": r.id, "title": r.title, "song": songs.get(r.song_id), "section": secs.get(r.section_id), "notes": n.get(r.id, 0), "level": r.level, "given": r.id in given, "due_on": given[r.id].due_on if r.id in given else None, "read": reading(use.get(r.id))} for r in rows]
 
 
 @router.get("/scores/{rid}")
 def score(rid: UUID, user: User = Depends(member), db: Session = Depends(get_db)):
     r = find_resource(db, rid, user)
     names = dict(db.execute(select(User.id, User.full_name)).all())
-    return {"id": r.id, "title": r.title, "can_publish": teaches(user), "notes": [{**jsonable(x, hide=("user_id", "resource_id")), "mine": x.user_id == user.id, "by": names.get(x.user_id, "") if x.user_id != user.id else ""}
+    u = db.get(m.ResourceUse, (rid, user.id))
+    return {"id": r.id, "title": r.title, "can_publish": teaches(user), "read": reading(u), "last_page": u.last_page if u else 0, "notes": [{**jsonable(x, hide=("user_id", "resource_id")), "mine": x.user_id == user.id, "by": names.get(x.user_id, "") if x.user_id != user.id else ""}
                                                                                for x in db.scalars(select(N).where(N.resource_id == rid, or_(N.user_id == user.id, N.is_public)).order_by(N.page, N.y))]}
+
+
+class PageIn(In):
+    page: int = Field(ge=1, le=500)
+    pages: int = Field(ge=1, le=500)
+
+
+@router.post("/scores/{rid}/read")
+def read_page(rid: UUID, body: PageIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    find_resource(db, rid, user)
+    U = m.ResourceUse
+    db.execute(insert(U).values(resource_id=rid, user_id=user.id).on_conflict_do_nothing())
+    u = db.scalar(select(U).where(U.resource_id == rid, U.user_id == user.id).with_for_update())
+    u.pages, u.page_count, u.last_page = sorted({p for p in [*u.pages, body.page] if p <= body.pages}), body.pages, min(body.page, body.pages)
+    db.commit()
+    return {"read": reading(u)}
+
+
+class GiveIn(In):
+    user_ids: list[UUID] = Field(max_length=200)
+    due_on: date | None = None
+
+
+@router.get("/scores/{rid}/people")
+def given_to(rid: UUID, user: User = Depends(TEACH), db: Session = Depends(get_db)):
+    find_resource(db, rid, user)
+    P, U = m.ResourcePerson, m.ResourceUse
+    given = {p.user_id: p for p in db.scalars(select(P).where(P.resource_id == rid))}
+    use = {u.user_id: u for u in db.scalars(select(U).where(U.resource_id == rid))}
+    return [{"id": u.id, "name": u.full_name, "section": u.section.name if u.section else "", "given": u.id in given, "due_on": given[u.id].due_on if u.id in given else None, "read": reading(use.get(u.id)), "done": bool(u.id in use and use[u.id].done_at)}
+            for u in sorted(active_members(db), key=lambda u: u.full_name)]
+
+
+@router.put("/scores/{rid}/people")
+def give_to(rid: UUID, body: GiveIn, request: Request, user: User = Depends(TEACH), db: Session = Depends(get_db)):
+    r, P = find_resource(db, rid, user), m.ResourcePerson
+    people = {u.id: u for u in active_members(db)}
+    if set(body.user_ids) - set(people):
+        raise HTTPException(422, {"field": "user_ids", "message": "Choose active members from the list."})
+    if not r.is_published and body.user_ids:
+        raise HTTPException(409, "Publish this material first, so that the person can open it.")
+    old = {p.user_id: p for p in db.scalars(select(P).where(P.resource_id == rid))}
+    for k, p in old.items():
+        if k not in body.user_ids:
+            db.delete(p)
+        else:
+            p.due_on = body.due_on
+    new = [k for k in dict.fromkeys(body.user_ids) if k not in old]
+    db.add_all(P(resource_id=rid, user_id=k, due_on=body.due_on, given_by=user.id) for k in new)
+    notify(db, [people[k] for k in new if k != user.id], "You have sheet music to learn", r.title, "/dashboard/scores")
+    audit(db, user, "music.given", "music", rid, r.title, request=request)
+    db.commit()
+    return given_to(rid, user, db)
 
 
 @router.post("/scores/{rid}/notes", status_code=201)

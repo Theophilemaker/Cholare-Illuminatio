@@ -1,6 +1,7 @@
 """The approval centre, the command centre, numbers with their proof, the security centre, texts in four languages, and backups."""
 import json
-from datetime import timedelta
+import re
+from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -23,6 +24,8 @@ from ...services.accounts import end_sessions
 from ...services.groups import leads
 from ...services.notify import active_members, notify, users_with
 from ...services.site import get_group, local_now
+from ...services.table import csv_file
+from .birthdays import birthdays_for
 from .community import their_leader
 from .custom_forms import decides
 from .languages import key as text_key
@@ -142,7 +145,7 @@ def share(a: int, b: int) -> int | None:
 def measure(db: Session, people: dict, start, end, whole: bool) -> dict:
     """Counted from the records of one period, for the given people."""
     ids, R, E = list(people), m.AttendanceRecord, m.Event
-    marks = db.execute(select(R.user_id, func.count().filter(R.status.in_(["present", "late"])), func.count()).join(E, E.id == R.event_id).where(E.starts_at >= start, E.starts_at < end, R.user_id.in_(ids)).group_by(R.user_id)).all()
+    marks = db.execute(select(R.user_id, func.count().filter(R.status.in_(["present", "late"])), func.count()).join(E, E.id == R.event_id).where(R.status.in_(m.COUNTED), E.starts_at >= start, E.starts_at < end, R.user_id.in_(ids)).group_by(R.user_id)).all()
     came, noted = sum(x[1] for x in marks), sum(x[2] for x in marks)
     T, A = m.Task, m.TaskAssignee
     tasks = [T.due_on >= start.date(), T.due_on < end.date(), T.status != "cancelled", T.id.in_(select(A.task_id).where(A.user_id.in_(ids)))]
@@ -212,6 +215,16 @@ def insights(days: int = Query(90, ge=7, le=366), user: User = Depends(current_u
     return analysis(db, user, days)
 
 
+@router.get("/insights.csv")
+def insights_file(days: int = Query(90, ge=7, le=366), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    d = analysis(db, user, days)
+    rows = [["", k, d["now"].get(k), d["before"].get(k)] for k in d["now"]] + [[v["name"], k, v[k], ""] for v in d["voices"] for k in ("people", "attendance", "noted", "practice", "singing")]
+    if "money" in d:
+        rows += [[d["money"]["currency"], k, d["money"]["now"].get(k, "0"), d["money"]["before"].get(k, "0")] for k in ("income", "expense")]
+    rows += [["fact", re.sub(r"\{(\d+)\}", lambda x: str(f["args"][int(x[1])]), f["text"]), "", f["do"]] for f in d["facts"]]
+    return csv_file(f"insights-{days}-days", ["Part", "Number", f"Last {days} days", "Before"], rows)
+
+
 class SummaryIn(In):
     days: Literal[30, 90, 180, 365] = 90
     language: Literal["en", "fr", "rw", "sw"] = "en"
@@ -232,6 +245,10 @@ def insights_summary(body: SummaryIn, user: User = Depends(current_user), db: Se
 
 
 # ---------------------------------------------------------------- the command centre
+def whole_choir(can: set) -> bool:
+    return bool({"members.view", "birthdays.manage", "reports.view"} & can)
+
+
 @router.get("/command")
 def command(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """One overview that follows the role. A part that the role may not see is not even counted."""
@@ -270,6 +287,9 @@ def command(user: User = Depends(current_user), db: Session = Depends(get_db)):
         except HTTPException:
             pass
         d["away"] = n(m.Absence, m.Absence.status == "accepted", m.Absence.from_on <= today, m.Absence.until_on >= today) if "attendance.manage" in can else None
+    N = m.NewsPost
+    d["birthdays"] = [{k: b[k] for k in ("id", "name", "days", "date")} for b in birthdays_for(db, user, 14) if not b["me"] and (whole_choir(can) or b["id"] in {u.id for u in people if u.family_id in {g.id for g in mine["family"]} or u.section_id in {g.id for g in mine["section"]}})][:8]
+    d["news"] = [{"id": x.id, "title": x.title, "slug": x.slug, "at": x.published_on} for x in db.scalars(select(N).where(N.is_published, N.kind == "announcement", or_(N.expires_on.is_(None), N.expires_on >= today)).order_by(N.published_on.desc().nulls_last()).limit(4))]
     if "care.welfare" in can:
         d["care"] = n(m.CareRequest, m.CareRequest.status.in_(["new", "open", "received", "in_progress"]))
     if "tasks.manage" in can:
@@ -277,7 +297,8 @@ def command(user: User = Depends(current_user), db: Session = Depends(get_db)):
     if "finance.view" in can:
         F = m.FinanceEntry
         s = {k: str(v) for k, v in db.execute(select(F.kind, func.sum(F.amount)).where(F.status == "approved", func.extract("year", F.occurred_on) == today.year).group_by(F.kind)).all()}
-        d["money"] = {"income": s.get("income", "0"), "expense": s.get("expense", "0"), "currency": get_group(db, "system").currency, "year": today.year}
+        plan = {k: str(v) for k, v in db.execute(select(m.FinanceCategory.kind, func.sum(m.Budget.amount)).join(m.FinanceCategory, m.FinanceCategory.id == m.Budget.category_id).where(m.Budget.year == today.year).group_by(m.FinanceCategory.kind)).all()}
+        d["money"] = {"plan": {"income": plan.get("income", "0"), "expense": plan.get("expense", "0")}, "income": s.get("income", "0"), "expense": s.get("expense", "0"), "currency": get_group(db, "system").currency, "year": today.year}
     if "developer.manage" in can:
         last = db.scalar(select(m.BackupJob).order_by(m.BackupJob.created_at.desc()).limit(1))
         day = t - timedelta(days=1)
@@ -439,7 +460,8 @@ B = m.BackupJob
 
 @router.get("/admin/backups")
 def backups(_: User = Depends(owner), db: Session = Depends(get_db)):
-    return {"ready": bucket.ready(), "items": [{**jsonable(j, hide=("file_key", "sha256")), "has_file": bool(j.file_key)} for j in db.scalars(select(B).order_by(B.created_at.desc()).limit(60))]}
+    L, names = m.RestoreLog, dict(db.execute(select(User.id, User.full_name)).all())
+    return {"files": bk.file_state(db), "restores": [{**jsonable(x, hide=("by_id",)), "by": names.get(x.by_id, "")} for x in db.scalars(select(L).order_by(L.done_on.desc(), L.created_at.desc()).limit(50))], "ready": bucket.ready(), "items": [{**jsonable(j, hide=("file_key", "sha256")), "has_file": bool(j.file_key)} for j in db.scalars(select(B).order_by(B.created_at.desc()).limit(60))]}
 
 
 @router.post("/admin/backups")
@@ -450,6 +472,49 @@ def back_up(request: Request, user: User = Depends(owner), db: Session = Depends
         raise HTTPException(409, "First set up the private storage under Developer, Video storage.")
     j = bk.run(db, VERSION, "manual")
     audit(db, user, "system.backup", "system", "backup", j.status, request=request)
+    db.commit()
+    return backups(user, db)
+
+
+@router.post("/admin/backups/files")
+def copy_now(request: Request, user: User = Depends(owner), db: Session = Depends(get_db)):
+    rate_limit(db, f"backup-files:{user.id}", 60, 3600)
+    if not bucket.ready():
+        raise HTTPException(409, "First set up the private storage under Developer, Video storage.")
+    r = bk.copy_files(db, 6)
+    audit(db, user, "system.files_copied", "system", "backup", str(r["copied"]), request=request)
+    db.commit()
+    return {**backups(user, db), "result": r}
+
+
+@router.post("/admin/backups/files/bring-back")
+def bring_back(request: Request, user: User = Depends(owner), db: Session = Depends(get_db)):
+    """Only files that are gone. Nothing that exists is replaced."""
+    rate_limit(db, f"backup-files:{user.id}", 60, 3600)
+    if not bucket.ready():
+        raise HTTPException(409, "First set up the private storage under Developer, Video storage.")
+    r = bk.bring_back(db, 6)
+    if r["back"] or r["failed"]:
+        db.add(m.RestoreLog(done_on=local_now(db).date(), kind="files", reason="Files were missing", result=f"{r['back']} / {r['back'] + r['failed']}", by_id=user.id))
+    audit(db, user, "system.files_restored", "system", "backup", str(r["back"]), request=request)
+    db.commit()
+    return {**backups(user, db), "result": r}
+
+
+class RestoreIn(In):
+    done_on: date
+    kind: Literal["neon", "test", "other"]
+    reason: str = Field(min_length=3, max_length=500)
+    result: str = Field(default="", max_length=500)
+
+
+@router.post("/admin/backups/restores", status_code=201)
+def note_restore(body: RestoreIn, request: Request, user: User = Depends(owner), db: Session = Depends(get_db)):
+    """A record of something that a person did in Neon. CIMS cannot see it by itself."""
+    if body.done_on > local_now(db).date():
+        raise HTTPException(422, {"field": "done_on", "message": "The date cannot be in the future."})
+    db.add(m.RestoreLog(**body.model_dump(), by_id=user.id))
+    audit(db, user, "system.restore_noted", "system", "backup", body.kind, request=request)
     db.commit()
     return backups(user, db)
 

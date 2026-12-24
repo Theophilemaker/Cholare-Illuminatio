@@ -1,6 +1,6 @@
 # API list
 
-479 addresses of version 14, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+495 addresses of version 15, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. There are no API keys for outsiders.
@@ -38,6 +38,7 @@
 | GET | `/api/mentorship` | Mentorship |
 | POST | `/api/mentorship` | Ask |
 | POST | `/api/mentorship/{mid}` | Step |
+| POST | `/api/mentorship/{mid}/feedback` | After the end, both people may say how it was. The other person and the coordinator read it. |
 | POST | `/api/admin/alumni/{aid}/account` | Gives a checked record its own sign-in. The account can open the alumni area only. |
 | POST | `/api/admin/members/{uid}/to-alumni` | The person leaves the choir but stays connected. All other roles end now; the history stays. |
 | GET | `/api/admin/alumni-report` | Report |
@@ -161,6 +162,7 @@
 | POST | `/api/admin/changes/{qid}` | Decide |
 | GET | `/api/card` | Card |
 | POST | `/api/card/renew` | After a lost phone or a shared picture: the old code stops working at once. |
+| POST | `/api/admin/members/{uid}/card` | A lost or stolen card: the old code stops at once, and the member finds a new one. |
 | POST | `/api/checkin/{eid}` | A leader scans the card, or types the member number. Fifteen minutes after the start it counts as late. |
 
 ## Developer
@@ -235,6 +237,10 @@
 | --- | --- | --- |
 | GET | `/api/care` | Overview |
 | POST | `/api/care` | Create |
+| POST | `/api/care/code/file` | Add File By Code |
+| POST | `/api/care/{rid}/file` | Add File |
+| GET | `/api/care/{rid}/file` | Only the sender and the leaders who may read the request. |
+| POST | `/api/care/code/open-file` | Read File By Code |
 | POST | `/api/care/code` | An anonymous sender reads the answer, and may write back, with the code shown once. |
 | POST | `/api/care/{rid}/answer` | Answer |
 | GET | `/api/care/inbox` | Inbox |
@@ -467,6 +473,8 @@
 | --- | --- | --- |
 | GET | `/api/recognition` | Overview |
 | POST | `/api/recognition` | Give |
+| PUT | `/api/recognition/kinds/{code}` | A reason is switched off, never deleted, so that older awards keep their badge. |
+| POST | `/api/recognition/kinds` | A reason is switched off, never deleted, so that older awards keep their badge. |
 | GET | `/api/recognition/ideas` | Facts from the records of the last 90 days. A leader decides; nothing is awarded automatically. |
 | PUT | `/api/recognition/{aid}` | Edit |
 | DELETE | `/api/recognition/{aid}` | Remove |
@@ -620,10 +628,14 @@
 | POST | `/api/studio/voice/{rid}/feedback` | Feedback |
 | GET | `/api/studio/songs` | Songs with at least one recording in the library. |
 | GET | `/api/studio/songs/{sid}` | Practice Song |
+| PUT | `/api/studio/timing/{rid}` | At which second each line of the words, or each page of the score, begins. |
 | POST | `/api/studio/songs/{sid}/marks` | Add Mark |
 | DELETE | `/api/studio/songs/{sid}/marks/{mid}` | Drop Mark |
 | GET | `/api/studio/scores` | Scores |
 | GET | `/api/studio/scores/{rid}` | Score |
+| POST | `/api/studio/scores/{rid}/read` | Read Page |
+| GET | `/api/studio/scores/{rid}/people` | Given To |
+| PUT | `/api/studio/scores/{rid}/people` | Give To |
 | POST | `/api/studio/scores/{rid}/notes` | Own notes are private. Only music leaders can show a note to everybody. |
 | DELETE | `/api/studio/scores/{rid}/notes/{nid}` | Drop Note |
 | GET | `/api/studio/programmes` | Programmes |
@@ -671,6 +683,7 @@
 | --- | --- | --- |
 | GET | `/api/approvals` | What waits for me, and how far my own requests are. |
 | GET | `/api/insights` | Insights |
+| GET | `/api/insights.csv` | Insights File |
 | POST | `/api/insights/summary` | Only the sums go to the AI service, never a name of a member. |
 | GET | `/api/command` | One overview that follows the role. A part that the role may not see is not even counted. |
 | GET | `/api/admin/security` | Security |
@@ -684,5 +697,8 @@
 | POST | `/api/translations/{tid}/approve` | A person has read it. An English text then appears in the other languages wherever CIMS shows exactly this text. |
 | GET | `/api/admin/backups` | Backups |
 | POST | `/api/admin/backups` | Back Up |
+| POST | `/api/admin/backups/files` | Copy Now |
+| POST | `/api/admin/backups/files/bring-back` | Only files that are gone. Nothing that exists is replaced. |
+| POST | `/api/admin/backups/restores` | A record of something that a person did in Neon. CIMS cannot see it by itself. |
 | POST | `/api/admin/backups/{jid}/test` | Reads the copy back and counts it. The live data is never touched. |
 | POST | `/api/admin/backups/{jid}/file` | Download Backup |

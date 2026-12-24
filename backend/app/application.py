@@ -74,7 +74,7 @@ def health():
     """Says what is wrong in plain words, without showing any address or password."""
     try:
         with engine.connect() as c:
-            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.backup_jobs') is not null")).scalar()
+            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.restore_logs') is not null")).scalar()
     except Exception as e:
         log.error("Health check failed", exc_info=e)
         t = str(e).lower()

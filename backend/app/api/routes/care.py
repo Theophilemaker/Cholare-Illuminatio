@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Form, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -19,6 +19,7 @@ from ...core.db import get_db
 from ...core.deps import audit, current_user, is_leader, member, now, permissions_of, rate_limit
 from ...core.security import token_hash
 from ...models import User
+from ...services import files
 from ...services.notify import active_members, notify, users_with
 from ...services.site import get_group, local_now
 
@@ -54,7 +55,7 @@ def handles(user: User, r: C) -> bool:
 
 
 def for_sender(r: C) -> dict:
-    return {"id": r.id, "reference": r.reference, "kind": r.kind, "subject": r.subject, "message": r.message, "status": r.status, "created_at": r.created_at,
+    return {"id": r.id, "reference": r.reference, "kind": r.kind, "subject": r.subject, "message": r.message, "status": r.status, "created_at": r.created_at, "file": r.file_name,
             "notes": [{"text": n.text, "mine": n.from_sender, "created_at": n.created_at} for n in r.notes if n.to_sender or n.from_sender]}
 
 
@@ -80,10 +81,53 @@ def create(body: CareIn, user: User = Depends(member), db: Session = Depends(get
     ref = "RQ-" + "".join(secrets.choice(LETTERS) for _ in range(6))
     code = "-".join("".join(secrets.choice(LETTERS) for _ in range(4)) for _ in range(4)) if body.anonymous else ""
     when = local_now(db).replace(hour=12, minute=0, second=0, microsecond=0) if body.anonymous else now()
-    db.add(C(reference=ref, kind=body.kind, subject=body.subject, message=body.message, hidden_from=body.hidden_from, user_id=None if body.anonymous else user.id, code_hash=token_hash(code) if code else "", created_at=when))
+    r = C(reference=ref, kind=body.kind, subject=body.subject, message=body.message, hidden_from=body.hidden_from, user_id=None if body.anonymous else user.id, code_hash=token_hash(code) if code else "", created_at=when)
+    db.add(r)
+    db.flush()
     notify(db, readers, f"New private request: {ref}", "", "/dashboard/care")
     db.commit()
-    return {"reference": ref, "code": code}
+    return {"id": r.id, "reference": ref, "code": code}
+
+
+def attach(db: Session, r: C, file: UploadFile) -> dict:
+    """One file. The type is checked, and an anonymous request keeps no file name, because a name can show who sent it."""
+    if r.file_key:
+        raise HTTPException(409, "This request already has a file.")
+    d = files.store(file, "care", files.sniff_document, "Use a PDF, a Word, Excel or PowerPoint file, or a JPG or PNG picture.")
+    if not r.user_id:
+        d["file_name"] = "file." + d["file_name"].rsplit(".", 1)[1]
+    for k, v in d.items():
+        setattr(r, k, v)
+    db.commit()
+    return {"file": r.file_name}
+
+
+@router.post("/code/file")
+def add_file_by_code(code: str = Form(min_length=8, max_length=40), file: UploadFile = File(), user: User = Depends(member), db: Session = Depends(get_db)):
+    return attach(db, by_code(db, user, CodeIn(code=code)), file)
+
+
+@router.post("/{rid}/file")
+def add_file(rid: UUID, file: UploadFile = File(), user: User = Depends(member), db: Session = Depends(get_db)):
+    r = db.get(C, rid)
+    if not r or r.user_id != user.id:
+        raise HTTPException(404, "This request is not available.")
+    rate_limit(db, f"carefile:{user.id}", 10, 86400)
+    return attach(db, r, file)
+
+
+@router.get("/{rid}/file")
+def read_file(rid: UUID, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Only the sender and the leaders who may read the request."""
+    r = db.get(C, rid)
+    if not r or not (r.user_id == user.id or handles(user, r)):
+        raise HTTPException(404, "This request is not available.")
+    return files.send_file(r, request)
+
+
+@router.post("/code/open-file")
+def read_file_by_code(body: CodeIn, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    return files.send_file(by_code(db, user, body), request)
 
 
 def by_code(db: Session, user: User, body: CodeIn) -> C:
@@ -145,7 +189,7 @@ def open_one(db: Session, rid: UUID, user: User) -> C:
 def for_leader(db: Session, r: C) -> dict:
     n = dict(db.execute(select(User.id, User.full_name)).all())
     W = m.CareView
-    return {"id": r.id, "reference": r.reference, "kind": r.kind, "subject": r.subject, "message": r.message, "status": r.status, "created_at": r.created_at, "sender": n.get(r.user_id) if r.user_id else None,
+    return {"id": r.id, "reference": r.reference, "kind": r.kind, "subject": r.subject, "message": r.message, "status": r.status, "created_at": r.created_at, "file": r.file_name, "sender": n.get(r.user_id) if r.user_id else None,
             "hidden_from": n.get(r.hidden_from) if r.hidden_from else None,
             "notes": [{"text": x.text, "by": n.get(x.author_id, ""), "from_sender": x.from_sender, "to_sender": x.to_sender, "created_at": x.created_at} for x in r.notes],
             "seen_by": [{"name": n.get(v.user_id, ""), "at": v.last_at} for v in db.scalars(select(W).where(W.request_id == r.id).order_by(W.first_at))]}
@@ -180,8 +224,12 @@ def handle(rid: UUID, body: NoteIn, request: Request, user: User = Depends(curre
 
 def forget_old(db: Session) -> int:
     """Closed requests are deleted after the time that the choir chose."""
-    n = db.execute(delete(C).where(C.status == "closed", C.closed_at < now() - timedelta(days=round(get_group(db, "system").care_keep_months * 30.44)))).rowcount
+    old = [C.status == "closed", C.closed_at < now() - timedelta(days=round(get_group(db, "system").care_keep_months * 30.44))]
+    keys = db.execute(select(C.file_backend, C.file_key).where(*old, C.file_key != "")).all()
+    n = db.execute(delete(C).where(*old)).rowcount
     db.commit()
+    for backend, key in keys:
+        files.discard(backend, key)
     return n
 
 

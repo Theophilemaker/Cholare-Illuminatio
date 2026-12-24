@@ -270,7 +270,7 @@ def attendance_missing(db, p):
     leaders = {g.id: g.leader_id for G in (m.VocalSection, m.ChoirFamily) for g in db.scalars(select(G))}
     for e in db.scalars(select(m.Event).where(m.Event.status == "published", m.Event.kind != "reunion", m.Event.starts_at < now() - timedelta(hours=12), m.Event.starts_at > now() - timedelta(days=4))):
         people = active_members(db, e.family_id, e.section_id)
-        done = set(db.scalars(select(A.user_id).where(A.event_id == e.id)))
+        done = set(db.scalars(select(A.user_id).where(A.event_id == e.id, A.status != "pending")))
         missing = [u for u in people if u.id not in done]
         if not missing:
             continue
@@ -321,6 +321,14 @@ def backup_weekly(db, p):
         db.commit()
         return {"notices": 1}
     return {"records": j.records}
+
+
+@auto("backup_files", "System", "Copies of pictures and files", "Writes encrypted copies of new pictures and files to the private storage, some each day. Private requests and voice recordings are left out.", "daily", "developer.manage")
+def backup_files(db, p):
+    from . import backup
+    if not bucket.ready():
+        return {"skipped": "The private storage is not set up yet"}
+    return backup.copy_files(db, 8)
 
 
 @auto("election_reminder", "Work", "Elections", "Opens and closes votes on time, and reminds members of the last day for candidates and for the vote. It tells the committee when a result waits.", need="elections.manage")
@@ -454,7 +462,7 @@ def numbers(db: Session, start: date, end: date) -> dict:
     tz, E, A, T = local_now(db).tzinfo, m.Event, m.AttendanceRecord, m.Task
     a, b = (datetime.combine(d, time(), tz).astimezone(UTC) for d in (start, end))
     count = lambda model, *w: db.scalar(select(func.count()).select_from(model).where(*w))  # noqa: E731
-    marks = dict(db.execute(select(A.status, func.count()).join(E, E.id == A.event_id).where(E.starts_at >= a, E.starts_at < b).group_by(A.status)).all())
+    marks = dict(db.execute(select(A.status, func.count()).join(E, E.id == A.event_id).where(A.status.in_(m.COUNTED), E.starts_at >= a, E.starts_at < b).group_by(A.status)).all())
     total = sum(marks.values())
     return {"members": len(active_members(db)), "joined": count(User, User.membership_status == "approved", User.joined_on >= start, User.joined_on < end), "applicants": count(User, User.membership_status == "pending", User.email_verified_at.is_not(None)),
             "activities": count(E, E.status.in_(["published", "archived"]), E.starts_at >= a, E.starts_at < b), "attendance": f"{round((marks.get('present', 0) + marks.get('late', 0)) * 100 / total)}%" if total else None,

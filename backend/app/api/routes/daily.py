@@ -139,10 +139,13 @@ def new_code() -> str:
 def card(user: User = Depends(member), db: Session = Depends(get_db)):
     if not user.card_code:
         user.card_code = new_code()
+        db.add(m.CardEvent(user_id=user.id, kind="issued", by_id=user.id))
         db.commit()
     i = get_group(db, "identity")
     link = f"{get_settings().app_url}/card/{user.membership_number or user.id.hex}/{card_seal(user)}"
-    return {"check_link": link, "check_qr": segno.make(link, error="m").svg_data_uri(scale=5, dark="#071C46", light="#fff", border=2) if link else "", "status": "active" if user.account_status == "active" else user.account_status, "name": user.full_name, "number": user.membership_number, "photo_id": user.photo_id, "section": user.section.name if user.section else "", "family": user.family.name if user.family else "", "joined_on": user.joined_on, "choir": i.name,
+    H = m.CardEvent
+    history = [{"kind": h.kind, "at": h.created_at, "by_me": h.by_id == user.id} for h in db.scalars(select(H).where(H.user_id == user.id).order_by(H.id.desc()).limit(20))]
+    return {"history": history, "check_link": link, "check_qr": segno.make(link, error="m").svg_data_uri(scale=5, dark="#071C46", light="#fff", border=2) if link else "", "status": "active" if user.account_status == "active" else user.account_status, "name": user.full_name, "number": user.membership_number, "photo_id": user.photo_id, "section": user.section.name if user.section else "", "family": user.family.name if user.family else "", "joined_on": user.joined_on, "choir": i.name,
             "qr": segno.make("CIMS:" + user.card_code, error="m").svg_data_uri(scale=6, dark="#071C46", light="#fff", border=2)}
 
 
@@ -151,8 +154,23 @@ def renew(user: User = Depends(member), db: Session = Depends(get_db)):
     """After a lost phone or a shared picture: the old code stops working at once."""
     rate_limit(db, f"card:{user.id}", 5, 86400)
     user.card_code = new_code()
+    db.add(m.CardEvent(user_id=user.id, kind="renewed", by_id=user.id))
     db.commit()
     return card(user, db)
+
+
+@router.post("/admin/members/{uid}/card")
+def block_card(uid: UUID, request: Request, user: User = Depends(require("members.manage")), db: Session = Depends(get_db)):
+    """A lost or stolen card: the old code stops at once, and the member finds a new one."""
+    u = db.get(User, uid)
+    if not u or not is_member(u) or u.id in set(db.scalars(full_ids())):
+        raise HTTPException(404, "Account not found.")
+    u.card_code = new_code()
+    db.add(m.CardEvent(user_id=u.id, kind="renewed", by_id=user.id))
+    notify(db, [u], "Your member card has a new code", "", "/dashboard/card")
+    audit(db, user, "member.card", "user", u.id, u.full_name, request=request)
+    db.commit()
+    return {"ok": True}
 
 
 class CheckIn(BaseModel):

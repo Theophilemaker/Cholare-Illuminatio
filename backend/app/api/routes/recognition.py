@@ -1,7 +1,7 @@
 """Recognition by leaders, and milestones that CIMS counts from real records."""
 from datetime import date, timedelta
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,7 +16,7 @@ from ...services.notify import active_members, notify
 from ...services.site import local_now
 
 router = APIRouter(prefix="/recognition", tags=["Recognition"])
-A = m.Award
+A, K = m.Award, m.AwardKind
 CAN = require("recognition.manage")
 STEPS = {"years": (1, 2, 3, 5, 10, 15, 20, 25), "attendance": (10, 25, 50, 100, 200, 300), "lessons": (5, 10, 25, 50), "quizzes": (5, 10, 25)}
 
@@ -24,7 +24,7 @@ STEPS = {"years": (1, 2, 3, 5, 10, 15, 20, 25), "attendance": (10, 25, 50, 100, 
 class AwardIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     user_id: UUID
-    kind: Literal["attendance", "commitment", "improvement", "service", "leadership", "achievement"]
+    kind: str = Field(max_length=20)
     title: str = Field(min_length=2, max_length=160)
     text: str = Field(default="", max_length=1000)
     awarded_on: date
@@ -51,8 +51,33 @@ def overview(user: User = Depends(member), db: Session = Depends(get_db)):
     row = lambda a: {**jsonable(a, hide=("created_by",)), "name": names.get(a.user_id, ""), "by": names.get(a.created_by, "")}
     active = {u.id for u in active_members(db)}
     s = select(A).order_by(A.awarded_on.desc(), A.created_at.desc()).limit(200)
-    return {"mine": [row(a) for a in db.scalars(select(A).where(A.user_id == user.id).order_by(A.awarded_on.desc()))], "milestones": milestones(db, user.id),
+    return {"kinds": [jsonable(k, hide=("created_at", "updated_at")) for k in db.scalars(select(K).order_by(K.position, K.name))], "mine": [row(a) for a in db.scalars(select(A).where(A.user_id == user.id).order_by(A.awarded_on.desc()))], "milestones": milestones(db, user.id),
             "wall": [row(a) for a in db.scalars(s if manage else s.where(A.is_shared)) if a.user_id in active]}
+
+
+class KindIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=2, max_length=80)
+    about: str = Field(default="", max_length=300)
+    icon: Literal["star", "heart", "music", "crown", "calendar", "hands", "trophy", "sprout", "flame", "book", "mic", "medal"] = "star"
+    colour: Literal["gold", "blue", "green", "wine", "purple", "teal"] = "gold"
+    position: int = Field(default=0, ge=0, le=100)
+    is_active: bool = True
+
+
+@router.post("/kinds", status_code=201)
+@router.put("/kinds/{code}")
+def save_kind(body: KindIn, request: Request, code: str | None = None, user: User = Depends(CAN), db: Session = Depends(get_db)):
+    """A reason is switched off, never deleted, so that older awards keep their badge."""
+    k = db.get(K, code) if code else K(code=uuid4().hex[:12])
+    if not k:
+        raise HTTPException(404, "This record no longer exists.")
+    for f, v in body.model_dump().items():
+        setattr(k, f, v)
+    db.add(k)
+    audit(db, user, "award.kind", "award", k.code, k.name, request=request)
+    db.commit()
+    return jsonable(k, hide=("created_at", "updated_at"))
 
 
 @router.get("/ideas")
@@ -62,7 +87,7 @@ def ideas(_: User = Depends(CAN), db: Session = Depends(get_db)):
     out = []
     since = today - timedelta(days=90)
     rows: dict = {}
-    for uid, st, n in db.execute(select(R.user_id, R.status, func.count()).join(m.Event, m.Event.id == R.event_id).where(func.date(m.Event.starts_at) >= since).group_by(R.user_id, R.status)):
+    for uid, st, n in db.execute(select(R.user_id, R.status, func.count()).join(m.Event, m.Event.id == R.event_id).where(R.status.in_(m.COUNTED), func.date(m.Event.starts_at) >= since).group_by(R.user_id, R.status)):
         rows.setdefault(uid, {})[st] = n
     for u in active_members(db):
         r = rows.get(u.id, {})
@@ -81,7 +106,15 @@ def person(db: Session, uid) -> User:
     return u
 
 
-def valid(db: Session, body: AwardIn) -> User:
+def valid_kind(db: Session, code: str) -> None:
+    k = db.get(K, code)
+    if not k or not k.is_active:
+        raise HTTPException(422, {"field": "kind", "message": "Choose a reason from the list."})
+
+
+def valid(db: Session, body: AwardIn, old: str = "") -> User:
+    if body.kind != old:
+        valid_kind(db, body.kind)
     if body.awarded_on > local_now(db).date():
         raise HTTPException(422, {"field": "awarded_on", "message": "The date cannot be in the future."})
     return person(db, body.user_id)
@@ -108,7 +141,7 @@ def edit(aid: UUID, body: AwardIn, request: Request, user: User = Depends(CAN), 
         raise HTTPException(404, "This record no longer exists.")
     if user.id in (a.user_id, body.user_id):
         raise HTTPException(403, "Another leader must recognise you.")
-    u = valid(db, body)
+    u = valid(db, body, a.kind)
     for k, v in body.model_dump().items():
         setattr(a, k, v)
     audit(db, user, "award.updated", "award", a.id, f"{u.full_name}: {a.title}", request=request)

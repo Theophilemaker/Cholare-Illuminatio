@@ -201,7 +201,7 @@ def contact(u: User | None) -> dict | None:
 @router.get("/mentorship")
 def mentorship(user: User = Depends(choir), db: Session = Depends(get_db)):
     n, boss = names(db), "alumni.manage" in permissions_of(user)
-    base = lambda x: jsonable(x, hide=("mentee_id", "mentor_id", "wished_id", "updated_at"))
+    base = lambda x: jsonable(x, hide=("mentee_id", "mentor_id", "wished_id", "updated_at"))  # noqa: E731
     # Email and phone appear only after the mentor has agreed.
     person = lambda x, uid: contact(db.get(User, uid)) if x.status == "active" and uid else None
     order = lambda s: s.order_by(M.created_at.desc()).limit(200)
@@ -215,7 +215,7 @@ def mentorship(user: User = Depends(choir), db: Session = Depends(get_db)):
 
 
 class AskIn(Strict):
-    topic: Literal["studies", "career", "music", "faith", "business", "other"]
+    topic: Literal["studies", "career", "music", "faith", "business", "technology", "leadership", "personal", "skills", "other"]
     goal: str = Field(min_length=10, max_length=2000)
     wished_id: UUID | None = None
 
@@ -276,6 +276,28 @@ def step(mid: UUID, body: StepIn, request: Request, user: User = Depends(choir),
     audit(db, user, f"mentorship.{x.status}", "mentorship", mid, mentee.full_name, request=request)
     db.commit()
     return {"status": x.status}
+
+
+class StarsIn(Strict):
+    stars: int = Field(ge=1, le=5)
+    text: str = Field(default="", max_length=1000)
+
+
+@router.post("/mentorship/{mid}/feedback")
+def mentorship_feedback(mid: UUID, body: StarsIn, user: User = Depends(choir), db: Session = Depends(get_db)):
+    """After the end, both people may say how it was. The other person and the coordinator read it."""
+    x = db.scalar(select(M).where(M.id == mid).with_for_update())
+    if not x or user.id not in (x.mentee_id, x.mentor_id):
+        raise HTTPException(404, "This request is not available.")
+    if x.status != "ended":
+        raise HTTPException(409, "You can write this after the mentorship has ended.")
+    side = "mentee" if user.id == x.mentee_id else "mentor"
+    first = side not in x.feedback
+    x.feedback = {**x.feedback, side: body.model_dump()}
+    if first:
+        notify(db, [db.get(User, i) for i in {x.mentee_id, x.mentor_id} - {user.id, None}], "You have feedback on your mentorship", "", "/dashboard/mentorship")
+    db.commit()
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- the coordinator

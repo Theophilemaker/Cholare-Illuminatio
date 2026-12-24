@@ -22,7 +22,7 @@ R, E = m.AttendanceRecord, m.Event
 
 
 def marks(rows) -> dict:
-    d = {k: 0 for k in ("present", "late", "excused", "absent")} | dict(rows)
+    d = {k: 0 for k in ("present", "late", "excused", "absent")} | {k: n for k, n in rows if k in m.COUNTED}
     total = sum(d.values())
     return {**d, "total": total, "rate": round((d["present"] + d["late"]) * 100 / total) if total else None}
 

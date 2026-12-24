@@ -25,9 +25,9 @@ For the Admin or the person who looks after the code.
 2. The key is `APP_ENCRYPTION_KEY`. Without it no copy can be read. Keep it in a safe place outside the computer.
 3. One wrong change: use Undo in the activity log.
 4. Many lost records: switch on maintenance, open Neon > Branches, and make a branch from a time before the problem. Look at it. Then put its address into Vercel (`DATABASE_URL` and `DATABASE_URL_DIRECT`) and deploy again. The old branch stays.
-5. Write down the day, the reason and who did it under Meetings > Decisions.
+5. Write down the day, the reason and the result under Backup and recovery, **Write it down**.
 
-CIMS never writes a copy over the live data by itself. A copy holds the records and settings. Pictures, files and voice recordings are not inside. Neon and the private storage keep them.
+CIMS never writes a copy over the live data by itself. A copy holds the records and settings. Pictures and files have their own encrypted copies: CIMS adds some each day, and under **Backup and recovery** you can copy the rest and bring back files that are gone. If the pictures already live in the same storage, these copies are in the same place, so protect that account well. Voice recordings and files of private requests are never copied.
 
 ## How the parts fit
 

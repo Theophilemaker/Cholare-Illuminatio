@@ -165,7 +165,7 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
         d["events"] = [jsonable(e, hide=("description",)) for e in db.scalars(
             select(E).where(E.status == "published", E.starts_at >= now() - timedelta(hours=3), for_person(E, user))
             .order_by(E.starts_at).limit(5))]
-        d["attendance"] = dict(db.execute(select(m.AttendanceRecord.status, func.count()).where(m.AttendanceRecord.user_id == user.id)
+        d["attendance"] = dict(db.execute(select(m.AttendanceRecord.status, func.count()).where(m.AttendanceRecord.user_id == user.id, m.AttendanceRecord.status.in_(m.COUNTED))
                                           .group_by(m.AttendanceRecord.status)).all())
         d["birthdays"] = birthdays_for(db, user, 30)
         from .site import visible_news
@@ -777,7 +777,7 @@ def attendance_sheet(eid: UUID, user: User = Depends(current_user), db: Session 
 
 class Mark(BaseModel):
     user_id: UUID
-    status: Literal["present", "absent", "late", "excused"]
+    status: Literal["present", "absent", "late", "excused", "pending", "na"]
     note: str = Field(default="", max_length=200)
 
 
@@ -882,7 +882,7 @@ def stats(_: User = Depends(require("reports.view")), db: Session = Depends(get_
     people = active_members(db)
     marks: dict = {}
     zone = func.timezone(str(tz.tzinfo), m.Event.starts_at)
-    for month, st, n in db.execute(select(func.to_char(zone, "YYYY-MM"), A.status, func.count()).join(m.Event, m.Event.id == A.event_id).where(m.Event.starts_at >= starts[0]).group_by(text("1"), A.status)):
+    for month, st, n in db.execute(select(func.to_char(zone, "YYYY-MM"), A.status, func.count()).join(m.Event, m.Event.id == A.event_id).where(A.status.in_(m.COUNTED), m.Event.starts_at >= starts[0]).group_by(text("1"), A.status)):
         marks.setdefault(month, {})[st] = n
     joined: dict = {}
     for u in people:
@@ -908,7 +908,7 @@ def reports(days: int = 90, _: User = Depends(require("reports.view")), db: Sess
     def came(G, column, none):
         d: dict = {}
         for name, st, n in db.execute(select(G.name, A.status, func.count()).join(User, User.id == A.user_id).join(G, G.id == column, isouter=True)
-                                      .join(m.Event, m.Event.id == A.event_id).where(m.Event.starts_at >= since).group_by(G.name, A.status)):
+                                      .join(m.Event, m.Event.id == A.event_id).where(A.status.in_(m.COUNTED), m.Event.starts_at >= since).group_by(G.name, A.status)):
             d.setdefault(name or none, {})[st] = n
         return d
 

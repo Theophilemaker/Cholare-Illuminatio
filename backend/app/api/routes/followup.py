@@ -24,7 +24,7 @@ def overview(user: User = Depends(CAN), db: Session = Depends(get_db)):
     """The last eight recorded activities of each member in four months. An excuse is not an absence."""
     A, E = m.AttendanceRecord, m.Event
     marks: dict = {}
-    for uid, status in db.execute(select(A.user_id, A.status).join(E, E.id == A.event_id).where(E.starts_at > now() - timedelta(days=120), E.starts_at < now()).order_by(E.starts_at.desc())):
+    for uid, status in db.execute(select(A.user_id, A.status).join(E, E.id == A.event_id).where(A.status.in_(m.COUNTED), E.starts_at > now() - timedelta(days=120), E.starts_at < now()).order_by(E.starts_at.desc())):
         if len(marks.setdefault(uid, [])) < LAST:
             marks[uid].append(status)
     contacts: dict = {}

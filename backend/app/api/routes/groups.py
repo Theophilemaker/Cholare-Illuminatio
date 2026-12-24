@@ -125,7 +125,7 @@ def read(x=Depends(group), user: User = Depends(member), db: Session = Depends(g
     people = sorted((u for u in names.values() if getattr(u, col) == g.id), key=lambda u: (u.section.position if u.section else 99, u.full_name))
     came: dict = {}
     if lead:  # the leader of a family sees the attendance of the activities of that family, and never the music side
-        for uid, st, n in db.execute(select(A.user_id, A.status, func.count()).join(E, E.id == A.event_id).where(A.user_id.in_([u.id for u in people]), E.starts_at > now() - timedelta(days=180),
+        for uid, st, n in db.execute(select(A.user_id, A.status, func.count()).join(E, E.id == A.event_id).where(A.status.in_(m.COUNTED), A.user_id.in_([u.id for u in people]), E.starts_at > now() - timedelta(days=180),
                                      E.family_id == g.id if kind == "family" else E.family_id.is_(None)).group_by(A.user_id, A.status)):
             came.setdefault(uid, {})[st] = n
     ev = db.scalars(select(E).where(getattr(E, col) == g.id, E.status.in_(["published", "cancelled", "archived"])).order_by(E.starts_at.desc()).limit(20)).all()

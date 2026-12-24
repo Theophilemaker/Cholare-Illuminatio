@@ -71,7 +71,7 @@ def attendance(db, f, tz):
 def events(db, f, tz):
     E, A = m.Event, m.AttendanceRecord
     n: dict = {}
-    for eid, st, c in db.execute(select(A.event_id, A.status, func.count()).where(A.user_id.not_in(full_ids())).group_by(A.event_id, A.status)):
+    for eid, st, c in db.execute(select(A.event_id, A.status, func.count()).where(A.status.in_(m.COUNTED), A.user_id.not_in(full_ids())).group_by(A.event_id, A.status)):
         n.setdefault(eid, {})[st] = c
     fams = dict(db.execute(select(m.ChoirFamily.id, m.ChoirFamily.name)).all())
     for e in db.scalars(select(E).where(E.status != "private", *between(E.starts_at, f.since, f.until, tz)).order_by(E.starts_at.desc()).limit(MOST + 1)):
