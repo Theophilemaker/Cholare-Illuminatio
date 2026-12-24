@@ -1,5 +1,6 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import { FreeTimes } from '@/components/free-times';
 import { Title, useData, useUser, Wait } from '@/components/session';
 import { Check, Field, Notice, useTx } from '@/components/ui';
 import { api, ApiError, shrink } from '@/lib/api';
@@ -31,6 +32,7 @@ function Form({ start }: { start: any }) { const tx = useTx();
     {v.applicant_category === 'graduate' && <>{T('graduation_year', tx('Graduation year'), { type: 'number', min: 1950, max: 2100 })}{T('occupation', tx('Work'))}</>}{v.applicant_category === 'other' && T('occupation', tx('Work'))}
     <H>{tx('Music')}</H>{T('vocal_range', tx('Vocal range'), { placeholder: tx('For example: Alto, or not sure') }, tx('What you think you sing. The Director of Music decides your voice.'))}
     <div className="sm:col-span-2"><Field label={tx('Musical experience and interests')}>{(x) => <textarea {...x} rows={3} className="input" value={v.interests} onChange={(e) => set({ interests: e.target.value })} />}</Field></div><div className="sm:col-span-2"><Field label={tx('About me')}>{(x) => <textarea {...x} rows={3} className="input" value={v.biography} onChange={(e) => set({ biography: e.target.value })} />}</Field></div>
+    {user.is_member && <><H>{tx('My free times')}</H><div className="min-w-0 sm:col-span-2"><p className="mb-3 text-[.9375rem] text-muted">{tx('Mark when you are usually free. Leaders use it to choose good days for rehearsals.')}</p><FreeTimes value={v.free_times ?? []} onChange={(x) => set({ free_times: x })} /></div></>}
     <Field label={tx('Language of my emails')}>{(x) => <select {...x} className="input" value={v.language} onChange={(e) => set({ language: e.target.value })}>{Object.entries(LANGS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</Field>
     <div className="sm:col-span-2"><Check label={tx('Send me choir updates by email')} checked={v.email_updates} onChange={(b) => set({ email_updates: b })} /></div>
     {err && <div className="sm:col-span-2"><Notice kind="bad">{err.message}</Notice></div>}<div className="flex items-center gap-4 sm:col-span-2"><button disabled={busy} className="btn-gold">{busy ? tx('Saving…') : tx('Save my profile')}</button>{ok && <span role="status" className="font-semibold text-good">{tx('Saved')}</span>}</div></form></>;

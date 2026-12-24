@@ -2436,5 +2436,129 @@ CREATE TABLE saved_reports (
 
 UPDATE alembic_version SET version_num='0013' WHERE alembic_version.version_num = '0012';
 
+-- Running upgrade 0013 -> 0014
+
+CREATE TABLE livestreams (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    description VARCHAR(1000) DEFAULT '' NOT NULL, 
+    youtube_id VARCHAR(20) DEFAULT '' NOT NULL, 
+    starts_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    ends_at TIMESTAMP WITH TIME ZONE, 
+    audience VARCHAR(10) DEFAULT 'public' NOT NULL, 
+    image_id UUID, 
+    is_published BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_livestreams PRIMARY KEY (id), 
+    CONSTRAINT ck_livestreams_audience CHECK (audience in ('public','members')), 
+    CONSTRAINT ck_livestreams_times CHECK (ends_at is null or ends_at > starts_at), 
+    CONSTRAINT fk_livestreams_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_livestreams_starts_at ON livestreams (starts_at);
+
+CREATE TABLE automation_rules (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(100) NOT NULL, 
+    trigger VARCHAR(20) NOT NULL, 
+    params JSONB DEFAULT '{}' NOT NULL, 
+    target VARCHAR(60) NOT NULL, 
+    title VARCHAR(120) NOT NULL, 
+    message VARCHAR(600) DEFAULT '' NOT NULL, 
+    is_enabled BOOLEAN DEFAULT true NOT NULL, 
+    last_run_at TIMESTAMP WITH TIME ZONE, 
+    last_count INTEGER DEFAULT '0' NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_automation_rules PRIMARY KEY (id), 
+    CONSTRAINT fk_automation_rules_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE dashboard_layouts (
+    user_id UUID NOT NULL, 
+    layout JSONB NOT NULL, 
+    CONSTRAINT pk_dashboard_layouts PRIMARY KEY (user_id), 
+    CONSTRAINT fk_dashboard_layouts_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE finance_statements (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    method VARCHAR(20) NOT NULL, 
+    ends_on DATE NOT NULL, 
+    opening NUMERIC(14, 2) NOT NULL, 
+    closing NUMERIC(14, 2) NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    is_closed BOOLEAN DEFAULT false NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_finance_statements PRIMARY KEY (id), 
+    CONSTRAINT ck_finance_statements_method CHECK (method in ('cash','mobile_money','bank','cheque','other')), 
+    CONSTRAINT fk_finance_statements_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_finance_statements_period UNIQUE (method, ends_on)
+);
+
+CREATE TABLE page_proposals (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    page_id UUID NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    subtitle VARCHAR(300) DEFAULT '' NOT NULL, 
+    body TEXT DEFAULT '' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'waiting' NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    created_by UUID, 
+    decided_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_page_proposals PRIMARY KEY (id), 
+    CONSTRAINT ck_page_proposals_status CHECK (status in ('waiting','published','returned')), 
+    CONSTRAINT fk_page_proposals_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_page_proposals_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_page_proposals_page_id FOREIGN KEY(page_id) REFERENCES pages (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_page_proposals_page_id ON page_proposals (page_id);
+
+CREATE INDEX ix_page_proposals_status ON page_proposals (status);
+
+CREATE TABLE finance_matches (
+    entry_id UUID NOT NULL, 
+    statement_id UUID NOT NULL, 
+    CONSTRAINT pk_finance_matches PRIMARY KEY (entry_id), 
+    CONSTRAINT fk_finance_matches_entry_id FOREIGN KEY(entry_id) REFERENCES finance_entries (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_finance_matches_statement_id FOREIGN KEY(statement_id) REFERENCES finance_statements (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_finance_matches_statement_id ON finance_matches (statement_id);
+
+CREATE TABLE document_texts (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    document_id UUID NOT NULL, 
+    version_id UUID NOT NULL, 
+    number INTEGER NOT NULL, 
+    body TEXT NOT NULL, 
+    CONSTRAINT pk_document_texts PRIMARY KEY (id), 
+    CONSTRAINT fk_document_texts_document_id FOREIGN KEY(document_id) REFERENCES documents (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_document_texts_version_id FOREIGN KEY(version_id) REFERENCES document_versions (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_document_texts_number UNIQUE (version_id, number)
+);
+
+CREATE INDEX ix_document_texts_document_id ON document_texts (document_id);
+
+CREATE INDEX ix_document_texts_search ON document_texts USING gin (to_tsvector('simple', body));
+
+ALTER TABLE hero_slides ADD COLUMN image_ids JSONB DEFAULT '[]' NOT NULL;
+
+ALTER TABLE member_profiles ADD COLUMN free_times JSONB DEFAULT '[]' NOT NULL;
+
+ALTER TABLE users DROP CONSTRAINT ck_users_membership_status;
+
+ALTER TABLE users ADD CONSTRAINT ck_users_membership_status CHECK (membership_status in ('pending','under_review','info_requested','approved','rejected','archived'));
+
+insert into role_permissions (role_code, permission) select code, 'pages.propose' from roles where code in ('president', 'vice_president', 'secretary') on conflict do nothing;
+
+UPDATE alembic_version SET version_num='0014' WHERE alembic_version.version_num = '0013';
+
 COMMIT;
 

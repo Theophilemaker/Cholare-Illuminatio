@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 10. The new complete SRS (43 parts) is compared in its own table at the end.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 11. The new complete SRS (43 parts) is compared in its own table at the end.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -32,16 +32,16 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 23 Recognition and welfare | Done | Recognition, milestones, feedback (also anonymous), prayer, welfare, safeguarding, polls, surveys, guestbook |
 | 24 Alumni | Done | Accounts, own area, directory with consent, reunions, mentorship, opportunities, support records, numbers and export. No online donations: money is recorded by hand |
 | 25 Documents | Done | Categories, search, versions, approval, five kinds of readers, archive, access list. One file can be up to 4 MB |
-| 26 Knowledge base and history | Partly | Questions and answers, history timeline with sources, searchable policies under Documents. The website assistant knows the published history. Missing: AI answers from documents |
+| 26 Knowledge base and history | Done | Questions and answers, history timeline with sources, searchable policies under Documents. The website assistant knows the published history. Answers from the approved documents, with passages |
 | 27 Media | Done | Gallery, YouTube links, upload to YouTube, private videos with links that end after an hour. The real Google and storage accounts must be set up first |
 | 28 Certificates and reports | Done | Certificates with number and public check, printable reports, exports. Signatures are written by hand after printing |
 | 29 Inventory | Done | |
 | 30 Transport and accommodation | Done | People, vehicles, rooms, timetable, checklist. No booking and no payments |
 | 31 Configurable forms | Done | Seven kinds of questions, up to three deciding roles, numbers, history. Missing: files as an answer; use Documents |
-| 32 Search and reports | Partly | Website search, one search for the dashboard, filters and reports work. The report builder and Excel files work. Missing: arranging the dashboard |
+| 32 Search and reports | Done | Website search, one search for the dashboard, filters and reports work. The report builder and Excel files work. Each person arranges the dashboard |
 | 33 AI services | Done | Keys, models, fallback, limits, usage count |
 | 34 AI assistants | Done | All 20: one on the website and 19 in the dashboard. They read counts and published texts, never names or money. Quality depends on the AI service that you choose |
-| 35 Automation Centre | Partly | 24 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Missing: building new workflows on the screen, automatic summaries of documents. Runs once a day |
+| 35 Automation Centre | Partly | 26 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Leaders build own automations on the screen. Missing: automatic summaries of documents. Runs once a day |
 | 36 Notifications and email | Partly | In-app notices, read status, personal choice of topics, the most important emails, email to registered guests. The Admin changes the email texts; daily news by email; notices on the phone. Not yet tested with a real mail server or phone |
 | 37 Four languages | Done | Needs review by fluent speakers. A new text written by a leader stays in English until somebody translates it under **Languages** |
 | 38 Security and privacy | Done | Deletion rules, own data as a file, two-step sign-in, activity log |
@@ -56,27 +56,27 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | Song language, category, difficulty, learning status | Done |
 | Song skills and preparation guidance as separate fields | Planned (use the notes) |
 | Calendar by month and list; answer "Can you come?" | Done |
-| Members enter their free days in advance | Planned |
+| Members enter their free days in advance | Done, the usual free times of a week |
 | Member check-in by QR code; digital member card | Done |
 | Countdown to the next event | Done, on the dashboard |
 | Attendance and other reports as PDF | Done for the year, one activity and one committee (print, then save as PDF). Lists stay CSV |
-| Rename and order video categories | Planned; seven fixed categories today |
+| Rename and order video categories | Done |
 | Polls, surveys, guestbook, prayer requests, safeguarding | Done |
-| Livestream page | Planned; needs a provider |
+| Livestream page | Done with YouTube; not yet tested with a real livestream |
 | Elections and voting | Not started; the choir must first approve the rules |
 | Member-to-member messages | Not built, because the Version 5.0 prompt forbids it |
 
 ## Order of the next versions
 
-1. The missing points of the table above, for example a report builder
-2. Livestream page
+1. The final test with real email, phones, accounts and photos
+2. Elections, after the choir approves the rules
 
 ## The complete SRS with 43 parts
 
 | Part | Status | What exists, and what is missing |
 | --- | --- | --- |
 | 3 Public website | Done | Voices and families have their own pages. Missing: "Pending review" for website texts (there is draft, published and hidden), and changing the menu itself |
-| 4 Registration and membership | Partly | Email, Google, Microsoft, confirmation, approval, history. A leader approves a new name. Missing: the statuses Under review and Archived |
+| 4 Registration and membership | Done | Email, Google, Microsoft, confirmation, approval, history. A leader approves a new name. Also the statuses Under review and Archived |
 | 5.1–5.2 Vocal sections | Done | Own table, leader, assistant, members, lessons, progress, attendance, announcements |
 | 5.3–5.4 Mixed families | Done | Made by Suivi des membres; leader, assistant, placement, fair division, history of moves, announcements, activities, follow-up requests |
 | 5.5–5.6 Suivi des membres, social activities | Done | Applications, placement, social activities with proposal, decision, budget, coordinator, result, private visits. New kinds of activity can be typed |
@@ -89,9 +89,9 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 15–16 Music and Director of Music | Done | Recommended lessons by simple rules. No pitch or voice analysis |
 | 17 Leadership portal | Done | Dashboard with members, voices, families, attendance and new members |
 | 18 Alumni, 19 Finance, 20 Inventory, 21 Transport | Done | Finance has no bank reconciliation |
-| 22 Documents and knowledge | Partly | Missing: AI answers from the content of documents |
+| 22 Documents and knowledge | Done | Answers from the content of documents. A scanned PDF has no text to read |
 | 23 Media, 24 Certificates | Done | Certificates are printed to PDF by the browser. QR code and public check work |
-| 25–26 AI and automation | Partly | 20 assistants, 24 automations, once a day. Missing: new workflows built on the screen |
+| 25–26 AI and automation | Done | 20 assistants, 26 automations, own automations made on the screen. They run once a day |
 | 27, 33 Notifications and email | Partly | Notices on the phone and editable email texts work, but are not yet tested with a real phone and mail server. SMTP is set on the server, not on a screen, so the password stays outside the database |
 | 28 Administration | Done | Missing: maintenance mode and a backup button. Neon keeps the backups |
 | 29 Roles | Done | As you asked, Super Admin and Admin are one role, Admin, with everything. The SRS keeps them apart and keeps finance and care away from technical staff |

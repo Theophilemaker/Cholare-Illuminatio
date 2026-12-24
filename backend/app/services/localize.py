@@ -17,7 +17,7 @@ LANGS = ("fr", "rw", "sw")
 # Only these fields are texts for readers. Names of people, places, songs and web addresses stay as they are.
 FIELDS = {"eyebrow", "title", "subtitle", "caption", "primary_label", "secondary_label", "summary", "body", "description", "question", "answer", "text", "headline", "benefits", "notice",
           "intro_title", "intro_text", "mission", "vision", "values", "alumni_title", "alumni_text", "join_title", "join_text", "slogan", "phrase", "caption_highlight", "copyright",
-          "install_title", "install_text", "role_title", "message", "alt"}
+          "install_title", "install_text", "office_text", "office_hours", "rehearsal_times", "reply_text", "role_title", "message", "alt"}
 
 
 BUILT_IN: dict[str, dict[str, str]] = json.loads((Path(__file__).parent.parent / "content_translations.json").read_text("utf-8"))

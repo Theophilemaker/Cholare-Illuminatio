@@ -5,19 +5,20 @@ import { Music } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Media } from '@/lib/types';
 import { LangSelect, TextSize, ThemeSelect } from './controls';
-import { Logo, Pic, useSite, useT, useTx } from './ui';
+import { all, Layers, Turns, useTurns } from './pictures';
+import { Logo, useSite, useT, useTx } from './ui';
 
 /** The photo fills the page, and the form stays compact, as on the approved pictures. */
-export function AuthShell({ look, fallback, left, children, wide }: { look: { image: Media | null; focal_x: number; focal_y: number; overlay: number }; fallback: string; left?: ReactNode; children: ReactNode; wide?: boolean }) { const tx = useTx();
-  const { site } = useSite();
+export function AuthShell({ look, fallback, left, children, wide }: { look: { image: Media | null; images: Media[]; seconds: number; focal_x: number; focal_y: number; overlay: number }; fallback: string; left?: ReactNode; children: ReactNode; wide?: boolean }) { const tx = useTx();
+  const { site } = useSite(); const pics = all(look.image, look.images), n = pics.length; const turns = useTurns(n, look.seconds);
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-navy text-white">
       <div className={`absolute inset-x-0 top-0 -z-10 h-[22rem] ${wide ? 'lg:right-[28%] lg:top-[9%] lg:h-[60%]' : 'lg:right-[22%] lg:top-[11%] lg:h-[89%]'}`}>
-        <Pic media={look.image} fallback={fallback} alt="" eager x={look.focal_x} y={look.focal_y} sizes="(min-width:1024px) 86vw, 100vw" className="size-full object-cover" />
+        <Layers images={pics} fallback={fallback} at={turns.at} eager x={look.focal_x} y={look.focal_y} sizes="(min-width:1024px) 86vw, 100vw" />
         <div className="absolute inset-0 lg:hidden" style={{ background: `linear-gradient(to bottom, color-mix(in srgb, var(--navy) 88%, transparent), color-mix(in srgb, var(--navy) 45%, transparent) 55%, var(--navy))` }} />
         <div className="absolute inset-0 hidden lg:block" style={{ background: `linear-gradient(to bottom, var(--navy), transparent 20%), linear-gradient(to top, var(--navy) ${wide ? '3%' : '5%'}, color-mix(in srgb, var(--navy) 55%, transparent) ${wide ? '22%' : '24%'}, transparent ${wide ? '44%' : '46%'}), linear-gradient(to left, var(--navy), transparent 30%), color-mix(in srgb, var(--navy) ${Math.round(look.overlay / 5)}%, transparent)` }} />
       </div>
-      <div className="wrap flex flex-wrap items-center justify-end gap-x-4 gap-y-1 pt-3"><LangSelect /><ThemeSelect /><TextSize /></div>
+      <div className="wrap flex flex-wrap items-center justify-end gap-x-4 gap-y-1 pt-3"><div className="mr-auto"><Turns n={n} {...turns} /></div><LangSelect /><ThemeSelect /><TextSize /></div>
       <div className={`wrap grid flex-1 items-center gap-6 pb-24 pt-1 ${wide ? 'lg:grid-cols-[1fr_minmax(0,41rem)]' : 'lg:grid-cols-[1fr_minmax(0,34rem)]'}`}>
         <div className="flex flex-col justify-between gap-6 lg:self-stretch lg:pb-3"><Link href="/" aria-label={tx('{0}, homepage', site.identity.name)} className="self-center lg:self-start"><Logo onDark big /></Link><div className="hidden lg:block">{left}</div></div>
         <main className="mx-auto w-full max-w-[41rem] rounded-2xl border-t-4 border-gold bg-card p-5 text-ink shadow-[0_24px_60px_rgb(3_10_26/.45)] sm:px-8 sm:py-6">{children}</main>

@@ -27,5 +27,11 @@ def media_out(m: MediaAsset | None) -> dict | None:
             "size_bytes": m.size_bytes, "created_at": m.created_at}
 
 
+def pictures(db: Session, first, more) -> list[dict]:
+    """All pictures of a banner in their order. Deleted ones are left out."""
+    ids = dict.fromkeys(str(x) for x in [first, *(more or [])] if x)
+    return [x for i in ids if (x := media_by_id(db, i))]
+
+
 def media_by_id(db: Session, media_id) -> dict | None:
     return media_out(db.get(MediaAsset, media_id)) if media_id else None

@@ -1,0 +1,27 @@
+'use client';
+import { useState } from 'react';
+import { Pencil } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
+import { when } from '@/lib/format';
+import { useData, Title, Wait } from './session';
+import { Badge, Empty, Field, Modal, Notice, useSite, useTx } from './ui';
+import { FormModal } from './work';
+
+const ST: Record<string, [string, 'good' | 'bad' | 'warn']> = { waiting: ['Waiting for approval', 'warn'], published: ['Published', 'good'], returned: ['Returned', 'bad'] };
+/** Leaders prepare the words of a page. The website changes only when the Admin publishes them. */
+export function PageTexts() {
+  const tx = useTx(); const tz = useSite().site.timezone; const { data: d, error, load } = useData<any>('/pages/proposals'); const [edit, setEdit] = useState<any>(null); const [see, setSee] = useState<any>(null); const [q, setQ] = useState('');
+  if (!d) return <Wait error={error} />; const pages = d.pages.filter((p: any) => `${p.title} ${p.slug}`.toLowerCase().includes(q.toLowerCase()));
+  return <><Title sub={d.boss ? tx('Leaders prepare texts. You read them, then publish them or send them back.') : tx('Prepare new words for a page of the website. The Admin reads them before visitors see them.')}>{tx('Page texts')}</Title>
+    {d.items.length > 0 && <section className="mb-8"><h2 className="mb-3 text-xl">{d.boss ? tx('Texts of the leaders') : tx('My texts')}</h2><ul className="card divide-y divide-line">{d.items.map((x: any) => <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4"><div className="min-w-[min(14rem,100%)] flex-1"><p className="font-semibold">{x.title}</p><p className="text-sm text-muted">/{x.slug}, {x.by}, {when(x.created_at, tz)}</p>{x.note && <p className="text-[.9375rem]">{x.note}</p>}</div><Badge kind={ST[x.status][1]}>{ST[x.status][0]}</Badge><button className={`${d.boss && x.status === 'waiting' ? 'btn-gold' : 'btn-soft'} btn-sm`} onClick={() => setSee(x)}>{d.boss && x.status === 'waiting' ? tx('Read and decide') : tx('Read')}<span className="sr-only"> {x.title}</span></button></li>)}</ul></section>}
+    <section><h2 className="mb-3 text-xl">{tx('Pages of the website')}</h2><input type="search" aria-label={tx('Search a page')} placeholder={tx('Search a page')} className="input mb-4 max-w-sm" value={q} onChange={(e) => setQ(e.target.value)} />{pages.length ? <ul className="card divide-y divide-line">{pages.map((p: any) => <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3"><span className="min-w-[min(12rem,100%)] flex-1"><strong className="block font-semibold">{p.title}</strong><span className="text-sm text-muted">/{p.slug}</span></span><button className="btn-soft btn-sm" onClick={() => setEdit(p)}><Pencil size={15} aria-hidden />{tx('Prepare a text')}<span className="sr-only"> {p.title}</span></button></li>)}</ul> : <Empty>{tx('Nothing matches your search.')}</Empty>}</section>
+    {edit && <FormModal title={edit.title} saveLabel={tx('Send to the Admin')} fields={['title', 'subtitle', 'body']} start={{ title: edit.title, subtitle: edit.subtitle, body: edit.body }} onClose={() => setEdit(null)} save={async (v) => { await api('/pages/proposals', 'POST', { page_id: edit.id, ...v }); await load(); }}>{({ T }) => <>{T('title', tx('Title'), { required: true, maxLength: 160 })}{T('subtitle', tx('Line under the title'), { maxLength: 300 })}{T('body', tx('Text'), { rows: 14, maxLength: 40000 }, tx('## Heading, **bold**, *italic*, - list item, [link text](/contact)'))}</>}</FormModal>}
+    {see && <Decide x={see} boss={d.boss && see.status === 'waiting'} onClose={() => setSee(null)} onDone={load} />}</>;
+}
+function Decide({ x, boss, onClose, onDone }: { x: any; boss: boolean; onClose: () => void; onDone: () => Promise<void> }) {
+  const tx = useTx(); const [note, setNote] = useState(''); const [err, setErr] = useState<ApiError | null>(null); const [busy, setBusy] = useState(false);
+  const go = async (publish: boolean) => { setBusy(true); setErr(null); try { await api(`/pages/proposals/${x.id}`, 'POST', { publish, note }); await onDone(); onClose(); } catch (e) { setErr(e as ApiError); setBusy(false); } };
+  const Side = ({ t, v }: { t: string; v: any }) => <div className="min-w-0"><h3 className="mb-2 font-semibold">{t}</h3><div className="h-full max-h-[45dvh] overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-line p-4 text-[.9375rem]" tabIndex={0} role="group" aria-label={t}><strong className="block text-lg">{v.title}</strong><em className="mb-3 block">{v.subtitle}</em>{v.body}</div></div>;
+  return <Modal open wide onClose={onClose} title={x.title}><div className="space-y-6"><div className="grid gap-x-5 gap-y-10 md:grid-cols-2">{x.status === 'waiting' && <Side t={tx('On the website now')} v={x.old} />}<Side t={tx('New text')} v={x} /></div>
+    {boss && <div className="space-y-4 pt-8"><Field label={tx('Note')} hint={tx('Needed when you send it back.')} error={err?.field === 'note' ? err.message : undefined}>{(p) => <input {...p} className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>{err && err.field !== 'note' && <Notice kind="bad">{err.message}</Notice>}<div className="flex flex-wrap gap-3"><button disabled={busy} className="btn-gold" onClick={() => go(true)}>{tx('Publish')}</button><button disabled={busy} className="btn-soft" onClick={() => go(false)}>{tx('Send back')}</button></div></div>}</div></Modal>;
+}

@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus, Plus, Trash2, Upload} from 'lucide-react';
 import { api, ApiError, shrink } from '@/lib/api';
 import { fromLocalInput, slugify, toLocalInput } from '@/lib/format';
 import { SEASONS } from '@/lib/themes';
@@ -8,7 +8,7 @@ import type { Media } from '@/lib/types';
 import { useData, Wait } from '../session';
 import { Check, Empty, Field, Modal, Notice, Pic, useSite, useTx } from '../ui';
 
-export type F = { k: string; label: string; type?: 'text' | 'area' | 'markdown' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'image' | 'color' | 'range' | 'list' | 'highlights' | 'links' | 'slug' | 'remote' | 'season' | 'code'; hint?: string; req?: boolean; options?: [string, string][]; from?: string; max?: number; half?: boolean; cat?: string; focal?: boolean; remote?: string; fallback?: string };
+export type F = { k: string; label: string; type?: 'text' | 'area' | 'markdown' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'image' | 'color' | 'range' | 'list' | 'highlights' | 'links' | 'images' | 'slug' | 'remote' | 'season' | 'code'; hint?: string; req?: boolean; options?: [string, string][]; from?: string; max?: number; half?: boolean; dyn?: 'video_groups'; cat?: string; focal?: boolean; remote?: string; fallback?: string };
 type V = Record<string, any>;
 
 /* ---------- upload and choose ---------- */
@@ -24,6 +24,17 @@ function Picker({ cat, onPick, onClose }: { cat: string; onPick: (m: Media) => v
   const { data, error } = useData<{ items: Media[] }>('/admin/media');
   return <Modal open onClose={onClose} title={tx('Choose a picture')} wide><div className="mb-4"><UploadButton cat={cat} onDone={onPick} label={tx('Upload a new picture')} /></div>
     {!data ? <Wait error={error} /> : data.items.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">{data.items.map((m) => <li key={m.id}><button type="button" onClick={() => onPick(m)} className="w-full rounded-lg border border-line p-1.5 text-left hover:border-gold"><Pic media={m} sizes="180px" className="aspect-[4/3] w-full rounded bg-tint object-contain" /><span className="mt-1 block truncate text-sm">{m.title}</span></button></li>)}</ul> : <Empty>{tx('There are no pictures yet. Upload the first one.')}</Empty>}</Modal>;
+}
+/** Several pictures: upload many at once, put them in order, take one away. */
+function ImagesField({ f, v, set, images }: { f: F; v: V; set: (p: V) => void; images: Record<string, Media> }) { const tx = useTx();
+  const [open, setOpen] = useState(false); const [mine, setMine] = useState<Record<string, Media>>(images); const ids: string[] = v[f.k] ?? []; const now = useRef(ids); now.current = ids; const most = f.max ?? 12;
+  const add = (m: Media) => { setMine((o) => ({ ...o, [m.id]: m })); if (!now.current.includes(m.id) && now.current.length < most) { now.current = [...now.current, m.id]; set({ [f.k]: now.current }); } };
+  const swap = (i: number, j: number) => { const b = [...ids]; [b[i], b[j]] = [b[j], b[i]]; set({ [f.k]: b }); };
+  return <fieldset><legend className="label">{tx(f.label)}</legend>{f.hint && <p className="mb-2.5 text-sm text-muted">{tx(f.hint)}</p>}
+    {ids.length > 0 && <ol className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{ids.map((id, i) => <li key={id} className="overflow-hidden rounded-xl border border-line"><div className="relative">{mine[id] ? <Pic media={mine[id]} sizes="220px" className="aspect-[16/10] w-full object-cover" /> : <div className="grid aspect-[16/10] place-items-center bg-tint px-2 text-center text-sm text-muted">{tx('This picture was deleted')}</div>}<span className="absolute left-2 top-2 grid size-7 place-items-center rounded-full bg-navy text-sm font-bold text-gold">{i + 1}</span></div>
+      <div className="flex justify-between"><button type="button" aria-label={tx('Move picture {0} forward', i + 1)} disabled={!i} onClick={() => swap(i, i - 1)} className="grid size-11 place-items-center disabled:opacity-30"><ArrowLeft size={18} /></button><button type="button" aria-label={tx('Move picture {0} back', i + 1)} disabled={i === ids.length - 1} onClick={() => swap(i, i + 1)} className="grid size-11 place-items-center disabled:opacity-30"><ArrowRight size={18} /></button><button type="button" aria-label={tx('Remove picture {0}', i + 1)} onClick={() => set({ [f.k]: ids.filter((x) => x !== id) })} className="grid size-11 place-items-center text-bad"><Trash2 size={18} /></button></div></li>)}</ol>}
+    {ids.length < most ? <div className="flex flex-wrap items-start gap-2.5"><UploadButton cat={f.cat ?? 'general'} many label="Upload pictures" onDone={add} /><button type="button" className="btn-soft" onClick={() => setOpen(true)}>{tx('Choose from the library')}</button></div> : <p className="text-sm text-muted">{tx('There can be up to {0} pictures here.', most)}</p>}
+    {open && <Picker cat={f.cat ?? 'general'} onClose={() => setOpen(false)} onPick={(m) => { add(m); setOpen(false); }} />}</fieldset>;
 }
 function ImageField({ f, v, set, image }: { f: F; v: V; set: (p: V) => void; image: Media | null }) { const tx = useTx();
   const [open, setOpen] = useState(false); const [m, setM] = useState(image);
@@ -56,7 +67,7 @@ function Remote({ f, p, v, set }: { f: F; p: any; v: V; set: (x: V) => void }) {
 
 /* ---------- one form for every kind of content ---------- */
 export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {}, onDirty, isNew }: { fields: F[]; value: V; onSave: (v: V) => Promise<unknown>; saveLabel?: string; images?: Record<string, Media>; onDirty?: () => void; isNew?: boolean }) { const tx = useTx();
-  const tz = useSite().site.timezone;
+  const { timezone: tz, video_groups: { items: groups } } = useSite().site;
   const [v, setV] = useState<V>(value); const [busy, setBusy] = useState(false); const [err, setErr] = useState<ApiError | null>(null); const [ok, setOk] = useState(false); const [dirty, setDirty] = useState(false);
   useEffect(() => { if (!dirty) return; const w = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener('beforeunload', w); return () => removeEventListener('beforeunload', w); }, [dirty]);
   const set = (p: V) => { setV((o) => { const n = { ...o, ...p }; if (isNew) for (const f of fields) if (f.type === 'slug' && f.from! in p && (!o[f.k] || o[f.k] === slugify(o[f.from!] ?? ''))) n[f.k] = slugify(p[f.from!]); return n; }); setOk(false); setDirty(true); onDirty?.(); };
@@ -64,6 +75,7 @@ export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {},
   const known = fields.some((f) => f.k === err?.field);
   return <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">{fields.map((f) => { const wide = f.half ? '' : 'sm:col-span-2'; const e = err?.field === f.k ? err.message : undefined;
     if (f.type === 'image') return <div key={f.k} className={wide}><ImageField f={f} v={v} set={set} image={images[f.k] ?? null} />{e && <p className="text-sm text-bad">{e}</p>}</div>;
+    if (f.type === 'images') return <div key={f.k} className={wide}><ImagesField f={f} v={v} set={set} images={images} />{e && <p role="alert" className="mt-1 text-sm font-medium text-bad">{e}</p>}</div>;
     if (f.type === 'list' || f.type === 'highlights' || f.type === 'links') return <div key={f.k} className={wide}><Items f={f} v={v} set={set} />{e && <p role="alert" className="mt-1 text-sm font-medium text-bad">{e}</p>}</div>;
     if (f.type === 'season') return <div key={f.k} className={wide}><span className="label">{tx(f.label)}</span><div className="flex flex-wrap gap-2.5">{SEASONS.map(([n, a, b]) => <button key={n} type="button" aria-pressed={v.navy === a && v.gold === b} onClick={() => set({ navy: a, gold: b })} className="flex min-h-11 items-center gap-2.5 rounded-full border-2 border-line py-1 pl-1.5 pr-4 font-semibold aria-pressed:border-ink"><span className="flex"><span className="size-8 rounded-l-full" style={{ background: a }} /><span className="size-8 rounded-r-full" style={{ background: b }} /></span>{tx(n)}</button>)}</div></div>;
     if (f.type === 'bool') return <div key={f.k} className={wide}><Check label={<>{tx(f.label)}{f.hint && <span className="block text-sm text-muted">{tx(f.hint)}</span>}</>} checked={!!v[f.k]} onChange={(x) => set({ [f.k]: x })} /></div>;
@@ -73,7 +85,7 @@ export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {},
         case 'area': return <textarea {...c} rows={3} />;
         case 'code': return <textarea {...c} rows={14} spellCheck={false} className={`${c.className} font-mono text-sm`} />;
         case 'markdown': return <textarea {...c} rows={14} className="input font-mono text-[.9375rem]" />;
-        case 'select': return <select {...c}>{f.options!.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select>;
+        case 'select': return <select {...c}>{(f.dyn ? groups.map((g): [string, string] => [g.key, g.name]) : f.options!).map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select>;
         case 'remote': return <Remote f={f} p={p} v={v} set={set} />;
         case 'number': return <input {...c} type="number" onChange={(x) => set({ [f.k]: x.target.value === '' ? (f.req ? 0 : null) : Number(x.target.value) })} />;
         case 'range': return <input {...p} type="range" min={0} max={100} value={v[f.k]} onChange={(x) => set({ [f.k]: Number(x.target.value) })} className="h-11 w-full accent-[var(--gold)]" />;
@@ -93,6 +105,6 @@ export function Confirm({ text, yes, onYes, onClose }: { text: string; yes: stri
 export function Settings({ group, fields }: { group: string; fields: F[] }) {
   const { data, error } = useData<V>(`/admin/settings/${group}`);
   if (!data) return <Wait error={error} />;
-  const { _images, ...v } = data; const images = Object.fromEntries(fields.filter((f) => f.type === 'image' && v[f.k]).map((f) => [f.k, _images[v[f.k]]]).filter(([, m]) => m));
+  const { _images, _pictures, ...v } = data; const images = { ..._pictures, ...Object.fromEntries(fields.filter((f) => f.type === 'image' && v[f.k]).map((f) => [f.k, _images[v[f.k]]]).filter(([, m]) => m)) };
   return <Editor key={group} fields={fields} value={v} images={images} onSave={(x) => api(`/admin/settings/${group}`, 'PUT', x)} />;
 }

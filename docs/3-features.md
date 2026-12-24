@@ -57,7 +57,7 @@
 | Leadership handover; open work moves to the new leader | 5 | Tested | |
 | Annual, activity and committee reports for printing | 5 | Tested | Texts written by leaders |
 | AI services in the dashboard, website assistant, 19 assistants, limits, own saved answers | 6 | Implemented; tested with simulated answers | API key |
-| Automation Centre: 24 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
+| Automation Centre: 26 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
 | Developer page: health, own style, API list | 6 | Tested | |
 | Each person chooses which notices to receive | 6 | Tested | |
 | Upload to YouTube in parts, continue after a broken connection | 8 | Tested with a stand-in for Google, not yet with a real channel | Google project; YouTube check for public uploads |
@@ -75,12 +75,21 @@
 | Notifications on the phone or computer when CIMS is closed | 10 | The encryption and the sending are tested. Not yet tested with a real phone | The person turns it on; an iPhone needs the installed app |
 | Maintenance: only the Admin can use CIMS | 10 | Tested | |
 | Help Centre with 14 step-by-step guides and a search | 10 | Tested | |
+| Several changing pictures on the homepage banner, sign-in and registration pages | 11 | Tested | |
+| Contact page with office, opening times, map button and rehearsal times | 11 | Tested. The map of Google was not loaded in the test | Your real map links |
+| Visitors see a part; downloads only for approved members who are signed in | 11 | Tested | |
+| Questions about the documents, with the passages as proof | 11 | Search and permissions tested; the AI answer with a stand-in | An AI key. Without it, the passages are shown |
+| Automations that leaders make on the screen, with a preview | 11 | Tested | CRON_SECRET |
+| Livestream page: next, live now, watch again | 11 | Tested without a real livestream | A YouTube channel that may stream live |
+| Page texts of leaders that wait for the Admin | 11 | Tested | |
+| Own menu, own links, own video groups | 11 | Tested | |
+| Free times of members, own order of the dashboard | 11 | Tested | |
+| Applications: Under review and Archived | 11 | Tested | |
+| Comparison of the finance records with the bank, mobile money or cash | 11 | Tested | |
 
 ## Planned, not in this version
 
-- **Phase 6:** AI answers from the content of documents
-- **Phase 7:** new workflows built by leaders themselves
-- **Phase 8:** livestream page, voting for elections (the choir must first approve the rules)
+- Voting for elections (the choir must first approve the rules)
 
 An unlisted YouTube link is not private.
 

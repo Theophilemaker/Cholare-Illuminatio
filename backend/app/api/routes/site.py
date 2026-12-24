@@ -16,11 +16,12 @@ from ...services import images
 from ...services.localize import LocalizedRoute
 from ...services.notify import is_alum
 from ...services.leaders import public_leaders, public_photo
-from ...services.site import get_group, local_now, media_by_id, media_out
+from ...services.site import get_group, local_now, media_by_id, media_out, pictures
 from ...services.storage import get_storage
 from .resources import RESOURCES, out, parse, save
 
 router = APIRouter(tags=["Website"], route_class=LocalizedRoute)
+MEMBERS_ONLY = "Only approved members of the choir can download this. Please sign in."
 PRIVATE = ("profile", "receipt")  # never shown in the shared picture library
 
 
@@ -30,6 +31,9 @@ def public_settings(db: Session) -> dict:
     s["identity"]["logo"] = media_by_id(db, s["identity"]["logo_id"])
     for g in ("login_page", "register_page"):
         s[g]["image"] = media_by_id(db, s[g]["image_id"])
+        s[g]["images"] = pictures(db, s[g]["image_id"], s[g]["image_ids"])
+    s["contact"]["image"] = media_by_id(db, s["contact"]["image_id"])
+    s["live_now"] = any(x["state"] == "live" for x in streams(db, False))
     T = m.Theme
     s["themes"] = [{"code": t.code, "name": t.name, "description": t.description, "category": t.category, "light": t.light, "dark": t.dark} for t in db.scalars(select(T).where(T.is_active).order_by(T.position, T.name))]
     sysg = get_group(db, "system")
@@ -68,8 +72,9 @@ def home(db: Session = Depends(get_db)):
         "news": [out(db, n) for n in db.scalars(visible_news(db).where(m.NewsPost.kind != "story").limit(3))],
         "sections": sections(db)[:8], "families": families(db)[:8],
         "leaders": leaders(db)[:5],
-        "gallery": gallery(db)[:6],
-        "videos": videos(db)[:3],
+        "gallery": all_pictures(db)[:min(6, get_group(db, "visitors").gallery)],
+        "videos": all_videos(db)[:min(3, get_group(db, "visitors").videos)],
+        "streams": [x for x in streams(db, False) if x["state"] != "past"][:1],
     }
 
 
@@ -126,20 +131,70 @@ def event(event_id: UUID, db: Session = Depends(get_db)):
     return out(db, e)
 
 
+def insider(user: User | None) -> bool:
+    """An approved member of the choir who is signed in. Everybody else is a visitor."""
+    return bool(user and not user.must_change_password and is_member(user))
+
+
+def for_reader(db: Session, user: User | None, kind: str, rows: list) -> list:
+    return rows if insider(user) else rows[:getattr(get_group(db, "visitors"), kind)]
+
+
+@router.get("/site/limits")
+def limits(user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    """How much more a member sees. The pages tell it to visitors."""
+    v, mine = get_group(db, "visitors"), insider(user)
+    r = {k: {"shown": len(rows) if mine else min(len(rows), getattr(v, k)), "total": len(rows)} for k, rows in (("gallery", all_pictures(db)), ("videos", all_videos(db)), ("songs", all_songs(db)))}
+    return {"member": mine, "can_download": mine or not v.downloads_members_only, "directory": mine or bool(user and is_alum(user)) or v.show_directory, **r}
+
+
+@router.get("/site/streams")
+def site_streams(user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    return streams(db, insider(user))
+
+
+def streams(db: Session, members: bool) -> list[dict]:
+    """Live now first, then the next ones, then the old ones. Without an end time a stream counts as live for three hours."""
+    from datetime import timedelta
+    S, t = m.Livestream, now()
+    q = select(S).where(S.is_published, S.starts_at > t - timedelta(days=400))
+    rows = []
+    for x in db.scalars(q if members else q.where(S.audience == "public")):
+        end = x.ends_at or x.starts_at + timedelta(hours=3)
+        state = "next" if t < x.starts_at - timedelta(minutes=10) else "live" if t < end else "past"
+        if state != "past" or x.youtube_id:
+            rows.append({**out(db, x), "state": state})
+    rows.sort(key=lambda r: ({"live": 0, "next": 1, "past": 2}[r["state"]], r["starts_at"] if r["state"] != "past" else ""))
+    first = [r for r in rows if r["state"] != "past"]
+    return first + sorted((r for r in rows if r["state"] == "past"), key=lambda r: r["starts_at"], reverse=True)[:12]
+
+
 @router.get("/site/gallery")
-def gallery(db: Session = Depends(get_db)):
+def gallery(user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    return for_reader(db, user, "gallery", all_pictures(db))
+
+
+def all_pictures(db: Session) -> list[dict]:
     A = m.MediaAsset
     return [media_out(a) for a in db.scalars(select(A).where(A.in_gallery, A.is_public, A.deleted_at.is_(None)).order_by(A.created_at.desc()).limit(120))]
 
 
 @router.get("/site/videos")
-def videos(db: Session = Depends(get_db)):
+def videos(user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    return for_reader(db, user, "videos", all_videos(db))
+
+
+def all_videos(db: Session) -> list[dict]:
     V = m.Video
     return [jsonable(v) for v in db.scalars(select(V).where(V.is_published).order_by(V.is_featured.desc(), V.recorded_on.desc().nulls_last()).limit(100))]
 
 
 @router.get("/site/songs")
-def songs(db: Session = Depends(get_db)):
+def songs(user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    return for_reader(db, user, "songs", all_songs(db))
+
+
+def all_songs(db: Session) -> list[dict]:
     return [jsonable(s, hide=("notes",)) for s in db.scalars(select(m.Song).where(m.Song.is_public).order_by(m.Song.title).limit(500))]
 
 
@@ -182,8 +237,10 @@ def faqs(db: Session = Depends(get_db)):
 
 
 @router.get("/site/alumni")
-def alumni(q: str = "", db: Session = Depends(get_db)):
+def alumni(q: str = "", user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     """Only people who agreed to be listed, and never their email or phone."""
+    if not get_group(db, "visitors").show_directory and not insider(user) and not (user and is_alum(user)):
+        return []
     A = m.AlumniProfile
     s = select(A).where(A.status == "approved", A.consent_directory)
     if q:
@@ -193,7 +250,7 @@ def alumni(q: str = "", db: Session = Depends(get_db)):
 
 
 @router.get("/site/search")
-def search(q: str, db: Session = Depends(get_db)):
+def search(q: str, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     q = q.strip()[:80]
     if len(q) < 2:
         return []
@@ -206,8 +263,9 @@ def search(q: str, db: Session = Depends(get_db)):
           db.scalars(visible_events().where(has(m.Event.title, m.Event.summary, m.Event.venue)).limit(10))]
     r += [{"type": "Question", "title": f.question, "text": f.answer[:160], "url": "/faq"} for f in
           db.scalars(select(m.Faq).where(m.Faq.is_published, has(m.Faq.question, m.Faq.answer)).limit(10))]
+    shown = {x["id"] for x in for_reader(db, user, "songs", all_songs(db))}
     r += [{"type": "Song", "title": s.title, "text": s.composer, "url": "/music/repertoire"} for s in
-          db.scalars(select(m.Song).where(m.Song.is_public, has(m.Song.title, m.Song.composer)).limit(10))]
+          db.scalars(select(m.Song).where(m.Song.is_public, has(m.Song.title, m.Song.composer)).limit(50)) if str(s.id) in {str(x) for x in shown}][:10]
     return r
 
 
@@ -223,6 +281,8 @@ def setting_permission(group: str, user: User) -> None:
 def read_settings(group: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     setting_permission(group, user)
     d = get_group(db, group).model_dump()
+    for i in d.get("image_ids", []):
+        d.setdefault("_pictures", {})[i] = media_by_id(db, i)
     d["_images"] = {str(d[k]): media_by_id(db, d[k]) for k in ("logo_id", "image_id") if d.get(k)}
     return d
 
@@ -232,6 +292,7 @@ def write_settings(group: str, request: Request, data: dict = Body(), user: User
     setting_permission(group, user)
     before = get_group(db, group).model_dump(mode="json")
     data.pop("_images", None)
+    data.pop("_pictures", None)
     try:
         value = SETTING_GROUPS[group](**data).model_dump(mode="json")
     except ValidationError as e:
@@ -278,12 +339,31 @@ def serve(media_id: UUID, width: int, user: User | None = Depends(optional_user)
     hidden = not a or a.deleted_at or (not a.is_public and not user and not (a.category == "profile" and public_photo(db, a.id)))
     if hidden or (a.category == "receipt" and "finance.view" not in permissions_of(user)):
         raise HTTPException(404, "Picture not found.")
-    w = next((x for x in a.widths if x >= width), a.widths[-1])
+    gated = a.in_gallery and width > 1280 and get_group(db, "visitors").downloads_members_only
+    if gated and not insider(user):  # visitors see the picture, members get the full size
+        width = 1280
+        w = next((x for x in reversed(a.widths) if x <= width), a.widths[0])
+    else:
+        w = next((x for x in a.widths if x >= width), a.widths[-1])
     data = get_storage(a.storage_backend).get(f"{a.storage_key}/{w}.webp")
     if data is None:
         raise HTTPException(404, "Picture not found.")
-    cache = "public, max-age=86400, s-maxage=2592000" if a.is_public else "private, max-age=3600" if user else "private, max-age=300"
+    cache = "public, max-age=86400, s-maxage=2592000" if a.is_public and not gated else "private, max-age=3600" if user else "private, max-age=300"
     return Response(data, media_type="image/webp", headers={"Cache-Control": cache, "Content-Disposition": "inline"})
+
+
+@router.get("/media/{media_id}/file/download")
+def download_picture(media_id: UUID, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    """The largest size as a file. By default only for approved members who are signed in."""
+    if get_group(db, "visitors").downloads_members_only and not insider(user):
+        raise HTTPException(403 if user else 401, MEMBERS_ONLY)
+    a = db.get(m.MediaAsset, media_id)
+    if not a or a.deleted_at or not a.is_public:
+        raise HTTPException(404, "Picture not found.")
+    data = get_storage(a.storage_backend).get(f"{a.storage_key}/{a.widths[-1]}.webp")
+    if data is None:
+        raise HTTPException(404, "Picture not found.")
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "private, no-store", "Content-Disposition": f'attachment; filename="illuminatio-{str(a.id)[:8]}.webp"'})
 
 
 @router.get("/admin/media")

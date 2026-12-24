@@ -79,8 +79,8 @@ dialog[open].from-left { animation-name: slide-in; } dialog[open].from-right { a
 .hero-slide .slide { transform: translateX(6%); } .hero-slide .slide[data-on='true'] { transform: none; }
 .hero-zoom .slide[data-on='true'] .hero-photo { animation: drift 14s ease-out both; }
 @keyframes drift { from { transform: scale(1.08); } to { transform: scale(1); } }
-.hero-photo { mask-image: linear-gradient(to right, transparent, #000 38%); }
-@media (max-width: 767px) { .hero-photo { mask-image: linear-gradient(to bottom, #000 62%, transparent); } }
+.hero-mask { mask-image: linear-gradient(to right, transparent, #000 38%); }
+@media (max-width: 767px) { .hero-mask { mask-image: linear-gradient(to bottom, #000 62%, transparent); } }
 [data-motion='reduced'] :is(*, *::before, *::after) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media print {

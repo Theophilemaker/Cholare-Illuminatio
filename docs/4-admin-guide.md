@@ -291,6 +291,42 @@ If APP_ENCRYPTION_KEY changes, everybody must turn it on again.
 
 Open **System > System settings** and tick **Maintenance**. Visitors and members then see your message, and only the Admin can use CIMS. It can take ten seconds. Untick it when the work is done. The sign-in page stays open, so you can always come back in.
 
+## Changing pictures
+
+Open **Website > Design and banner**. In **Homepage banner**, edit a banner and use **More pictures behind the same words**. In **Sign-in page** and **Registration page**, use **More background pictures**. Press **Upload pictures** and choose many at once, up to 12. The arrows change the order. The built-in photo stays first until you choose your own **Background picture**. Everybody can stop the movement with the pause button.
+
+## Contact page and map
+
+Open **Design and banner > Contact and social links**. Fill in the office, its opening times, how to find it and a picture. **Map link** makes the button **Open the map**. For a map inside the page, open Google Maps, press Share, then Embed a map, and paste the whole code. The map loads only when a visitor asks for it.
+
+## What visitors see
+
+Open **Design and banner > What visitors see**. Choose how many pictures, videos and songs a visitor sees. Members who are approved and signed in see everything. While **Only approved members who are signed in can download** is on, visitors see the titles of public documents but cannot open the files. Alumni accounts are not members, so they cannot download public documents either.
+
+## Ask the documents
+
+Open **Documents and tools > Ask the documents**. CIMS searches approved documents that the person may open, and shows the passages. With an AI key it also writes a short answer. The passages are then sent to the AI service. Documents for named people are never used. A scanned PDF has no text, so CIMS cannot read it.
+
+## Own automations
+
+Open **System > Automation Centre > Own automations**. Choose when, who hears about it, and the words. **What would happen today?** shows the result and sends nothing. Facts about a person go only to that person or to leaders. An automation stops when its maker loses the permission.
+
+## Livestream
+
+Open **Programme > Livestreams**. Add the title, the date and the YouTube link. The link can come later. The website shows **Live now** by itself at the right time.
+
+## Page texts of leaders
+
+The President, the Vice President and the Secretary can prepare texts under **Website > Page texts**. The Admin compares the old and the new text, then publishes it or sends it back.
+
+## Menu and video groups
+
+Under **Design and banner > Menu**, change the order, hide parts or add own links. Under **Video groups**, rename, order or add groups.
+
+## Compare with the statement
+
+Open **Finance > Compare with the statement**. Choose the account and write the balance of the statement. Mark each record that you find on it. CIMS shows the difference. A difference needs an explanation before you close. A closed comparison never changes.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

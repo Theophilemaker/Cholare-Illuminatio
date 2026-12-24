@@ -2,6 +2,7 @@
 
 PERMISSIONS: dict[str, str] = {
     "content.manage": "Edit website design, logo, banner, pages and website texts",
+    "pages.propose": "Prepare texts for website pages. The Admin publishes them",
     "news.manage": "Write news, announcements, questions and answers, and the leadership page",
     "media.manage": "Upload, edit and delete pictures",
     "events.manage": "Create and edit rehearsals and events",
@@ -58,7 +59,7 @@ ROLES = [
     ("admin", "Admin", True, True, "Owner and developer of CIMS. Can open and change everything.", []),
     ("president", "President", False, True, "Leads everything about the choir: members, activities, music, finance, care, documents and leaders.", PRESIDENT),
     ("vice_president", "Vice President", False, True, "Oversees members, activities and reports.",
-     ["news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
+     ["pages.propose", "news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
       "social.manage", "submissions.manage", "alumni.manage", "birthdays.manage", "ai.use", "reports.view",
       "committees.manage", "tasks.manage", "meetings.manage", "finance.view", "translations.manage",
       "documents.manage", "documents.approve", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "care.welfare",
@@ -67,7 +68,7 @@ ROLES = [
      ["events.manage", "attendance.manage", "music.manage", "media.manage", "members.view", "sections.manage", "ai.use",
       "reports.view", "tasks.manage", "music.teach", "documents.manage", "recognition.manage", "polls.manage", "inventory.manage"]),
     ("secretary", "Secretary", False, True, "Keeps records, news and correspondence.",
-     ["news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
+     ["pages.propose", "news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
       "submissions.manage", "alumni.manage", "birthdays.manage", "ai.use", "reports.view",
       "committees.manage", "tasks.manage", "meetings.manage", "translations.manage",
       "documents.manage", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "history.manage", "reports.annual", "travel.manage", "forms.manage"]),

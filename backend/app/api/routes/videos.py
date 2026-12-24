@@ -4,7 +4,7 @@ import hashlib
 import json
 import secrets
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
 
@@ -28,7 +28,7 @@ router = APIRouter(prefix="/videos", tags=["Videos"])
 CAN = require("music.manage")
 OWNER = require("music.manage", "settings.manage")
 COOKIE, V, P, U = "cims_youtube", m.Video, m.PrivateVideo, m.YouTubeUpload
-Category = Literal["performance", "worship", "rehearsal", "family_practice", "tutorial", "special_event", "other"]
+Category = Annotated[str, Field(pattern=r"^[a-z0-9_]{2,40}$")]
 MAX_YOUTUBE, MAX_PRIVATE = 2 * 1024 ** 3, 2 * 1024 ** 3
 
 

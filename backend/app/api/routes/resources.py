@@ -16,7 +16,7 @@ from ...models import User
 from ...services import automation
 from ...services.groups import sync_leaders
 from ...services.notify import active_members, alumni_users, notify
-from ...services.site import local_now, media_by_id
+from ...services.site import local_now, media_by_id, pictures
 
 router = APIRouter(prefix="/admin/content", tags=["Content management"])
 
@@ -41,6 +41,7 @@ RESOURCES: dict[str, Resource] = {
     "certificate_templates": Resource(m.CertificateTemplate, sc.CertificateTemplateIn, "certificates.issue", "name", [m.CertificateTemplate.name], [m.CertificateTemplate.name]),
     "songs": Resource(m.Song, sc.SongIn, "music.manage", "title", [m.Song.title], [m.Song.title, m.Song.composer]),
     "videos": Resource(m.Video, sc.VideoIn, "music.manage", "title", [m.Video.created_at.desc()], [m.Video.title]),
+    "streams": Resource(m.Livestream, sc.LivestreamIn, "events.manage", "title", [m.Livestream.starts_at.desc()], [m.Livestream.title]),
     "events": Resource(m.Event, sc.EventIn, "events.manage", "title", [m.Event.starts_at.desc()], [m.Event.title]),
     "sections": Resource(m.VocalSection, sc.FamilyIn, "sections.manage", "name", [m.VocalSection.position], [m.VocalSection.name]),
     "families": Resource(m.ChoirFamily, sc.FamilyIn, "families.manage", "name", [m.ChoirFamily.position], [m.ChoirFamily.name]),
@@ -71,6 +72,8 @@ def out(db: Session, obj) -> dict:
     d = jsonable(obj)
     if "image_id" in d:
         d["image"] = media_by_id(db, d["image_id"])
+    if "image_ids" in d:
+        d["images"] = pictures(db, d["image_id"], d["image_ids"])
     return d
 
 
@@ -99,6 +102,8 @@ def tell_members(db: Session, name: str, obj, old: dict | None) -> None:
         when = obj.starts_at.astimezone(local_now(db).tzinfo).strftime("%A %d %B, %H:%M")
         title = f"Cancelled: {obj.title}" if obj.status == "cancelled" else f"New {obj.kind}: {obj.title}"
         notify(db, active_members(db, obj.family_id, obj.section_id), title, f"{when}. {obj.venue}", "/dashboard/events")
+    if name == "streams" and obj.is_published and not (old and old["is_published"]) and obj.starts_at > now():
+        notify(db, active_members(db), f"Livestream: {obj.title}", obj.starts_at.astimezone(local_now(db).tzinfo).strftime("%A %d %B, %H:%M"), "/live")
     if name == "news" and obj.kind == "announcement" and obj.is_published and not (old and old["is_published"]):
         notify(db, alumni_users(db) if obj.audience == "alumni" else active_members(db), obj.title, obj.summary, f"/news/{obj.slug}")
 

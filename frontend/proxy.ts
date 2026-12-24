@@ -24,7 +24,7 @@ export function proxy(req: NextRequest) {
     "font-src 'self'",
     `connect-src 'self'${dev ? ' ws:' : ''}${inside}`,
     `media-src 'self' blob:${inside}`,
-    'frame-src https://www.youtube-nocookie.com',
+    'frame-src https://www.youtube-nocookie.com https://www.google.com/maps/embed https://www.openstreetmap.org/export/embed.html',
     "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
   ].join('; ');
   const headers = new Headers(req.headers);

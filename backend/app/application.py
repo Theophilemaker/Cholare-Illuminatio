@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .api.routes import (ai, alumni, appearance, auth, automation, birthdays, care, certificates, custom_forms, daily, developer, documents, finance, followup, forms, groups, guestbook, handover, inventory, languages, messages, music, oauth, people, polls, recognition, report_builder, reports, resources, search, social,
+from .api.routes import (ai, alumni, appearance, auth, automation, birthdays, care, certificates, custom_forms, daily, developer, documents, finance, followup, forms, groups, guestbook, handover, inventory, languages, messages, music, oauth, people, polls, recognition, report_builder, reports, resources, rules, search, social, spaces, statements,
                          site, travel, videos, work)
 from .core.config import get_settings
 from .core.db import engine
@@ -74,7 +74,7 @@ def health():
     """Says what is wrong in plain words, without showing any address or password."""
     try:
         with engine.connect() as c:
-            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.push_subscriptions') is not null")).scalar()
+            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.finance_statements') is not null")).scalar()
     except Exception as e:
         log.error("Health check failed", exc_info=e)
         t = str(e).lower()
@@ -87,5 +87,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router, videos.router, travel.router, custom_forms.router, search.router, followup.router, groups.router, social.router, appearance.router, daily.router, report_builder.router, messages.router):
+for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router, videos.router, travel.router, custom_forms.router, search.router, followup.router, groups.router, social.router, appearance.router, daily.router, report_builder.router, messages.router, spaces.router, rules.router, statements.router):
     app.include_router(r, prefix="/api")

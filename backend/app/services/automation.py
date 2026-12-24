@@ -212,6 +212,18 @@ def email_digest(db, p):
     return {"emails": sent}
 
 
+@auto("own_rules", "Own automations", "Automations of the leaders", "Runs every day the automations that leaders made on the screen.")
+def own_rules(db, p):
+    from .rules import run_rules
+    return run_rules(db)
+
+
+@auto("document_texts", "Documents", "Read new documents", "Prepares the text of approved documents, so that the document assistant can answer from them.", need="documents.manage")
+def document_texts(db, p):
+    from .doctext import index_missing
+    return {"documents": index_missing(db)}
+
+
 @auto("reminders", "Activities", "Activities of tomorrow", "Reminds the members, or the voice or family, one day before each published activity.")
 def reminders(db, p):
     tz, n = local_now(db).tzinfo, 0

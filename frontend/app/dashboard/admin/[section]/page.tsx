@@ -23,7 +23,7 @@ const PAGES: Record<string, [string, ComponentType]> = {
   events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings], alumni: ['alumni.manage', AlumniAdmin], automation: ['automation.manage', AutomationCentre], developer: ['developer.manage', Developer], followup: ['members.follow', FollowUp], placement: ['families.manage', Placement], themes: ['themes.manage', ThemeAdmin], 'form-builder': ['forms.manage', FormBuilder],
 };
 const ANY: Record<string, string[]> = { placement: ['families.manage', 'sections.manage'] };
-const NEED: Record<string, string> = { pages: 'content.manage', news: 'news.manage', faqs: 'news.manage', leaders: 'news.manage', songs: 'music.manage', videos: 'music.manage', families: 'families.manage', sections: 'sections.manage', history: 'history.manage' };
+const NEED: Record<string, string> = { pages: 'content.manage', news: 'news.manage', faqs: 'news.manage', leaders: 'news.manage', songs: 'music.manage', videos: 'music.manage', families: 'families.manage', sections: 'sections.manage', history: 'history.manage', streams: 'events.manage' };
 
 export default function Section() { const tx = useTx();
   const { section } = useParams<{ section: string }>(); const { can } = useUser();

@@ -44,7 +44,7 @@ def test_documents_need_a_second_leader_and_stay_closed():
     assert b.get(f"/api/documents/{d}").json()["current"]["number"] == 2 and b.get(f"/api/documents/files/{v3}").status_code == 404
     assert s.put(f"/api/documents/{d}", json={"title": "Constitution", "audience": "public"}).status_code == 403
     assert v.put(f"/api/documents/{d}", json={"title": "Constitution", "category": "constitution", "audience": "public"}).status_code == 200
-    assert "Constitution" in seen(client()) and client().get(f"/api/documents/files/{v2}").content == PDF
+    assert "Constitution" in seen(client()) and client().get(f"/api/documents/files/{v2}").status_code == 401 and b.get(f"/api/documents/files/{v2}").content == PDF  # visitors see the title, members open the file
     assert s.delete(f"/api/documents/{d}").status_code == 409 and s.post(f"/api/documents/{d}/archive", json={"archived": True}).status_code == 200 and "Constitution" not in seen(b) and client().get(f"/api/documents/files/{v2}").status_code == 404
     # nobody approves an own document, not even the President
     x = p.post("/api/documents", json={"title": "Letter", "audience": "leaders"}).json()["id"]

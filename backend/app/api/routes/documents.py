@@ -11,8 +11,11 @@ from ... import models as m
 from ...core.db import get_db
 from ...core.deps import audit, current_user, is_leader, is_member, now, optional_user, permissions_of, rate_limit, require
 from ...models import User
+from ...services import doctext
 from ...services.files import discard, send_file, sniff_document, store
 from ...services.notify import notify, users_with
+from ...services.site import get_group
+from .site import MEMBERS_ONLY, insider
 
 router = APIRouter(tags=["Documents"])
 D, V = m.Document, m.DocumentVersion
@@ -109,6 +112,8 @@ def download(vid: UUID, request: Request, user: User | None = Depends(optional_u
     d = find(db, v.document_id, user) if v else None
     if not d or (v != current(d) and not staff(user)):
         raise HTTPException(404, "This document is not available.")
+    if d.audience == "public" and get_group(db, "visitors").downloads_members_only and not staff(user) and not insider(user):
+        raise HTTPException(403 if user else 401, MEMBERS_ONLY)
     if user and d.audience != "public":
         db.add(m.DocumentOpen(document_id=d.id, number=v.number, user_id=user.id))
         db.commit()
@@ -148,6 +153,8 @@ def edit(did: UUID, body: DocIn, request: Request, user: User = Depends(require(
     for k, v in body.model_dump(exclude={"people_ids"}).items():
         setattr(d, k, v)
     set_people(d, body, db)
+    if d.audience == "people":
+        doctext.forget(db, d)
     audit(db, user, "document.updated", "document", d.id, label(d), request=request)
     db.commit()
     return out(d, user, names(db), True)
@@ -199,6 +206,9 @@ def decide(vid: UUID, body: Decide, request: Request, user: User = Depends(curre
             raise HTTPException(422, {"field": "note", "message": "Write a short reason."})
         v.status, v.decided_by, v.decided_at, v.decision_note = "approved" if body.action == "approve" else "returned", user.id, now(), body.note.strip()
         d.updated_at = now()
+        if body.action == "approve":
+            db.flush()
+            doctext.index(db, d, v)
         if v.created_by:
             notify(db, [db.get(User, v.created_by)], f"{'Document approved' if body.action == 'approve' else 'Document returned'}: {d.title}", v.decision_note[:300], "/dashboard/documents")
         if body.action == "approve" and d.audience == "people":

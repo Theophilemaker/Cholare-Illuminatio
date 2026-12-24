@@ -1,15 +1,17 @@
 import Link from 'next/link';
-import { ArrowRight, BookOpen, CalendarDays, Church, Eye, HeartHandshake, Mic, Music, Sparkles, Star, Target, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Church, Eye, HeartHandshake, Mic, Music, Radio, Sparkles, Star, Target, Trophy, Users, type LucideIcon } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { Hero } from '@/components/hero';
 import { EventRow, Families, Gallery, Leaders, NewsRow, Videos } from '@/components/lists';
+import { LiveNow } from '@/components/live';
+import { when } from '@/lib/format';
 import { NewsletterForm } from '@/components/forms';
 import { asLang, translate } from '@/lib/i18n';
 import { get, getSite, getTx } from '@/lib/server';
-import type { EventItem, Family, LeaderItem, Media, NewsItem, Slide, VideoItem } from '@/lib/types';
+import type { EventItem, Family, LeaderItem, Media, NewsItem, Slide, Stream, VideoItem } from '@/lib/types';
 
 const ICONS: Record<string, LucideIcon> = { music: Music, users: Users, heart: HeartHandshake, trophy: Trophy, book: BookOpen, calendar: CalendarDays, star: Star, mic: Mic, church: Church, sparkles: Sparkles };
-type Home = { slides: Slide[]; events: EventItem[]; news: NewsItem[]; sections: Family[]; families: Family[]; leaders: LeaderItem[]; gallery: Media[]; videos: VideoItem[] };
+type Home = { slides: Slide[]; events: EventItem[]; news: NewsItem[]; sections: Family[]; families: Family[]; leaders: LeaderItem[]; gallery: Media[]; videos: VideoItem[]; streams: Stream[] };
 
 export default async function HomePage() { const tx = await getTx();
   const [site, d, jar] = [await getSite(), (await get<Home>('/site/home'))!, await cookies()];
@@ -19,6 +21,7 @@ export default async function HomePage() { const tx = await getTx();
   const Head = ({ title, href }: { title: string; href?: string }) => <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h2 className="text-3xl">{title}</h2>{href && <More href={href} />}</div>;
   return <>
     {d.slides.length ? <Hero slides={d.slides} /> : <h1 className="wrap py-16 text-5xl">{site.identity.name}</h1>}
+    {d.streams[0] && <section className="border-b border-line bg-card"><div className="wrap flex flex-wrap items-center gap-x-5 gap-y-3 py-4">{d.streams[0].state === 'live' ? <LiveNow /> : <Radio className="text-warn" aria-hidden />}<p className="min-w-[min(14rem,100%)] flex-1"><strong className="font-semibold">{d.streams[0].title}</strong>{d.streams[0].state !== 'live' && <span className="block text-[.9375rem] text-muted">{tx('Livestream')}, {when(d.streams[0].starts_at, site.timezone, 'full', tx.lang)}</span>}</p><Link href="/live" className="btn-gold btn-sm">{d.streams[0].state === 'live' ? tx('Watch now') : tx('See the livestreams')}</Link></div></section>}
     {h.highlights.length > 0 && <ul className="wrap grid grid-cols-2 gap-y-6 py-8 md:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
       {h.highlights.map((x) => { const I = ICONS[x.icon] ?? Music; const body = <><span className="mx-auto grid size-12 place-items-center rounded-full bg-navy text-gold"><I size={24} aria-hidden /></span><span className="mt-2.5 block font-bold text-heading">{x.title}</span><span className="block text-sm text-muted">{x.text}</span></>;
         return <li key={x.title} className="border-line px-3 text-center xl:border-r xl:last:border-0">{x.url ? <Link href={x.url} className="block rounded-lg py-1 hover:underline">{body}</Link> : body}</li>; })}</ul>}

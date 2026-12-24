@@ -2,7 +2,7 @@
 import secrets
 import string
 from datetime import date, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -59,6 +59,7 @@ class ProfileIn(BaseModel):
     vocal_range: str = Field(default="", max_length=40)
     interests: str = Field(default="", max_length=2000)
     biography: str = Field(default="", max_length=2000)
+    free_times: list[Annotated[str, Field(pattern=r"^[0-6]-(morning|afternoon|evening)$")]] | None = Field(default=None, max_length=21)
 
     @field_validator("date_of_birth")
     @classmethod
@@ -127,6 +128,8 @@ def ask_changes(db: Session, user: User, values: dict) -> list[str]:
 def save_profile(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     user.profile = user.profile or m.MemberProfile()
     values = body.model_dump()
+    if values["free_times"] is None:  # older pages do not send it
+        values.pop("free_times")
     asked = ask_changes(db, user, values) if is_member(user) and not is_full_access(user) else []
     for k, v in values.items():
         setattr(user if k in USER_FIELDS else user.profile, k, v)
@@ -153,6 +156,10 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
     d: dict = {"user": user_out(user), "completion": completion(user)}
     last = db.scalar(select(m.MembershipEvent).where(m.MembershipEvent.user_id == user.id).order_by(m.MembershipEvent.created_at.desc()))
     d["status_note"] = last.note if last else ""
+    lay = db.get(m.DashboardLayout, user.id)
+    d["layout"] = lay.layout if lay else {"order": [], "hidden": []}
+    if "content.manage" in perms:
+        d["pages_waiting"] = db.scalar(select(func.count()).select_from(m.PageProposal).where(m.PageProposal.status == "waiting"))
     if is_member(user):
         E = m.Event
         d["events"] = [jsonable(e, hide=("description",)) for e in db.scalars(
@@ -208,7 +215,7 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
         d["finance_waiting"] = db.scalar(select(func.count()).select_from(E).where(E.status == "pending", E.created_by.is_distinct_from(user.id)))
     if "members.view" in perms:
         d["counts"] = {
-            "pending": db.scalar(select(func.count()).select_from(User).where(User.membership_status.in_(["pending", "info_requested"]), User.email_verified_at.is_not(None))),
+            "pending": db.scalar(select(func.count()).select_from(User).where(User.membership_status.in_(["pending", "under_review", "info_requested"]), User.email_verified_at.is_not(None))),
             "members": len(active_members(db)),
             "messages": db.scalar(select(func.count()).select_from(m.Submission).where(m.Submission.status == "new")) if "submissions.manage" in perms else None,
             "alumni": db.scalar(select(func.count()).select_from(m.AlumniProfile).where(m.AlumniProfile.status == "pending")) if "alumni.manage" in perms else None,
@@ -305,7 +312,7 @@ def member_detail(uid: UUID, actor: User = Depends(require("members.manage")), d
 
 
 class DecisionIn(BaseModel):
-    decision: Literal["approved", "rejected", "info_requested"]
+    decision: Literal["approved", "rejected", "info_requested", "under_review", "archived"]
     note: str = Field(default="", max_length=1000)
     section_id: UUID | None = None
     family_id: UUID | None = None
@@ -319,7 +326,13 @@ def decide(uid: UUID, body: DecisionIn, request: Request, actor: User = Depends(
     guard_target(actor, u)
     if actor.id == u.id:
         raise HTTPException(403, "Another leader must decide on your own membership.")
-    if body.decision != "approved" and not body.note.strip():
+    if body.decision == "archived" and u.membership_status == "approved":
+        raise HTTPException(409, "An approved member is not archived here. Close the account, or move the person to the alumni.")
+    if body.decision in ("under_review", "archived") and u.membership_status == body.decision:
+        raise HTTPException(409, "This was already decided. Refresh the page.")
+    if body.decision == "under_review" and u.membership_status == "approved":
+        raise HTTPException(409, "This was already decided. Refresh the page.")
+    if body.decision not in ("approved", "under_review") and not body.note.strip():
         raise HTTPException(422, {"field": "note", "message": "Write a short reason. The applicant will see it."})
     if body.decision == "approved" and not u.email_verified_at:
         raise HTTPException(409, "This person has not confirmed their email address yet.")
@@ -338,6 +351,12 @@ def decide(uid: UUID, body: DecisionIn, request: Request, actor: User = Depends(
             last = db.scalar(select(func.max(User.membership_number)).where(User.membership_number.like(f"CI-{year}-%")))
             u.membership_number = f"CI-{year}-{(int(last.rsplit('-', 1)[1]) if last else 0) + 1:04d}"
     db.add(m.MembershipEvent(user_id=u.id, actor_id=actor.id, from_status=old, to_status=body.decision, note=body.note))
+    if body.decision in ("under_review", "archived"):  # a step of the leaders: the applicant sees it on the dashboard, without an email
+        audit(db, actor, f"member.{body.decision}", "user", u.id, u.full_name, before={"membership_status": old}, after={"membership_status": body.decision}, request=request)
+        if body.decision == "under_review":
+            notify(db, [u], "Your application is under review", "", "/dashboard")
+        db.commit()
+        return {"user": user_out(u), "email_status": "none"}
     title, line = say(db, u.language, body.decision + ".title"), say(db, u.language, body.decision)
     notify(db, [u], title, " ".join(x for x in (line, body.note) if x), "/dashboard/profile" if body.decision == "info_requested" else "/dashboard")
     audit(db, actor, f"member.{body.decision}", "user", u.id, u.full_name, before={"membership_status": old}, after={"membership_status": body.decision}, request=request)

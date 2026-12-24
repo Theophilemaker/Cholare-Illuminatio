@@ -15,6 +15,8 @@ def _safe_url(v: str) -> str:
 
 
 Url = Annotated[str, Field(max_length=300), AfterValidator(_safe_url)]
+PicId = Annotated[str, Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
+Pictures = Annotated[list[PicId], Field(max_length=12)]
 Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 Pct = Annotated[int, Field(ge=0, le=100)]
 Slug = Annotated[str, Field(min_length=2, max_length=120, pattern=r"^[a-z0-9]+([-/][a-z0-9]+)*$")]
@@ -54,6 +56,8 @@ class LoginPage(In):
     caption: S(160) = "Sing in Faith. Grow Together."
     caption_highlight: S(160) = "Serve with Love."
     image_id: UUID | None = None
+    image_ids: Pictures = []  # more pictures, they change by themselves
+    seconds: int = Field(default=7, ge=3, le=30)
     focal_x: Pct = 35
     focal_y: Pct = 40
     overlay: Pct = 45
@@ -68,6 +72,8 @@ class RegisterPage(In):
     benefits: list[S(80, True)] = Field(default=["Develop your musical talent", "Grow in faith and leadership", "Access learning and choir resources",
                                                  "Participate in concerts and events", "Be part of a caring choir family"], max_length=8)
     image_id: UUID | None = None
+    image_ids: Pictures = []  # more pictures, they change by themselves
+    seconds: int = Field(default=7, ge=3, le=30)
     focal_x: Pct = 35
     focal_y: Pct = 30
     overlay: Pct = 55
@@ -132,6 +138,75 @@ class Contact(In):
     tiktok: Url = ""
     whatsapp: Url = ""
     more_social: list[SocialLink] = Field(default=[], max_length=15)  # any other network
+    office_name: S(120) = ""
+    office_hours: S(300) = ""  # one line for each day or period
+    office_text: S(600) = ""  # how to find the office
+    rehearsal_times: S(300) = ""
+    reply_text: S(200) = "We usually answer within two working days."
+    map_embed: S(1200) = ""
+    image_id: UUID | None = None
+
+    @field_validator("map_embed")
+    @classmethod
+    def frame(cls, v):
+        """The Admin may paste the whole code of the map. Only the address is kept, and only from two known map services."""
+        if not v:
+            return ""
+        x = re.search(r'src="([^"]+)"', v)
+        url = (x.group(1) if x else v).replace("&amp;", "&")
+        if len(url) > 1000 or not re.match(r"^https://(www\.google\.com/maps/embed\?|www\.openstreetmap\.org/export/embed\.html\?)[^\s\"'<>]+$", url):
+            raise ValueError("Paste the map code from Google Maps: Share, then Embed a map")
+        return url
+
+
+class Visitors(In):
+    """What people see who are not signed in as an approved member."""
+    downloads_members_only: bool = True
+    gallery: int = Field(default=12, ge=0, le=120)
+    videos: int = Field(default=6, ge=0, le=100)
+    songs: int = Field(default=10, ge=0, le=500)
+    show_directory: bool = True
+
+
+class MenuLink(In):
+    title: S(40, True)
+    url: Annotated[str, Field(min_length=1, max_length=300), AfterValidator(_safe_url)]
+    under: Annotated[str, Field(pattern=r"^[a-zA-Z]{0,20}$")] = ""  # empty = in the first row
+
+
+class Menu(In):
+    order: list[Annotated[str, Field(pattern=r"^[a-zA-Z]{1,20}$")]] = Field(default=[], max_length=20)
+    hidden: list[Annotated[str, Field(pattern=r"^[a-zA-Z]{1,20}(\.[a-zA-Z]{1,20})?$")]] = Field(default=[], max_length=60)
+    extra: list[MenuLink] = Field(default=[], max_length=12)
+
+    @field_validator("hidden")
+    @classmethod
+    def keep(cls, v):
+        if {"home", "contact"} & set(v):
+            raise ValueError("Home and Contact stay in the menu")
+        return v
+
+
+class VideoGroup(In):
+    key: Annotated[str, Field(pattern=r"^[a-z0-9_]{2,40}$")]
+    name: S(60, True)
+
+
+VIDEO_GROUPS = [("performance", "Concerts and performances"), ("worship", "Worship and praise"), ("rehearsal", "Choir rehearsals"), ("family_practice", "Choir family practices"),
+                ("tutorial", "Tutorials and vocal training"), ("special_event", "Special events"), ("other", "Other recordings")]
+
+
+class VideoGroups(In):
+    items: list[VideoGroup] = Field(default=[VideoGroup(key=k, name=n) for k, n in VIDEO_GROUPS], min_length=1, max_length=25)
+
+    @field_validator("items")
+    @classmethod
+    def one_each(cls, v):
+        if len({x.key for x in v}) != len(v) or len({x.name.lower() for x in v}) != len(v):
+            raise ValueError("Two groups have the same name")
+        if "other" not in {x.key for x in v}:
+            raise ValueError("Keep the group for other recordings. You can rename it")
+        return v
 
 
 class Footer(In):
@@ -184,7 +259,7 @@ class Custom(In):
 
 
 SETTING_GROUPS: dict[str, type[In]] = {"custom": Custom, "identity": Identity, "login_page": LoginPage, "register_page": RegisterPage, "home": Home,
-                                       "contact": Contact, "footer": Footer, "system": System}
+                                       "contact": Contact, "footer": Footer, "system": System, "visitors": Visitors, "menu": Menu, "video_groups": VideoGroups}
 
 
 # ---------------------------------------------------------------- content records
@@ -198,6 +273,7 @@ class HeroSlideIn(In):
     secondary_label: S(40) = ""
     secondary_url: Url = ""
     image_id: UUID | None = None
+    image_ids: Pictures = []
     fallback_image: Annotated[str, Field(pattern=r"^(|/brand/[a-z0-9-]+\.webp)$")] = ""
     focal_x: Pct = 50
     focal_y: Pct = 40
@@ -258,7 +334,7 @@ class SongIn(In):
 class VideoIn(In):
     title: S(200, True)
     description: S(4000) = ""
-    category: Literal["performance", "worship", "rehearsal", "family_practice", "tutorial", "special_event", "other"] = "performance"
+    category: Annotated[str, Field(pattern=r"^[a-z0-9_]{2,40}$")] = "performance"
     youtube_id: str
     recorded_on: date | None = None
     is_featured: bool = False
@@ -271,6 +347,30 @@ class VideoIn(In):
         if not m:
             raise ValueError("Paste a YouTube link")
         return m.group(1)
+
+
+class LivestreamIn(In):
+    title: S(160, True)
+    description: S(1000) = ""
+    youtube_id: str = ""
+    starts_at: datetime
+    ends_at: datetime | None = None
+    audience: Literal["public", "members"] = "public"
+    image_id: UUID | None = None
+    is_published: bool = False
+
+    @field_validator("youtube_id")
+    @classmethod
+    def yt(cls, v):
+        return VideoIn.yt(v) if v.strip() else ""
+
+    @model_validator(mode="after")
+    def times(self):
+        if self.starts_at.tzinfo is None or (self.ends_at and self.ends_at.tzinfo is None):
+            raise ValueError("Times need a time zone")
+        if self.ends_at and self.ends_at <= self.starts_at:
+            raise ValueError("The end time must be after the start time")
+        return self
 
 
 class LeaderIn(In):

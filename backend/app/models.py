@@ -120,7 +120,7 @@ class User(Base, Stamped):
     family: Mapped[ChoirFamily | None] = relationship(foreign_keys=[family_id], lazy="selectin")
     __table_args__ = (
         CheckConstraint("account_status in ('active','suspended','deactivated')", name="ck_users_account_status"),
-        CheckConstraint("membership_status in ('pending','info_requested','approved','rejected')", name="ck_users_membership_status"),
+        CheckConstraint("membership_status in ('pending','under_review','info_requested','approved','rejected','archived')", name="ck_users_membership_status"),
         CheckConstraint("email = lower(email)", name="ck_users_email_lower"),
         CheckConstraint("public_leader in ('auto','yes','no')", name="ck_users_public_leader"),
     )
@@ -131,6 +131,7 @@ class MemberProfile(Base, Stamped):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     preferred_name: Mapped[str] = mapped_column(String(80), default="", server_default="")
     date_of_birth: Mapped[date | None] = mapped_column(Date)
+    free_times: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # such as "5-evening": Saturday evening
     birthday_visibility: Mapped[str] = mapped_column(String(20), default="private", server_default="private")
     show_birth_year: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     wedding_on: Mapped[date | None] = mapped_column(Date)
@@ -261,6 +262,7 @@ class HeroSlide(Base, Stamped):
     secondary_url: Mapped[str] = mapped_column(String(300), default="", server_default="")
     image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
     fallback_image: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    image_ids: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # more pictures behind the same words
     focal_x: Mapped[int] = mapped_column(Integer, default=50, server_default="50")
     focal_y: Mapped[int] = mapped_column(Integer, default=40, server_default="40")
     overlay: Mapped[int] = mapped_column(Integer, default=70, server_default="70")
@@ -1499,3 +1501,88 @@ class ServerSecret(Base):
     __tablename__ = "server_secrets"
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     value_enc: Mapped[str] = mapped_column(Text)
+
+
+# ---------------------------------------------------------------- version 11
+class DocumentText(Base):
+    """Short pieces of the approved documents, so that the assistant can find an answer. A document for named people is never stored here."""
+    __tablename__ = "document_texts"
+    id: Mapped[uuid.UUID] = pk()
+    document_id: Mapped[uuid.UUID] = fk("documents.id", "CASCADE", False, index=True)
+    version_id: Mapped[uuid.UUID] = fk("document_versions.id", "CASCADE", False)
+    number: Mapped[int] = mapped_column(Integer)
+    body: Mapped[str] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("version_id", "number", name="uq_document_texts_number"), Index("ix_document_texts_search", text("to_tsvector('simple', body)"), postgresql_using="gin"))
+
+
+class AutomationRule(Base, Stamped):
+    """An automation that a leader made on the screen."""
+    __tablename__ = "automation_rules"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(100))
+    trigger: Mapped[str] = mapped_column(String(20))
+    params: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    target: Mapped[str] = mapped_column(String(60))  # person | voice_leader | family_leader | choir | role:<code>
+    title: Mapped[str] = mapped_column(String(120))
+    message: Mapped[str] = mapped_column(String(600), default="", server_default="")
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    last_run_at: Mapped[datetime | None] = ts()
+    last_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+class Livestream(Base, Stamped):
+    __tablename__ = "livestreams"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    youtube_id: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    ends_at: Mapped[datetime | None] = ts()
+    audience: Mapped[str] = mapped_column(String(10), default="public", server_default="public")
+    image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    __table_args__ = (CheckConstraint("audience in ('public','members')", name="ck_livestreams_audience"), CheckConstraint("ends_at is null or ends_at > starts_at", name="ck_livestreams_times"))
+
+
+class PageProposal(Base):
+    """A page text that a leader prepared. The Admin publishes it or sends it back."""
+    __tablename__ = "page_proposals"
+    id: Mapped[uuid.UUID] = pk()
+    page_id: Mapped[uuid.UUID] = fk("pages.id", "CASCADE", False, index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    subtitle: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting", index=True)
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("status in ('waiting','published','returned')", name="ck_page_proposals_status"),)
+
+
+class DashboardLayout(Base):
+    __tablename__ = "dashboard_layouts"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    layout: Mapped[dict] = mapped_column(JSONB)  # order and hidden
+
+
+class FinanceStatement(Base, Stamped):
+    """A statement of the bank, the mobile money or a count of the cash. After closing it never changes."""
+    __tablename__ = "finance_statements"
+    id: Mapped[uuid.UUID] = pk()
+    method: Mapped[str] = mapped_column(String(20))
+    ends_on: Mapped[date] = mapped_column(Date)
+    opening: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    closing: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    is_closed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (UniqueConstraint("method", "ends_on", name="uq_finance_statements_period"), CheckConstraint("method in ('cash','mobile_money','bank','cheque','other')", name="ck_finance_statements_method"))
+
+
+class FinanceMatch(Base):
+    """This record was found on this statement. A record is found once."""
+    __tablename__ = "finance_matches"
+    entry_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("finance_entries.id", ondelete="CASCADE"), primary_key=True)
+    statement_id: Mapped[uuid.UUID] = fk("finance_statements.id", "CASCADE", False, index=True)
