@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api';
 import { day, when } from '@/lib/format';
 import type { Family, User } from '@/lib/types';
 import { Title, useData, useUser, Wait } from '../session';
+import { Confirm } from './fields';
 import { Badge, Check, Empty, Field, Modal, Notice, useSite, useTx } from '../ui';
 
 const LABEL: Record<string, [string, 'good' | 'bad' | 'warn']> = { pending: ['Waiting for review', 'warn'], info_requested: ['More information asked', 'warn'], approved: ['Approved', 'good'], rejected: ['Not accepted', 'bad'], suspended: ['Suspended', 'bad'], deactivated: ['Deactivated', 'bad'] };
@@ -14,7 +15,7 @@ const Row = ({ k, children }: { k: string; children: ReactNode }) => children ? 
 function PersonDetail({ id, onClose, onChange }: { id: string; onClose: () => void; onChange: () => void }) { const tx = useTx();
   const { data: d, error, load } = useData<{ user: User; profile: any; history: any[] }>(`/admin/members/${id}`); const { data: fams } = useData<Family[]>('/site/families');
   const { user: me, can } = useUser(); const tz = useSite().site.timezone;
-  const [note, setNote] = useState(''); const [fam, setFam] = useState<string | null>(null); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null); const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(''); const [fam, setFam] = useState<string | null>(null); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null); const [busy, setBusy] = useState(false); const [leave, setLeave] = useState(false);
   const run = async (f: () => Promise<any>, ok: string) => { setBusy(true); setMsg(null); try { const r = await f(); setMsg({ ok: true, t: ok + (r?.email_status && r.email_status !== 'accepted' ? ' The email could not be sent, so please tell the person yourself.' : '') }); setNote(''); await load(); onChange(); } catch (e) { setMsg({ ok: false, t: (e as ApiError).message }); } setBusy(false); };
   if (!d) return <Modal open onClose={onClose} title={tx('Member')}><Wait error={error} /></Modal>;
   const u = d.user, p = d.profile, family = fam ?? u.family?.id ?? ''; const locked = u.is_full_access && !me.is_full_access;
@@ -30,8 +31,9 @@ function PersonDetail({ id, onClose, onChange }: { id: string; onClose: () => vo
       <div className="flex flex-wrap gap-2.5">{u.membership_status !== 'approved' ? <><button disabled={busy} className="btn-gold btn-sm" onClick={() => decide('approved', 'The membership is approved.')}>{tx('Approve membership')}</button><button disabled={busy} className="btn-soft btn-sm" onClick={() => decide('info_requested', 'The request was sent.')}>{tx('Ask for more information')}</button>{u.membership_status !== 'rejected' && <button disabled={busy} className="btn-bad btn-sm" onClick={() => decide('rejected', 'The decision is saved.')}>{tx('Do not accept')}</button>}</>
         : <button disabled={busy} className="btn-gold btn-sm" onClick={() => edit(u.account_status, 'The family is saved.')}>{tx('Save family')}</button>}
         {!u.email_verified && can('users.manage') && <button disabled={busy} className="btn-soft btn-sm" onClick={() => run(() => api(`/admin/members/${id}/verify-email`, 'POST'), 'The email address is marked as confirmed.')}>{tx('I checked this email address myself')}</button>}
-        {u.id !== me.id && (u.account_status === 'active' ? <button disabled={busy} className="btn-bad btn-sm" onClick={() => edit('suspended', 'The account is suspended and signed out.')}>{tx('Suspend account')}</button> : <button disabled={busy} className="btn-soft btn-sm" onClick={() => edit('active', 'The account is active again.')}>{tx('Activate account')}</button>)}</div></div>}
+        {u.id !== me.id && (u.account_status === 'active' ? <button disabled={busy} className="btn-bad btn-sm" onClick={() => edit('suspended', 'The account is suspended and signed out.')}>{tx('Suspend account')}</button> : <button disabled={busy} className="btn-soft btn-sm" onClick={() => edit('active', 'The account is active again.')}>{tx('Activate account')}</button>)}{u.id !== me.id && u.is_member && can('alumni.manage') && <button disabled={busy} className="btn-soft btn-sm" onClick={() => setLeave(true)}>{tx('Move to alumni')}</button>}</div></div>}
     {d.history.length > 0 && <div><h3 className="mb-2 font-semibold">{tx('History')}</h3><ul className="space-y-1.5 text-[15px]">{d.history.map((h, i) => <li key={i}><span className="text-muted">{when(h.created_at, tz)}</span> {LABEL[h.to][0]}{h.by && tx(' by {0}', h.by)}{h.note && `: ${h.note}`}</li>)}</ul></div>}
+    {leave && <Confirm text={tx('Move {0} to alumni? The person leaves the choir, keeps the history and signs in to the alumni area only.', u.full_name)} yes={tx('Move to alumni')} onClose={() => setLeave(false)} onYes={async () => { await api(`/admin/members/${id}/to-alumni`, 'POST'); setMsg({ ok: true, t: 'The person is now in the alumni.' }); await load(); onChange(); }} />}
   </div></Modal>;
 }
 

@@ -84,6 +84,41 @@ Nobody can approve a record they made, not even an Admin or the President. An ap
 
 Enter the money the choir already has as the first income record, for example "Opening balance". CIMS keeps records only. It does not move money.
 
+## Alumni
+
+- **Alumni** in the menu shows the records. Approve a record, then press **Give an account**. You see a temporary password once. Give it to the person yourself.
+- When a member leaves the choir, open the person under **Members** and press **Move to alumni**. Remove leadership roles first, and record the return of borrowed things. The person can then open the alumni area only.
+- An alumni account cannot see tasks, polls, music, finance or the member list.
+- **Mentorship:** a member asks, you choose a mentor, the mentor accepts. Only then do both see each other's email and phone.
+- **Jobs and opportunities:** check each one before you publish it.
+
+## Choir history
+
+Write only what you can prove. A moment cannot be published without its source, for example minutes or the name of a founder. If you know only the year, choose **Only the year**.
+
+## Certificates
+
+1. Open **Certificates** and press **Issue certificates**.
+2. Choose the type and the language. The text is filled in, and you can change it.
+3. Choose the members. If you choose an activity, one button selects everyone who came.
+4. Check the names. An issued certificate cannot be changed.
+5. Print on A4 paper, landscape, with background graphics on. Each person signs by hand above the printed name.
+
+Anyone can scan the square code or open **/certificate** on the website to check it. A wrong certificate is withdrawn, never deleted. You cannot issue a certificate to yourself.
+
+## Leadership handover
+
+1. Press **Start a handover** and choose the office, the leader who leaves and the new leader.
+2. The leaving leader writes the report. The new leader can read it when it is ready.
+3. A senior leader completes it. Open tasks, decisions, committees and equipment can move to the new leader.
+4. Then change the roles under **Staff accounts and roles**. The handover does not change roles.
+
+Never write passwords in a handover.
+
+## Printable reports
+
+Choose the year, one activity or one committee, then print or save as PDF. CIMS counts the numbers. The Admin, President, Vice President and Secretary can write the texts of the annual report. The finance part appears only for people who may see finance.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

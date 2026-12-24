@@ -13,6 +13,7 @@ from ...models import User
 from ...schemas import SETTING_GROUPS
 from ...services import images
 from ...services.localize import LocalizedRoute
+from ...services.notify import is_alum
 from ...services.site import get_group, local_now, media_by_id, media_out
 from ...services.storage import get_storage
 from .resources import RESOURCES, out, parse, save
@@ -32,12 +33,11 @@ def public_settings(db: Session) -> dict:
     return s
 
 
-def visible_news(db: Session, members: bool = False):
+def visible_news(db: Session, members: bool = False, alumni: bool = False):
     today = local_now(db).date()
     N = m.NewsPost
     q = select(N).where(N.is_published, or_(N.published_on.is_(None), N.published_on <= today), or_(N.expires_on.is_(None), N.expires_on >= today))
-    if not members:
-        q = q.where(N.audience == "public")
+    q = q.where(N.audience.in_(["public"] + ["members"] * members + ["alumni"] * alumni))
     return q.order_by(N.published_on.desc().nulls_last(), N.created_at.desc())
 
 
@@ -73,7 +73,11 @@ def page(slug: str, db: Session = Depends(get_db)):
     p = db.scalar(select(m.Page).where(m.Page.slug == slug, m.Page.is_published))
     if not p:
         raise HTTPException(404, "Page not found.")
-    return out(db, p)
+    d = out(db, p)
+    # The first text of this page says that the history is still being prepared. The timeline replaces it.
+    if slug == "about/history" and p.body.startswith("Our verified history is being prepared.") and db.scalar(select(m.HistoryEntry.id).where(m.HistoryEntry.is_published).limit(1)):
+        d["body"] = ""
+    return d
 
 
 @router.get("/site/page-list")
@@ -91,7 +95,7 @@ def news(kind: str = "", db: Session = Depends(get_db)):
 
 @router.get("/site/news/{slug}")
 def news_item(slug: str, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
-    n = db.scalar(visible_news(db, bool(user and is_member(user))).where(m.NewsPost.slug == slug))
+    n = db.scalar(visible_news(db, bool(user and is_member(user)), bool(user and is_alum(user))).where(m.NewsPost.slug == slug))
     if not n:
         raise HTTPException(404, "This article is not available.")
     return out(db, n)
@@ -145,6 +149,15 @@ def families(db: Session = Depends(get_db)):
 def leaders(db: Session = Depends(get_db)):
     L, today = m.Leader, local_now(db).date()
     return [out(db, x) for x in db.scalars(select(L).where(L.is_published, or_(L.end_date.is_(None), L.end_date >= today)).order_by(L.position))]
+
+
+@router.get("/site/history")
+def history(db: Session = Depends(get_db)):
+    """Published moments, oldest first, and leaders of earlier years."""
+    H, L = m.HistoryEntry, m.Leader
+    return {"items": [{**out(db, h), "source": h.source} for h in db.scalars(select(H).where(H.is_published).order_by(H.happened_on))],
+            "leaders": [{"name": x.name, "role_title": x.role_title, "start_date": x.start_date, "end_date": x.end_date} for x in
+                        db.scalars(select(L).where(L.is_published, L.start_date.is_not(None)).order_by(L.start_date, L.position))]}
 
 
 @router.get("/site/faqs")

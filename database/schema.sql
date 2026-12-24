@@ -1322,5 +1322,240 @@ insert into role_permissions (role_code, permission) select code, 'inventory.man
 
 UPDATE alembic_version SET version_num='0005' WHERE alembic_version.version_num = '0004';
 
+-- Running upgrade 0005 -> 0006
+
+CREATE TABLE certificate_templates (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(120) NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    language VARCHAR(2) DEFAULT 'en' NOT NULL, 
+    title VARCHAR(120) NOT NULL, 
+    body TEXT NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_certificate_templates PRIMARY KEY (id), 
+    CONSTRAINT uq_certificate_templates_name UNIQUE (name)
+);
+
+CREATE TABLE history_entries (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    happened_on DATE NOT NULL, 
+    precision VARCHAR(5) DEFAULT 'day' NOT NULL, 
+    kind VARCHAR(20) DEFAULT 'milestone' NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    body TEXT DEFAULT '' NOT NULL, 
+    source VARCHAR(300) DEFAULT '' NOT NULL, 
+    image_id UUID, 
+    is_published BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_history_entries PRIMARY KEY (id), 
+    CONSTRAINT fk_history_entries_image_id FOREIGN KEY(image_id) REFERENCES media_assets (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_history_entries_happened_on ON history_entries (happened_on);
+
+CREATE TABLE annual_reports (
+    year INTEGER NOT NULL, 
+    foreword TEXT DEFAULT '' NOT NULL, 
+    highlights TEXT DEFAULT '' NOT NULL, 
+    challenges TEXT DEFAULT '' NOT NULL, 
+    plans TEXT DEFAULT '' NOT NULL, 
+    updated_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_annual_reports PRIMARY KEY (year), 
+    CONSTRAINT fk_annual_reports_updated_by FOREIGN KEY(updated_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE certificates (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number VARCHAR(20) NOT NULL, 
+    code VARCHAR(20) NOT NULL, 
+    user_id UUID, 
+    holder_name VARCHAR(120) NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    language VARCHAR(2) DEFAULT 'en' NOT NULL, 
+    title VARCHAR(120) NOT NULL, 
+    body TEXT NOT NULL, 
+    event_id UUID, 
+    signers JSONB DEFAULT '[]' NOT NULL, 
+    issued_on DATE NOT NULL, 
+    issued_by UUID, 
+    revoked_at TIMESTAMP WITH TIME ZONE, 
+    revoke_reason VARCHAR(300) DEFAULT '' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_certificates PRIMARY KEY (id), 
+    CONSTRAINT fk_certificates_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_certificates_issued_by FOREIGN KEY(issued_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_certificates_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_certificates_code UNIQUE (code), 
+    CONSTRAINT uq_certificates_number UNIQUE (number)
+);
+
+CREATE INDEX ix_certificates_user_id ON certificates (user_id);
+
+CREATE TABLE handovers (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    office VARCHAR(120) NOT NULL, 
+    outgoing_id UUID, 
+    incoming_id UUID, 
+    due_on DATE, 
+    status VARCHAR(10) DEFAULT 'writing' NOT NULL, 
+    summary TEXT DEFAULT '' NOT NULL, 
+    projects TEXT DEFAULT '' NOT NULL, 
+    contacts TEXT DEFAULT '' NOT NULL, 
+    advice TEXT DEFAULT '' NOT NULL, 
+    items JSONB DEFAULT '[]' NOT NULL, 
+    document_ids JSONB DEFAULT '[]' NOT NULL, 
+    submitted_at TIMESTAMP WITH TIME ZONE, 
+    completed_at TIMESTAMP WITH TIME ZONE, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_handovers PRIMARY KEY (id), 
+    CONSTRAINT ck_handovers_status CHECK (status in ('writing','ready','completed')), 
+    CONSTRAINT fk_handovers_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_handovers_incoming_id FOREIGN KEY(incoming_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_handovers_outgoing_id FOREIGN KEY(outgoing_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_handovers_incoming_id ON handovers (incoming_id);
+
+CREATE INDEX ix_handovers_outgoing_id ON handovers (outgoing_id);
+
+CREATE TABLE mentorships (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    mentee_id UUID NOT NULL, 
+    mentor_id UUID, 
+    wished_id UUID, 
+    topic VARCHAR(20) NOT NULL, 
+    goal TEXT NOT NULL, 
+    status VARCHAR(10) DEFAULT 'requested' NOT NULL, 
+    note VARCHAR(500) DEFAULT '' NOT NULL, 
+    started_on DATE, 
+    ended_on DATE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_mentorships PRIMARY KEY (id), 
+    CONSTRAINT ck_mentorships_status CHECK (status in ('requested','proposed','active','ended','declined','cancelled')), 
+    CONSTRAINT fk_mentorships_mentee_id FOREIGN KEY(mentee_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_mentorships_mentor_id FOREIGN KEY(mentor_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_mentorships_wished_id FOREIGN KEY(wished_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_mentorships_mentee_id ON mentorships (mentee_id);
+
+CREATE INDEX ix_mentorships_mentor_id ON mentorships (mentor_id);
+
+CREATE INDEX ix_mentorships_status ON mentorships (status);
+
+CREATE TABLE opportunities (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    kind VARCHAR(20) DEFAULT 'job' NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    organisation VARCHAR(160) DEFAULT '' NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    url VARCHAR(300) DEFAULT '' NOT NULL, 
+    closes_on DATE, 
+    status VARCHAR(10) DEFAULT 'pending' NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_opportunities PRIMARY KEY (id), 
+    CONSTRAINT ck_opportunities_status CHECK (status in ('pending','approved','closed')), 
+    CONSTRAINT fk_opportunities_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_opportunities_status ON opportunities (status);
+
+CREATE TABLE contributions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    alumni_id UUID NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    description VARCHAR(300) NOT NULL, 
+    given_on DATE NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_contributions PRIMARY KEY (id), 
+    CONSTRAINT fk_contributions_alumni_id FOREIGN KEY(alumni_id) REFERENCES alumni_profiles (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_contributions_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_contributions_alumni_id ON contributions (alumni_id);
+
+ALTER TABLE alumni_profiles ADD COLUMN user_id UUID;
+
+ALTER TABLE alumni_profiles ADD COLUMN share_contact BOOLEAN DEFAULT false NOT NULL;
+
+ALTER TABLE alumni_profiles ADD CONSTRAINT uq_alumni_profiles_user_id UNIQUE (user_id);
+
+ALTER TABLE alumni_profiles ADD CONSTRAINT fk_alumni_profiles_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL;
+
+insert into role_permissions (role_code, permission) select code, 'history.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'certificates.issue' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'handover.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'reports.annual' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'history.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'reports.annual' from roles where code = 'secretary' on conflict do nothing;
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificate of Membership (English)', 'membership', 'en', 'Certificate of Membership', 'is an approved member of our choir and sings with us in faith and service.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificat d’adhésion (Français)', 'membership', 'fr', 'Certificat d’adhésion', 'est membre de notre chœur et chante avec nous dans la foi et le service.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Icyemezo cy’Ubunyamuryango (Kinyarwanda)', 'membership', 'rw', 'Icyemezo cy’Ubunyamuryango', 'ni umunyamuryango wemewe wa korali yacu, aririmbana natwe ukwemera n’umurimo.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Cheti cha Uanachama (Kiswahili)', 'membership', 'sw', 'Cheti cha Uanachama', 'ni mwanachama aliyeidhinishwa wa kwaya yetu, anayeimba nasi kwa imani na huduma.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificate of Participation (English)', 'participation', 'en', 'Certificate of Participation', 'took part in {event}. We thank you for your voice, your time and your joy.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificat de participation (Français)', 'participation', 'fr', 'Certificat de participation', 'a participé à {event}. Nous vous remercions pour votre voix, votre temps et votre joie.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Icyemezo cy’Ubwitabire (Kinyarwanda)', 'participation', 'rw', 'Icyemezo cy’Ubwitabire', 'yitabiriye {event}. Turagushimira ijwi ryawe, igihe cyawe n’ibyishimo watuzaniye.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Cheti cha Ushiriki (Kiswahili)', 'participation', 'sw', 'Cheti cha Ushiriki', 'alishiriki katika {event}. Tunakushukuru kwa sauti yako, muda wako na furaha yako.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificate of Training (English)', 'training', 'en', 'Certificate of Training', 'completed the training {event} and showed good progress in choral music.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificat de formation (Français)', 'training', 'fr', 'Certificat de formation', 'a suivi la formation {event} et a montré de bons progrès en musique chorale.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Icyemezo cy’Amahugurwa (Kinyarwanda)', 'training', 'rw', 'Icyemezo cy’Amahugurwa', 'yarangije amahugurwa {event} kandi yagaragaje iterambere mu muziki wa korali.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Cheti cha Mafunzo (Kiswahili)', 'training', 'sw', 'Cheti cha Mafunzo', 'alikamilisha mafunzo {event} na kuonyesha maendeleo mazuri katika muziki wa kwaya.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificate of Service (English)', 'service', 'en', 'Certificate of Service', 'served the choir with faithfulness and love. We are grateful for this service.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificat de service (Français)', 'service', 'fr', 'Certificat de service', 'a servi le chœur avec fidélité et amour. Nous sommes reconnaissants pour ce service.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Icyemezo cy’Ishimwe ry’Umurimo (Kinyarwanda)', 'service', 'rw', 'Icyemezo cy’Ishimwe ry’Umurimo', 'yakoreye korali mu budahemuka no mu rukundo. Turashimira uyu murimo.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Cheti cha Huduma (Kiswahili)', 'service', 'sw', 'Cheti cha Huduma', 'aliitumikia kwaya kwa uaminifu na upendo. Tunashukuru kwa huduma hii.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificate of Leadership (English)', 'leadership', 'en', 'Certificate of Leadership', 'led with wisdom and humility and helped our choir to grow.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificat de leadership (Français)', 'leadership', 'fr', 'Certificat de leadership', 'a dirigé avec sagesse et humilité et a aidé notre chœur à grandir.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Icyemezo cy’Ubuyobozi (Kinyarwanda)', 'leadership', 'rw', 'Icyemezo cy’Ubuyobozi', 'yayoboranye ubwenge no kwicisha bugufi, afasha korali yacu gukura.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Cheti cha Uongozi (Kiswahili)', 'leadership', 'sw', 'Cheti cha Uongozi', 'aliongoza kwa hekima na unyenyekevu na kuisaidia kwaya yetu kukua.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificate of Achievement (English)', 'achievement', 'en', 'Certificate of Achievement', 'reached an outstanding result in music and is an example for others.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Certificat de réussite (Français)', 'achievement', 'fr', 'Certificat de réussite', 'a obtenu un résultat remarquable en musique et est un exemple pour les autres.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Icyemezo cy’Ibyagezweho (Kinyarwanda)', 'achievement', 'rw', 'Icyemezo cy’Ibyagezweho', 'yageze ku musaruro udasanzwe mu muziki kandi abera abandi urugero.');
+
+INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('Cheti cha Mafanikio (Kiswahili)', 'achievement', 'sw', 'Cheti cha Mafanikio', 'alipata matokeo bora katika muziki na ni mfano kwa wengine.');
+
+UPDATE alembic_version SET version_num='0006' WHERE alembic_version.version_num = '0005';
+
 COMMIT;
 

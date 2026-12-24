@@ -273,7 +273,7 @@ def test_forms_and_alumni_privacy():
         c.post("/api/forms/alumni", json={"full_name": name, "email": "al@example.com", "phone": "+250788111222", "consent": True, "consent_directory": ok})
     assert c.get("/api/site/alumni").json() == []
     for it in s.get("/api/admin/content/alumni").json()["items"]:
-        body = {k: v for k, v in it.items() if k not in ("id", "created_at", "updated_at")}
+        body = {k: v for k, v in it.items() if k not in ("id", "created_at", "updated_at", "user_id", "share_contact")}
         assert s.put(f"/api/admin/content/alumni/{it['id']}", json={**body, "status": "approved"}).status_code == 200
     pub = c.get("/api/site/alumni").json()
     assert [p["full_name"] for p in pub] == ["Listed One"] and "email" not in pub[0] and "phone" not in pub[0]

@@ -22,7 +22,7 @@ from ...models import User
 from ...services.accounts import end_sessions, full_access_count, give_role, send_verification, user_out
 from ...services.emailer import send
 from ...services.texts import say
-from ...services.notify import notify
+from ...services.notify import active_members, is_alum, notify
 from ...services.site import local_now
 from .site import read_upload, store
 
@@ -142,6 +142,13 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
         d["polls"] = [{"id": p.id, "title": p.title, "closes_at": p.closes_at} for p in db.scalars(select(m.Poll).where(m.Poll.status == "open", or_(m.Poll.closes_at.is_(None), m.Poll.closes_at > now()),
                                                                                                                   or_(m.Poll.family_id.is_(None), m.Poll.family_id == user.family_id))) if p.id not in answered]
         d["awards"] = [{"title": a.title, "kind": a.kind, "awarded_on": a.awarded_on} for a in db.scalars(select(m.Award).where(m.Award.user_id == user.id).order_by(m.Award.awarded_on.desc()).limit(3))]
+    d["certificates"] = db.scalar(select(func.count()).select_from(m.Certificate).where(m.Certificate.user_id == user.id, m.Certificate.revoked_at.is_(None)))
+    H = m.Handover
+    d["handover"] = [{"office": h.office, "due_on": h.due_on, "write": h.outgoing_id == user.id and h.status == "writing"} for h in db.scalars(select(H).where(or_((H.outgoing_id == user.id) & (H.status == "writing"), (H.incoming_id == user.id) & (H.status == "ready"))))]
+    d["is_alum"] = is_alum(user)
+    if "alumni.manage" in perms:
+        d["mentorship_waiting"] = db.scalar(select(func.count()).select_from(m.Mentorship).where(m.Mentorship.status == "requested"))
+        d["opportunities_waiting"] = db.scalar(select(func.count()).select_from(m.Opportunity).where(m.Opportunity.status == "pending"))
     from .care import waiting
     d["care_waiting"] = waiting(db, user)
     if "documents.approve" in perms:
@@ -155,7 +162,7 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
     if "members.view" in perms:
         d["counts"] = {
             "pending": db.scalar(select(func.count()).select_from(User).where(User.membership_status.in_(["pending", "info_requested"]), User.email_verified_at.is_not(None))),
-            "members": db.scalar(select(func.count()).select_from(User).where(User.membership_status == "approved", User.account_status == "active")),
+            "members": len(active_members(db)),
             "messages": db.scalar(select(func.count()).select_from(m.Submission).where(m.Submission.status == "new")) if "submissions.manage" in perms else None,
             "alumni": db.scalar(select(func.count()).select_from(m.AlumniProfile).where(m.AlumniProfile.status == "pending")) if "alumni.manage" in perms else None,
             "guestbook": db.scalar(select(func.count()).select_from(m.GuestbookEntry).where(m.GuestbookEntry.status == "pending")) if "submissions.manage" in perms else None}
@@ -532,7 +539,7 @@ def save_attendance(eid: UUID, body: MarksIn, request: Request, user: User = Dep
 def reports(days: int = 90, _: User = Depends(require("reports.view")), db: Session = Depends(get_db)):
     A, F = m.AttendanceRecord, m.ChoirFamily
     since = now() - timedelta(days=min(max(days, 1), 1100))
-    live = (User.membership_status == "approved", User.account_status == "active")
+    live = (User.membership_status == "approved", User.account_status == "active", User.id.in_(select(m.UserRole.user_id).where(m.UserRole.role_code != "alumni")))
     att = db.execute(select(F.name, A.status, func.count()).join(User, User.id == A.user_id).join(F, F.id == User.family_id, isouter=True)
                      .join(m.Event, m.Event.id == A.event_id).where(m.Event.starts_at >= since).group_by(F.name, A.status)).all()
     fam: dict = {}

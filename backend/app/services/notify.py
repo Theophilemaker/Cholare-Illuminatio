@@ -17,6 +17,14 @@ def users_with(db: Session, permission: str) -> list[User]:
     return [u for u in db.scalars(select(User).where(User.account_status == "active")) if permission in permissions_of(u)]
 
 
+def is_alum(user: User) -> bool:
+    return user.membership_status == "approved" and any(r.role_code == "alumni" for r in user.roles)
+
+
+def alumni_users(db: Session) -> list[User]:
+    return [u for u in db.scalars(select(User).where(User.account_status == "active", User.membership_status == "approved")) if is_alum(u)]
+
+
 def active_members(db: Session, family_id=None) -> list[User]:
     q = select(User).where(User.account_status == "active", User.membership_status == "approved")
     if family_id:

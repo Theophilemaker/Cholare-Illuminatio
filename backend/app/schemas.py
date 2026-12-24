@@ -182,7 +182,7 @@ class PageIn(In):
 class NewsIn(In):
     slug: Slug
     kind: Literal["news", "announcement", "achievement", "story"] = "news"
-    audience: Literal["public", "members"] = "public"
+    audience: Literal["public", "members", "alumni"] = "public"
     title: S(160, True)
     summary: S(400) = ""
     body: S(40000) = ""
@@ -246,6 +246,32 @@ class LeaderIn(In):
     end_date: date | None = None
     position: int = Field(default=0, ge=0, le=999)
     is_published: bool = False
+
+
+class HistoryIn(In):
+    happened_on: date
+    precision: Literal["day", "month", "year"] = "day"
+    kind: Literal["milestone", "performance", "leadership", "achievement", "other"] = "milestone"
+    title: S(160, True)
+    body: S(6000) = ""
+    source: S(300) = ""
+    image_id: UUID | None = None
+    is_published: bool = False
+
+    @model_validator(mode="after")
+    def proven(self):
+        if self.is_published and not self.source:
+            raise ValueError("Write where this fact comes from before you publish it")
+        return self
+
+
+class CertificateTemplateIn(In):
+    name: S(120, True)
+    kind: Literal["membership", "participation", "training", "service", "leadership", "achievement"] = "participation"
+    language: Literal["en", "fr", "rw", "sw"] = "en"
+    title: S(120, True)
+    body: S(1200, True)
+    is_active: bool = True
 
 
 class FamilyIn(In):

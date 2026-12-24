@@ -409,6 +409,8 @@ class AlumniProfile(Base, Stamped):
     offers_mentorship: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     consent_directory: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")  # pending|approved|rejected
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), unique=True)  # the account that opens the alumni area
+    share_contact: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # other signed-in alumni may see email and phone
 
 
 # ---------------------------------------------------------------- notifications and birthdays
@@ -757,6 +759,126 @@ class Translation(Base, Stamped):
 
 
 # ---------------------------------------------------------------- finance
+# ---------------------------------------------------------------- alumni area
+class Opportunity(Base, Stamped):
+    """Jobs, training and scholarships. An alumni coordinator checks each one first."""
+    __tablename__ = "opportunities"
+    id: Mapped[uuid.UUID] = pk()
+    kind: Mapped[str] = mapped_column(String(20), default="job", server_default="job")
+    title: Mapped[str] = mapped_column(String(160))
+    organisation: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    url: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    closes_on: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("status in ('pending','approved','closed')", name="ck_opportunities_status"),)
+
+
+class Mentorship(Base, Stamped):
+    """A member asks, the coordinator chooses a mentor, the mentor agrees. Only then do both see how to reach each other."""
+    __tablename__ = "mentorships"
+    id: Mapped[uuid.UUID] = pk()
+    mentee_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    mentor_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    wished_id: Mapped[uuid.UUID | None] = fk("users.id")
+    topic: Mapped[str] = mapped_column(String(20))
+    goal: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="requested", server_default="requested", index=True)
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    started_on: Mapped[date | None] = mapped_column(Date)
+    ended_on: Mapped[date | None] = mapped_column(Date)
+    __table_args__ = (CheckConstraint("status in ('requested','proposed','active','ended','declined','cancelled')", name="ck_mentorships_status"),)
+
+
+class Contribution(Base, Stamped):
+    """Support from former members. Money must also be recorded in Finance: this list is for thanking people, not for accounts."""
+    __tablename__ = "contributions"
+    id: Mapped[uuid.UUID] = pk()
+    alumni_id: Mapped[uuid.UUID] = fk("alumni_profiles.id", "CASCADE", False, index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    description: Mapped[str] = mapped_column(String(300))
+    given_on: Mapped[date] = mapped_column(Date)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+# ---------------------------------------------------------------- history, certificates, handover, annual report
+class HistoryEntry(Base, Stamped):
+    """One verified moment of the choir's history. The source says where the fact comes from."""
+    __tablename__ = "history_entries"
+    id: Mapped[uuid.UUID] = pk()
+    happened_on: Mapped[date] = mapped_column(Date, index=True)
+    precision: Mapped[str] = mapped_column(String(5), default="day", server_default="day")
+    kind: Mapped[str] = mapped_column(String(20), default="milestone", server_default="milestone")
+    title: Mapped[str] = mapped_column(String(160))
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")
+    source: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class CertificateTemplate(Base, Stamped):
+    __tablename__ = "certificate_templates"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+
+
+class Certificate(Base, Stamped):
+    """Never edited or deleted after it is issued. A wrong one is withdrawn, and the public check says so."""
+    __tablename__ = "certificates"
+    id: Mapped[uuid.UUID] = pk()
+    number: Mapped[str] = mapped_column(String(20), unique=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    holder_name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(20))
+    language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    event_id: Mapped[uuid.UUID | None] = fk("events.id")
+    signers: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    issued_on: Mapped[date] = mapped_column(Date)
+    issued_by: Mapped[uuid.UUID | None] = fk("users.id")
+    revoked_at: Mapped[datetime | None] = ts()
+    revoke_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
+
+
+class Handover(Base, Stamped):
+    __tablename__ = "handovers"
+    id: Mapped[uuid.UUID] = pk()
+    office: Mapped[str] = mapped_column(String(120))
+    outgoing_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    incoming_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    due_on: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(10), default="writing", server_default="writing")
+    summary: Mapped[str] = mapped_column(Text, default="", server_default="")
+    projects: Mapped[str] = mapped_column(Text, default="", server_default="")
+    contacts: Mapped[str] = mapped_column(Text, default="", server_default="")
+    advice: Mapped[str] = mapped_column(Text, default="", server_default="")
+    items: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    document_ids: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    submitted_at: Mapped[datetime | None] = ts()
+    completed_at: Mapped[datetime | None] = ts()
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("status in ('writing','ready','completed')", name="ck_handovers_status"),)
+
+
+class AnnualReport(Base, Stamped):
+    """The words of the leaders. The numbers are always counted again from the records."""
+    __tablename__ = "annual_reports"
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    foreword: Mapped[str] = mapped_column(Text, default="", server_default="")
+    highlights: Mapped[str] = mapped_column(Text, default="", server_default="")
+    challenges: Mapped[str] = mapped_column(Text, default="", server_default="")
+    plans: Mapped[str] = mapped_column(Text, default="", server_default="")
+    updated_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
 # ---------------------------------------------------------------- documents
 class Document(Base, Stamped):
     """Members read the approved version. A newer version stays with the people who prepare it until another leader approves it."""

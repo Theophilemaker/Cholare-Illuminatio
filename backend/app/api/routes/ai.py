@@ -28,6 +28,8 @@ def knowledge(db: Session) -> str:
     ev = db.scalars(visible_events().where(m.Event.starts_at > now(), m.Event.status == "published").order_by(m.Event.starts_at).limit(8))
     parts += [f"Public event: {e.title}, {e.starts_at.astimezone(tz):%A %d %B %Y %H:%M}, {e.venue}. {e.summary}" for e in ev] or ["No public events are scheduled now."]
     parts += [f"Q: {f.question}\nA: {f.answer}" for f in db.scalars(select(m.Faq).where(m.Faq.is_published).order_by(m.Faq.position).limit(60))]
+    H = m.HistoryEntry
+    parts += [f"History ({h.happened_on:%Y}): {h.title}. {h.body[:300]} [Source: {h.source}]" for h in db.scalars(select(H).where(H.is_published).order_by(H.happened_on).limit(40))]
     parts += [f"Page {p.title}: {p.body[:700]}" for p in db.scalars(select(m.Page).where(m.Page.is_published, m.Page.body != "").order_by(m.Page.slug).limit(20))]
     return "\n\n".join(parts)[:14000]
 

@@ -73,4 +73,15 @@
 .hero-photo { mask-image: linear-gradient(to right, transparent, #000 38%); }
 @media (max-width: 767px) { .hero-photo { mask-image: linear-gradient(to bottom, #000 62%, transparent); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-@media print { header, footer, .no-print { display: none !important; } }
+@media print {
+  header, footer, .no-print { display: none !important; }
+  /* Paper is always white, whatever theme the reader uses. */
+  [data-theme] { --ink: #0b1b3f; --muted: #46536f; --line: #cfd6e4; --page: #ffffff; --card: #ffffff; --tint: #f3f5fa; --link: #0b1b3f; --heading: #0b1b3f; --good: #17713f; --bad: #b3261e; --warn: #7a5000; color-scheme: light; }
+}
+/* certificate: A4 landscape, always light */
+.paper { position: relative; width: 297mm; height: 209mm; margin: 0 auto; padding: 9mm; background: #fffdf8; color: #0b1b3f; box-shadow: 0 0 0 1px #d9dfeb; print-color-adjust: exact; }
+.paper :is(h2, h3) { color: #0b1b3f; }
+.paper-in { display: flex; height: 100%; flex-direction: column; padding: 11mm 14mm 9mm; text-align: center; border: 1.2mm solid #071c46; outline: .5mm solid #c9962b; outline-offset: -3mm; }
+.paper-bad { position: absolute; inset: 0; display: grid; place-items: center; rotate: -18deg; font: 700 7rem var(--font-serif); color: rgb(179 38 30 / .3); pointer-events: none; }
+@page certificate { size: A4 landscape; margin: 0; }
+@media print { .paper { zoom: 1 !important; page: certificate; break-after: page; box-shadow: none; } }

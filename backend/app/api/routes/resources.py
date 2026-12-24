@@ -13,7 +13,7 @@ from ... import schemas as sc
 from ...core.db import get_db
 from ...core.deps import audit, current_user, jsonable, permissions_of
 from ...models import User
-from ...services.notify import active_members, notify
+from ...services.notify import active_members, alumni_users, notify
 from ...services.site import local_now, media_by_id
 
 router = APIRouter(prefix="/admin/content", tags=["Content management"])
@@ -35,6 +35,8 @@ RESOURCES: dict[str, Resource] = {
     "news": Resource(m.NewsPost, sc.NewsIn, "content.manage", "title", [m.NewsPost.created_at.desc()], [m.NewsPost.title]),
     "faqs": Resource(m.Faq, sc.FaqIn, "content.manage", "question", [m.Faq.position], [m.Faq.question]),
     "leaders": Resource(m.Leader, sc.LeaderIn, "content.manage", "name", [m.Leader.position], [m.Leader.name]),
+    "history": Resource(m.HistoryEntry, sc.HistoryIn, "history.manage", "title", [m.HistoryEntry.happened_on.desc()], [m.HistoryEntry.title, m.HistoryEntry.body]),
+    "certificate_templates": Resource(m.CertificateTemplate, sc.CertificateTemplateIn, "certificates.issue", "name", [m.CertificateTemplate.name], [m.CertificateTemplate.name]),
     "songs": Resource(m.Song, sc.SongIn, "music.manage", "title", [m.Song.title], [m.Song.title, m.Song.composer]),
     "videos": Resource(m.Video, sc.VideoIn, "music.manage", "title", [m.Video.created_at.desc()], [m.Video.title]),
     "events": Resource(m.Event, sc.EventIn, "events.manage", "title", [m.Event.starts_at.desc()], [m.Event.title]),
@@ -89,7 +91,7 @@ def tell_members(db: Session, name: str, obj, old: dict | None) -> None:
         title = f"Cancelled: {obj.title}" if obj.status == "cancelled" else f"New {obj.kind}: {obj.title}"
         notify(db, active_members(db, obj.family_id), title, f"{when}. {obj.venue}", "/dashboard/events")
     if name == "news" and obj.kind == "announcement" and obj.is_published and not (old and old["is_published"]):
-        notify(db, active_members(db), obj.title, obj.summary, f"/news/{obj.slug}")
+        notify(db, alumni_users(db) if obj.audience == "alumni" else active_members(db), obj.title, obj.summary, f"/news/{obj.slug}")
 
 
 @router.get("/{name}")

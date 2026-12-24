@@ -39,11 +39,19 @@
 | Quizzes with three question types, results and AI draft questions | 3 | Tested; AI simulated | API key for drafts |
 | Rehearsal plan, evaluation after the rehearsal, feedback and progress of members | 3 | Tested | |
 | Alumni registration, approval, directory with consent | 5 | Tested | |
+| Alumni accounts and own area: details, reunions, news, directory | 5 | Tested | |
+| Move a member to alumni; member rights end at once | 5 | Tested | |
+| Mentorship with three steps; contacts open only after the mentor agrees | 5 | Tested | |
+| Jobs, training and scholarships, checked by a leader | 5 | Tested | |
+| Support records, alumni numbers, export | 5 | Tested | |
+| History timeline; each moment needs a source | 5 | Tested | The real history of the choir |
+| Certificates in four languages, for one or many people, printable, public check, withdrawal | 5 | Tested | Names of the people who sign |
+| Leadership handover; open work moves to the new leader | 5 | Tested | |
+| Annual, activity and committee reports for printing | 5 | Tested | Texts written by leaders |
 | AI services in the dashboard, website assistant, 10 assistants, limits | 6 | Implemented; tested with simulated answers | API key |
 
 ## Planned, not in this version
 
-- **Phase 5:** alumni dashboard, mentorship matching, history timeline, certificates, leadership handover
 - **Phase 6:** remaining AI assistants (documents, reports, feedback analysis, history)
 - **Phase 7:** Automation Centre with editable workflows
 - **Phase 8:** YouTube upload from CIMS, private videos, travel planning, livestream

@@ -64,6 +64,15 @@ async function Calendar({ month, tz }: { month?: string; tz: string }) { const t
     <div className="mt-6">{list.length ? list.map((e) => <EventRow key={e.id} e={e} tz={tz} />) : <Empty>{tx('No public activities in this month.')}</Empty>}</div></>;
 }
 
+type Moment = { id: string; happened_on: string; precision: string; kind: string; title: string; body: string; source: string; image: Media | null };
+async function Timeline() { const tx = await getTx();
+  const h = (await get<{ items: Moment[]; leaders: { name: string; role_title: string; start_date: string; end_date: string | null }[] }>('/site/history'))!; const KIND: Record<string, string> = { milestone: 'Milestone', performance: 'Performance', leadership: 'Leadership', achievement: 'Achievement' };
+  const date = (x: Moment) => x.precision === 'day' ? day(x.happened_on, tx.lang) : x.precision === 'month' ? `${month_(+x.happened_on.slice(5, 7) - 1, tx.lang)} ${x.happened_on.slice(0, 4)}` : x.happened_on.slice(0, 4);
+  return <>{h.items.length > 0 ? <ol className="max-w-4xl">{h.items.map((x, i) => <li key={x.id} className="grid gap-x-8 sm:grid-cols-[7rem_1fr]"><p className="font-serif text-3xl font-semibold text-heading sm:text-right">{h.items[i - 1]?.happened_on.slice(0, 4) !== x.happened_on.slice(0, 4) && x.happened_on.slice(0, 4)}</p>
+    <article className="border-l-2 border-gold pb-10 pl-6"><p className="text-sm font-semibold text-muted">{date(x)}{KIND[x.kind] && `, ${tx(KIND[x.kind])}`}</p><h2 className="mt-1 text-2xl">{x.title}</h2>{x.body && <p className="mt-2 max-w-[65ch] whitespace-pre-wrap leading-relaxed">{x.body}</p>}{x.image && <Pic media={x.image} sizes="(min-width: 640px) 36rem, 90vw" className="mt-4 max-h-96 w-full max-w-xl rounded-lg object-cover" />}<p className="mt-3 text-sm text-muted">{tx('Source: {0}', x.source)}</p></article></li>)}</ol> : null}
+    {h.leaders.length > 0 && <section className="mt-10 max-w-3xl"><h2 className="mb-3 text-2xl">{tx('Leaders through the years')}</h2><ul className="divide-y divide-line border-y border-line">{h.leaders.map((l, i) => <li key={i} className="flex flex-wrap justify-between gap-x-6 py-3"><span><strong>{l.name}</strong>, {l.role_title}</span><span className="text-muted">{l.start_date.slice(0, 4)}–{l.end_date ? l.end_date.slice(0, 4) : tx('today')}</span></li>)}</ul></section>}</>;
+}
+
 type Song = { id: string; title: string; composer: string; arranger: string; language: string; category: string; difficulty: string; voice_parts: string };
 type Alum = { full_name: string; years_active: string; voice_family: string; occupation: string; location: string; story: string; offers_mentorship: boolean };
 
@@ -71,6 +80,7 @@ async function extra(slug: string, q: Record<string, string | undefined>): Promi
   const site = await getSite(), tz = site.timezone;
   switch (slug) {
     case 'about/mission-and-vision': return <div className="grid max-w-4xl gap-10 md:grid-cols-2"><div className="border-t-4 border-gold pt-5"><h2 className="text-2xl">{tx('Our Mission')}</h2><p className="mt-2 text-lg leading-relaxed">{site.home.mission}</p></div><div className="border-t-4 border-gold pt-5"><h2 className="text-2xl">{tx('Our Vision')}</h2><p className="mt-2 text-lg leading-relaxed">{site.home.vision}</p></div></div>;
+    case 'about/history': return <Timeline />;
     case 'about/motto-and-values': return <><h2 className="mb-3 text-2xl">{tx('Our values')}</h2><ul className="font-serif text-xl leading-loose">{site.home.values.map((v) => <li key={v}>{v}</li>)}</ul></>;
     case 'our-choir/leadership': { const l = (await get<LeaderItem[]>('/site/leaders'))!; return l.length ? <Leaders items={l} /> : <Empty>{tx('The leadership team will be presented here soon.')}</Empty>; }
     case 'our-choir/families': return <Families items={(await get<Family[]>('/site/families'))!} />;

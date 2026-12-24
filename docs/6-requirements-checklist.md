@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 4.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 5.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -21,20 +21,20 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 12 Choir families | Partly | Leader, members, attendance, practice materials and family activities work. Missing: family announcements, family development report |
 | 13 Attendance | Partly | Missing: trend analysis, reminder for leaders who did not record |
 | 14 Rehearsals | Done | Schedule, plan, songs, families, evaluation, reminders |
-| 15 Events | Partly | Missing: preparation checklist inside the event, event report. Tasks can be used today |
+| 15 Events | Partly | The event report can be printed. Missing: preparation checklist inside the event. Tasks can be used today |
 | 16 Music learning centre | Partly | Library, lessons, SATB areas, planner, quizzes, goals, reports work. Missing: automatic recommendations. There is no voice or pitch analysis |
 | 17 Birthdays | Partly | Privacy, card, daily greeting in the member's language, history, 29 February rule work. Missing: wishes from other members |
 | 18 Tasks | Done | Proof of completion is a note or a link, not a file |
-| 19 Committees | Partly | Missing: committee report |
+| 19 Committees | Done | With a printable committee report |
 | 20 Meetings and decisions | Partly | Missing: files attached to a meeting. They can be kept under Documents |
-| 21 Leadership | Partly | Overview, tasks, decisions and activity log work. Missing: handover, annual report |
+| 21 Leadership | Done | Overview, tasks, decisions, activity log, handover and annual report |
 | 22 Finance | Done | Receipts are photos; PDF receipts are planned |
 | 23 Recognition and welfare | Done | Recognition, milestones, feedback (also anonymous), prayer, welfare, safeguarding, polls, surveys, guestbook |
-| 24 Alumni | Partly | Registration, approval, directory and search work. Missing: alumni dashboard, mentorship matching, support records |
-| 25 Documents | Done | Categories, search, versions, approval, five kinds of readers, archive, access list. One file can be up to 4 MB. Certificates come later (section 28) |
-| 26 Knowledge base and history | Partly | Questions and answers, history page, searchable policies under Documents. Missing: timeline, AI answers from documents |
+| 24 Alumni | Done | Accounts, own area, directory with consent, reunions, mentorship, opportunities, support records, numbers and export. No online donations: money is recorded by hand |
+| 25 Documents | Done | Categories, search, versions, approval, five kinds of readers, archive, access list. One file can be up to 4 MB |
+| 26 Knowledge base and history | Partly | Questions and answers, history timeline with sources, searchable policies under Documents. The website assistant knows the published history. Missing: AI answers from documents |
 | 27 Media | Partly | Gallery and YouTube by link work. Missing: upload to YouTube from CIMS, private videos |
-| 28 Certificates and reports | Partly | Member, attendance and finance exports work. Missing: certificates, annual report |
+| 28 Certificates and reports | Done | Certificates with number and public check, printable reports, exports. Signatures are written by hand after printing |
 | 29 Inventory | Done | |
 | 30 Transport and accommodation | Planned | |
 | 31 Configurable forms | Planned | The fixed forms (registration, events, alumni, contact) work |
@@ -59,7 +59,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | Members enter their free days in advance | Planned |
 | Member check-in by QR code; digital member card | Planned |
 | Countdown to the next event | Planned |
-| Attendance and other reports as PDF | Planned; CSV today, and minutes print as PDF |
+| Attendance and other reports as PDF | Done for the year, one activity and one committee (print, then save as PDF). Lists stay CSV |
 | Rename and order video categories | Planned; seven fixed categories today |
 | Polls, surveys, guestbook, prayer requests, safeguarding | Done |
 | Livestream page | Planned; needs a provider |
@@ -68,6 +68,5 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 
 ## Order of the next versions
 
-1. Alumni dashboard, mentorship, history timeline, certificates, handover (phase 5)
-2. Remaining AI assistants, Automation Centre (phases 6 and 7)
-3. YouTube upload, private videos, travel, advanced reports (phase 8)
+1. Remaining AI assistants, Automation Centre (phases 6 and 7)
+2. YouTube upload, private videos, travel, advanced reports (phase 8)

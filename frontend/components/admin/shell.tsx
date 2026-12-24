@@ -14,14 +14,15 @@ type Item = [label: string, href: string, need?: string | ((u: ReturnType<typeof
 const GROUPS: [string, Item[]][] = [
   ['My CIMS', [['Dashboard', '/dashboard'], ['My profile', '/dashboard/profile'], ['Events and rehearsals', '/dashboard/events', (u) => u.user.is_member], ['Tasks', '/dashboard/tasks', (u) => u.user.is_member], ['Meetings', '/dashboard/meetings', (u) => u.user.is_member], ['Committees', '/dashboard/committees', (u) => u.user.is_member],
     ['Music learning', '/dashboard/music', (u) => u.user.is_member],
-    ['Documents', '/dashboard/documents'], ['Polls and surveys', '/dashboard/polls', (u) => u.user.is_member], ['Recognition', '/dashboard/recognition', (u) => u.user.is_member], ['Inventory', '/dashboard/inventory', (u) => u.user.is_member],
+    ['Alumni area', '/dashboard/alumni', (u) => u.user.is_alum], ['Documents', '/dashboard/documents'], ['Polls and surveys', '/dashboard/polls', (u) => u.user.is_member], ['Recognition', '/dashboard/recognition', (u) => u.user.is_member], ['Inventory', '/dashboard/inventory', (u) => u.user.is_member],
     ['Feedback and care', '/dashboard/care', (u) => u.user.is_member], ['Birthdays', '/dashboard/birthdays', (u) => u.user.is_member],
+    ['Certificates', '/dashboard/certificates'], ['Mentorship', '/dashboard/mentorship', (u) => u.user.is_member || u.user.is_alum], ['Jobs and opportunities', '/dashboard/opportunities', (u) => u.user.is_member || u.user.is_alum], ['Leadership handover', '/dashboard/handover', (u) => u.user.is_member],
     ['AI assistants', '/dashboard/ai', (u) => u.user.is_member || u.can('ai.use')], ['Notifications', '/dashboard/notifications'], ['Security', '/dashboard/security']]],
   ['Website', [['Design and banner', '/dashboard/admin/design', 'content.manage'], ['Pictures', '/dashboard/admin/media', 'media.manage'], ['Pages', '/dashboard/admin/pages', 'content.manage'], ['News', '/dashboard/admin/news', 'content.manage'],
-    ['Leadership page', '/dashboard/admin/leaders', 'content.manage'], ['Questions and answers', '/dashboard/admin/faqs', 'content.manage'], ['Songs', '/dashboard/admin/songs', 'music.manage'], ['Videos', '/dashboard/admin/videos', 'music.manage']]],
+    ['Choir history', '/dashboard/admin/history', 'history.manage'], ['Leadership page', '/dashboard/admin/leaders', 'content.manage'], ['Questions and answers', '/dashboard/admin/faqs', 'content.manage'], ['Songs', '/dashboard/admin/songs', 'music.manage'], ['Videos', '/dashboard/admin/videos', 'music.manage']]],
   ['Choir', [['Members', '/dashboard/admin/members', 'members.view'], ['Choir families', '/dashboard/admin/families', 'families.manage'], ['Manage activities', '/dashboard/admin/events', 'events.manage'],
     ['Attendance', '/dashboard/attendance', (u) => u.can('attendance.manage') || u.user.roles.some((r) => r.code === 'family_leader')], ['Messages', '/dashboard/admin/messages', 'submissions.manage'], ['Guestbook', '/dashboard/admin/guestbook', 'submissions.manage'], ['Alumni', '/dashboard/admin/alumni', 'alumni.manage'],
-    ['Birthday greetings', '/dashboard/admin/greetings', 'birthdays.manage'], ['Finance', '/dashboard/finance', 'finance.view'], ['Reports', '/dashboard/admin/reports', 'reports.view']]],
+    ['Birthday greetings', '/dashboard/admin/greetings', 'birthdays.manage'], ['Finance', '/dashboard/finance', 'finance.view'], ['Reports', '/dashboard/admin/reports', 'reports.view'], ['Printable reports', '/dashboard/reports', 'reports.view']]],
   ['Control', [['Staff accounts and roles', '/dashboard/admin/users', 'users.manage'], ['Languages', '/dashboard/admin/languages', 'translations.manage'], ['AI settings', '/dashboard/admin/ai', 'ai.configure'], ['System settings', '/dashboard/admin/system', 'settings.manage'], ['Activity log and undo', '/dashboard/admin/activity', 'audit.view']]],
 ];
 
@@ -37,7 +38,7 @@ function Frame({ children }: { children: ReactNode }) { const tx = useTx();
   useEffect(() => { api('/notifications').then((d) => setUnread(d.unread)).catch(() => {}); }, [path]);
   useEffect(() => { const d = ref.current!; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
   const out = async () => { try { await api('/auth/logout', 'POST'); } finally { location.assign('/'); } };
-  return <div className="lg:grid lg:grid-cols-[17rem_1fr]">
+  return <div className="lg:grid lg:grid-cols-[17rem_1fr] print:block">
     <aside className="no-print sticky top-0 hidden h-dvh overflow-y-auto bg-navy p-4 lg:block"><Link href="/" className="mb-6 block px-2" aria-label={tx('Go to the website')}><Logo onDark /></Link><Nav /></aside>
     <dialog ref={ref} aria-label={tx('Menu')} onClose={() => setOpen(false)} onClick={(e) => e.target === ref.current && setOpen(false)} className="m-0 h-dvh max-h-none w-[min(20rem,86vw)] max-w-none bg-navy p-4 text-white"><div className="mb-4 flex items-center justify-between"><LangSelect /><ThemeSelect /><button aria-label={tx('Close')} onClick={() => setOpen(false)} className="grid size-11 place-items-center"><X /></button></div><Nav close={() => setOpen(false)} /></dialog>
     <div className="min-w-0">
@@ -49,7 +50,7 @@ function Frame({ children }: { children: ReactNode }) { const tx = useTx();
           <Link href="/dashboard/profile" className="flex items-center gap-2.5">{user.photo_id ? <img src={`/api/media/${user.photo_id}/320`} alt="" className="size-9 rounded-full object-cover" /> : <span className="grid size-9 place-items-center rounded-full bg-gold font-bold text-navy">{user.full_name[0]}</span>}<span className="hidden text-sm leading-tight md:block"><strong className="block">{user.full_name}</strong>{tx(user.roles[0]?.name ?? 'Applicant')}</span></Link>
           <button onClick={out} aria-label={tx('Sign out')} title={tx('Sign out')} className="grid size-11 place-items-center"><LogOut size={20} /></button></div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 print:max-w-none print:p-0">{children}</main>
     </div></div>;
 }
 export function Shell({ children }: { children: ReactNode }) { return <SessionGate passwordScreen={<FirstPassword />}><Frame>{children}</Frame></SessionGate>; }
