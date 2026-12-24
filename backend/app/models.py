@@ -294,6 +294,8 @@ class NewsPost(Base, Stamped):
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     published_on: Mapped[date | None] = mapped_column(Date)
     expires_on: Mapped[date | None] = mapped_column(Date)
+    link_url: Mapped[str] = mapped_column(String(1500), default="", server_default="")  # a button, such as a form that everybody fills in
+    link_label: Mapped[str] = mapped_column(String(60), default="", server_default="")
 
 
 class Faq(Base, Stamped):
@@ -2056,3 +2058,116 @@ class RestoreLog(Base):
     result: Mapped[str] = mapped_column(String(500), default="", server_default="")
     by_id: Mapped[uuid.UUID | None] = fk("users.id")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- version 17: member information, plans and the shared work space
+class InfoRound(Base, Stamped):
+    """A request of the President: every member checks and completes the own details. It opens with a link, like a form."""
+    __tablename__ = "info_rounds"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    token: Mapped[str] = mapped_column(String(40), unique=True)
+    needed: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # the fields that nobody may leave empty
+    closes_on: Mapped[date | None] = mapped_column(Date)
+    must: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # members fill it in before they go on
+    guests: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))  # also for singers without an account
+    is_open: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), index=True)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+class InfoAnswer(Base, Stamped):
+    __tablename__ = "info_answers"
+    id: Mapped[uuid.UUID] = pk()
+    round_id: Mapped[uuid.UUID] = fk("info_rounds.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", "CASCADE", index=True)
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # only for a guest, until a leader decides
+    photo_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    status: Mapped[str] = mapped_column(String(10), default="done", server_default="done")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (UniqueConstraint("round_id", "user_id"), CheckConstraint("status in ('done','waiting','declined')", name="ck_info_answers_status"))
+
+
+class Plan(Base, Stamped):
+    """A plan for one day, one week or one month. The dates come from CIMS, the words may come from AI."""
+    __tablename__ = "plans"
+    id: Mapped[uuid.UUID] = pk()
+    period: Mapped[str] = mapped_column(String(5))
+    starts_on: Mapped[date] = mapped_column(Date, index=True)
+    ends_on: Mapped[date] = mapped_column(Date)
+    title: Mapped[str] = mapped_column(String(160))
+    language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
+    body: Mapped[dict] = mapped_column(JSONB)
+    by_ai: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    is_shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("period in ('day','week','month')", name="ck_plans_period"),)
+
+
+class Record(Base, Stamped):
+    """One piece of work in a centre: a partner choir, a composition, a goal, a venue, a booking and so on. services/centres.py describes every kind."""
+    __tablename__ = "records"
+    id: Mapped[uuid.UUID] = pk()
+    centre: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(20))
+    parent_id: Mapped[uuid.UUID | None] = fk("records.id", "CASCADE", index=True)
+    event_id: Mapped[uuid.UUID | None] = fk("events.id", index=True)
+    song_id: Mapped[uuid.UUID | None] = fk("songs.id")
+    title: Mapped[str] = mapped_column(String(200))
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    status: Mapped[str] = mapped_column(String(12), default="draft", server_default="draft")
+    progress: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    starts_at: Mapped[datetime | None] = ts()
+    ends_at: Mapped[datetime | None] = ts()
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (Index("ix_records_place", "centre", "kind", "status"), CheckConstraint("progress between 0 and 100", name="ck_records_progress"),
+                      CheckConstraint("status in ('draft','waiting','returned','approved','running','done','stopped')", name="ck_records_status"))
+
+
+class RecordPerson(Base):
+    """Somebody who works on a record, or who asked to take part. A guest has a name and a country, but no account."""
+    __tablename__ = "record_people"
+    id: Mapped[uuid.UUID] = pk()
+    record_id: Mapped[uuid.UUID] = fk("records.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", "CASCADE", index=True)
+    name: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    country: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    role: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    status: Mapped[str] = mapped_column(String(10), default="active", server_default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (UniqueConstraint("record_id", "user_id"), CheckConstraint("status in ('asked','active','declined')", name="ck_record_people_status"))
+
+
+class RecordNote(Base):
+    """Comments and history. An edit keeps the version before it, so nothing is lost."""
+    __tablename__ = "record_notes"
+    id: Mapped[uuid.UUID] = pk()
+    record_id: Mapped[uuid.UUID] = fk("records.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id")
+    kind: Mapped[str] = mapped_column(String(10), default="note", server_default="note")  # note | edit | status | file | person
+    text: Mapped[str] = mapped_column(Text, default="", server_default="")
+    before: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class RecordFile(Base):
+    __tablename__ = "record_files"
+    id: Mapped[uuid.UUID] = pk()
+    record_id: Mapped[uuid.UUID] = fk("records.id", "CASCADE", False, index=True)
+    label: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    voice: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting")
+    review: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    sound: Mapped[dict | None] = mapped_column(JSONB)  # what the browser measured in a recording
+    file_backend: Mapped[str] = mapped_column(String(20))
+    file_key: Mapped[str] = mapped_column(String(300))
+    file_name: Mapped[str] = mapped_column(String(200))
+    file_mime: Mapped[str] = mapped_column(String(100))
+    file_size: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("status in ('waiting','approved','again')", name="ck_record_files_status"),)

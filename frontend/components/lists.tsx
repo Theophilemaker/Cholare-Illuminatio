@@ -18,7 +18,7 @@ export const EventRow = async ({ e, tz }: { e: EventItem; tz: string }) => { con
 export const NewsRow = async ({ n }: { n: NewsItem }) => { const tx = await getTx(); return (
   <article className="flex gap-4 border-b border-line py-5 last:border-0">
     {n.image && <Pic media={n.image} sizes="160px" className="h-24 w-32 shrink-0 rounded-lg object-cover sm:w-40" />}
-    <div className="min-w-0"><h3 className="font-serif text-xl font-semibold"><Link href={`/news/${n.slug}`} className="hover:underline">{n.title}</Link></h3><p className="mt-0.5 text-sm text-muted">{day(n.published_on ?? n.created_at, tx.lang)}</p>{n.summary && <p className="mt-1.5">{n.summary}</p>}</div>
+    <div className="min-w-0"><h3 className="font-serif text-xl font-semibold"><Link href={`/news/${n.slug}`} className="hover:underline">{n.title}</Link></h3><p className="mt-0.5 text-sm text-muted">{day(n.published_on ?? n.created_at, tx.lang)}</p>{n.summary && <p className="mt-1.5">{n.summary}</p>}{n.link_url && <p className="mt-2"><a href={n.link_url} className="btn-gold btn-sm" {...(n.link_url.startsWith('/') ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>{n.link_label ? tx(n.link_label) : tx('Open the form')}<span className="sr-only">: {n.title}</span></a></p>}</div>
   </article>
 ); };
 export const Families = ({ items }: { items: Family[] }) => (

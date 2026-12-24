@@ -448,6 +448,27 @@ Alumni choose their topics, skills and number of places in their alumni details.
 
 Open **Design and banner**, then **Footer**. Write the full name of the developer and paste the portfolio link. Both appear under the choir logo on every page. Leave the name empty to hide them.
 
+## Ask every member for the details and a photo
+
+1. Open **Members and families**, then **Member information**.
+2. Press **Ask for the information**. Choose what nobody may leave empty.
+3. Share the link with WhatsApp, or show the QR code at the rehearsal.
+4. Press **Remind the others** for those who did not answer.
+5. Answers without an account wait under **Answers to check**. Accept only people whom you know.
+6. Press **PDF with photos** or **Excel with photos**. Keep these files in a safe place, because they are private.
+
+## Make a plan
+
+Open **Plans and places**, then **Plans**. Choose day, week or month. The dates come from CIMS. With a free AI key, AI writes the introduction and suggestions. Names and birthdays do not go to the AI service. Read the text before you share it.
+
+## Put a Google Form on the website
+
+Write a news article of the type **Announcement**. Paste the address in **Button: address** and write the words of the button.
+
+## The centres
+
+Each centre works in the same way: a member proposes, a leader accepts, and only accepted entries can go on the website. Copyright decides: a song or text becomes public only when it is free to share or when you have the permission.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

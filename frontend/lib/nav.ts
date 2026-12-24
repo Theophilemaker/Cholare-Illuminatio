@@ -6,11 +6,11 @@ export const NAV: NavItem[] = [
   { key: 'about', href: '/about/our-story', children: [
     { key: 'story', href: '/about/our-story' }, { key: 'mission', href: '/about/mission-and-vision' }, { key: 'history', href: '/about/history' }, { key: 'values', href: '/about/motto-and-values' }] },
   { key: 'choir', href: '/our-choir/leadership', children: [
-    { key: 'leadership', href: '/our-choir/leadership' }, { key: 'voices', href: '/our-choir/voices' }, { key: 'families', href: '/our-choir/families' }, { key: 'membership', href: '/our-choir/membership' }, { key: 'join', href: '/join' }] },
+    { key: 'leadership', href: '/our-choir/leadership' }, { key: 'voices', href: '/our-choir/voices' }, { key: 'families', href: '/our-choir/families' }, { key: 'membership', href: '/our-choir/membership' }, { key: 'network', href: '/network' }, { key: 'global', href: '/global-choir' }, { key: 'join', href: '/join' }] },
   { key: 'activities', href: '/activities/events', children: [
-    { key: 'rehearsals', href: '/activities/rehearsals' }, { key: 'events', href: '/activities/events' }, { key: 'performances', href: '/activities/performances' }, { key: 'calendar', href: '/activities/calendar' }, { key: 'service', href: '/service' }] },
+    { key: 'rehearsals', href: '/activities/rehearsals' }, { key: 'events', href: '/activities/events' }, { key: 'performances', href: '/activities/performances' }, { key: 'calendar', href: '/activities/calendar' }, { key: 'service', href: '/service' }, { key: 'languages', href: '/performance' }] },
   { key: 'music', href: '/music/repertoire', children: [
-    { key: 'repertoire', href: '/music/repertoire' }, { key: 'library', href: '/music/library' }, { key: 'learning', href: '/music/learning' }, { key: 'development', href: '/music/development' }] },
+    { key: 'repertoire', href: '/music/repertoire' }, { key: 'library', href: '/music/library' }, { key: 'learning', href: '/music/learning' }, { key: 'development', href: '/music/development' }, { key: 'heritage', href: '/heritage' }, { key: 'research', href: '/research' }] },
   { key: 'media', href: '/media/gallery', children: [{ key: 'gallery', href: '/media/gallery' }, { key: 'videos', href: '/media/videos' }, { key: 'special', href: '/media/videos?group=special_event' }, { key: 'live', href: '/live' }, { key: 'performances', href: '/activities/performances' }] },
   { key: 'news', href: '/news', children: [
     { key: 'announcements', href: '/news/announcements' }, { key: 'latest', href: '/news' }, { key: 'achievements', href: '/news/achievements' }, { key: 'upcoming', href: '/activities/events' }] },

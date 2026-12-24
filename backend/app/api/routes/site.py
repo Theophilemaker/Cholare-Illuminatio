@@ -344,7 +344,7 @@ def read_upload(file: UploadFile) -> bytes:
 def serve(media_id: UUID, width: int, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     a = db.get(m.MediaAsset, media_id)
     hidden = not a or a.deleted_at or (not a.is_public and not user and not (a.category == "profile" and public_photo(db, a.id)))
-    if hidden or (a.category == "receipt" and "finance.view" not in permissions_of(user)):
+    if hidden or (a.category == "receipt" and "finance.view" not in permissions_of(user)) or (a.category == "applicant" and "members.manage" not in permissions_of(user)):
         raise HTTPException(404, "Picture not found.")
     gated = a.in_gallery and width > 1280 and get_group(db, "visitors").downloads_members_only
     if gated and not insider(user):  # visitors see the picture, members get the full size

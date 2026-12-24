@@ -311,6 +311,16 @@ def member_detail(uid: UUID, actor: User = Depends(require("members.manage")), d
                          "by": (db.get(User, e.actor_id).full_name if e.actor_id else "")} for e in ev]}
 
 
+def give_number(db: Session, u: User) -> None:
+    if u.membership_number:
+        return
+    # The lock stops two approvals at the same moment from taking the same number.
+    db.execute(text("select pg_advisory_xact_lock(4207)"))
+    year = u.joined_on.year
+    last = db.scalar(select(func.max(User.membership_number)).where(User.membership_number.like(f"CI-{year}-%")))
+    u.membership_number = f"CI-{year}-{(int(last.rsplit('-', 1)[1]) if last else 0) + 1:04d}"
+
+
 class DecisionIn(BaseModel):
     decision: Literal["approved", "rejected", "info_requested", "under_review", "archived"]
     note: str = Field(default="", max_length=1000)
@@ -344,12 +354,7 @@ def decide(uid: UUID, body: DecisionIn, request: Request, actor: User = Depends(
         place(db, actor, u, "section", body.section_id or u.section_id, "")
         place(db, actor, u, "family", body.family_id or u.family_id, "")
         u.joined_on = u.joined_on or local_now(db).date()
-        if not u.membership_number:
-            # The lock stops two approvals at the same moment from taking the same number.
-            db.execute(text("select pg_advisory_xact_lock(4207)"))
-            year = u.joined_on.year
-            last = db.scalar(select(func.max(User.membership_number)).where(User.membership_number.like(f"CI-{year}-%")))
-            u.membership_number = f"CI-{year}-{(int(last.rsplit('-', 1)[1]) if last else 0) + 1:04d}"
+        give_number(db, u)
     db.add(m.MembershipEvent(user_id=u.id, actor_id=actor.id, from_status=old, to_status=body.decision, note=body.note))
     if body.decision in ("under_review", "archived"):  # a step of the leaders: the applicant sees it on the dashboard, without an email
         audit(db, actor, f"member.{body.decision}", "user", u.id, u.full_name, before={"membership_status": old}, after={"membership_status": body.decision}, request=request)

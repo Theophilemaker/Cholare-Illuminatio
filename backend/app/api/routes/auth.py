@@ -215,8 +215,9 @@ def logout(response: Response, s: LoginSession | None = Depends(load_session), d
 
 @router.get("/me")
 def me(user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    from .info import due
     look = db.get(UserPreference, user.id) if user else None
-    return {"user": {**user_out(user), "leads": {k: [{"id": g.id, "name": g.name} for g in v] for k, v in leads(db, user).items()}} if user else None, "look": look.look if look else None}
+    return {"user": {**user_out(user), "leads": {k: [{"id": g.id, "name": g.name} for g in v] for k, v in leads(db, user).items()}, "info_due": due(db, user)} if user else None, "look": look.look if look else None}
 
 
 class PasswordIn(BaseModel):

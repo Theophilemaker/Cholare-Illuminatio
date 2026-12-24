@@ -17,14 +17,14 @@ export type Site = {
 };
 export type Slide = { id: string; eyebrow: string; title: string; subtitle: string; caption: string; primary_label: string; primary_url: string; secondary_label: string; secondary_url: string; image: Media | null; images: Media[]; fallback_image: string; focal_x: number; focal_y: number; overlay: number };
 export type EventItem = { id: string; kind: string; title: string; summary: string; description: string; starts_at: string; ends_at: string | null; venue: string; audience: string; status: string; registration_open: boolean; capacity: number | null; image: Media | null; my_attendance?: string | null };
-export type NewsItem = { id: string; slug: string; kind: string; title: string; summary: string; body: string; published_on: string | null; created_at: string; image: Media | null };
+export type NewsItem = { id: string; slug: string; kind: string; title: string; summary: string; body: string; published_on: string | null; created_at: string; image: Media | null; link_url?: string; link_label?: string };
 export type Family = { id: string; name: string; description: string; image: Media | null };
 export type LeaderItem = { id: string; name: string; role_title: string; message: string; voice?: string; image: Media | null };
 export type VideoItem = { id: string; title: string; description: string; category: string; youtube_id: string; recorded_on: string | null };
 export type User = {
   id: string; email: string; full_name: string; phone: string; preferred_name: string; photo_id: string | null; account_status: string; membership_status: string; membership_number: string | null;
   joined_on: string | null; email_verified: boolean; section: { id: string; name: string } | null; leads?: { section: { id: string; name: string }[]; family: { id: string; name: string }[] }; family: { id: string; name: string } | null; roles: { code: string; name: string }[]; permissions: string[]; is_full_access: boolean;
-  is_leader: boolean; is_member: boolean; is_alum: boolean; locked?: boolean; public_leader?: string; must_change_password: boolean; totp_enabled: boolean; has_password: boolean; language: string; created_at?: string; last_login_at?: string | null;
+  info_due?: { title: string; token: string; must: boolean; closes_on: string | null } | null; is_leader: boolean; is_member: boolean; is_alum: boolean; locked?: boolean; public_leader?: string; must_change_password: boolean; totp_enabled: boolean; has_password: boolean; language: string; created_at?: string; last_login_at?: string | null;
 };
 export type Stream = { id: string; title: string; description: string; youtube_id: string; starts_at: string; ends_at: string | null; image: Media | null; state: 'live' | 'next' | 'past' };
 export type Limits = { member: boolean; can_download: boolean; directory: boolean } & Record<'gallery' | 'videos' | 'songs', { shown: number; total: number }>;

@@ -1,0 +1,696 @@
+"""The centres of version 17: heritage, network, projects, compositions, audio, concerts, research, languages, strategy, green choir, venues and inclusion.
+One set of rules for all of them. services/centres.py says what each kind of work contains."""
+from datetime import date, timedelta
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, TypeAdapter, ValidationError
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ... import models as m
+from ...core.db import get_db
+from ...core.deps import audit, client_ip, is_head, member, now, permissions_of, rate_limit
+from ...models import Record, User
+from ...schemas import _safe_url
+from ...services import files
+from ...services.centres import CENTRES, FREE, OPEN, STATUS, kind_of
+from ...services.notify import notify, users_with
+from ...services.site import media_by_id
+from ...services.table import csv_file
+from .music import sniff as sniff_sound
+
+router = APIRouter(tags=["Centres"])
+
+
+class In(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+def lead(user: User, centre: str) -> bool:
+    return CENTRES[centre]["need"] in permissions_of(user)
+
+
+def the_centre(centre: str) -> dict:
+    if centre not in CENTRES:
+        raise HTTPException(404, "This page does not exist.")
+    return CENTRES[centre]
+
+
+def works_on(db: Session, r: Record, user: User) -> bool:
+    P = m.RecordPerson
+    return bool(db.scalar(select(P.id).where(P.record_id == r.id, P.user_id == user.id, P.status == "active")))
+
+
+def readable(db: Session, r: Record, user: User) -> bool:
+    k = kind_of(r.centre, r.kind)
+    if r.created_by == user.id or lead(user, r.centre):
+        return True
+    return k["see"] == "member" and (r.status in OPEN or works_on(db, r, user))
+
+
+def find(db: Session, centre: str, rid: UUID, user: User) -> Record:
+    the_centre(centre)
+    r = db.get(Record, rid)
+    if not r or r.centre != centre or not readable(db, r, user):
+        raise HTTPException(404, "This entry was not found.")
+    return r
+
+
+def may_edit(db: Session, r: Record, user: User) -> bool:
+    k = kind_of(r.centre, r.kind)
+    if lead(user, r.centre):
+        return not k.get("secret") or r.created_by != user.id or r.status != "waiting"
+    if r.status in ("draft", "returned", "waiting") and r.created_by == user.id:
+        return True
+    return k.get("edit") == "people" and r.status in ("draft", "returned", "running") and works_on(db, r, user)
+
+
+def clean(k: dict, raw: dict, old: dict, is_lead: bool, full: bool) -> dict:
+    """Checks every answer by its type. Unknown keys are dropped. `full` asks for the required fields."""
+    out = {}
+
+    def bad(key, msg):
+        raise HTTPException(422, {"field": key, "message": msg})
+    for x in k["fields"]:
+        key, t = x["key"], x["type"]
+        if key == "answer" and not is_lead:  # the answer belongs to the leaders
+            if old.get(key):
+                out[key] = old[key]
+            continue
+        v = raw.get(key)
+        if t in ("check", "rows"):
+            rows = v if isinstance(v, list) else []
+            if len(rows) > 80:
+                bad(key, "This list is too long.")
+            if t == "check":
+                v = [{"label": str(i.get("label", "")).strip()[:200], "done": bool(i.get("done"))} for i in rows if isinstance(i, dict) and str(i.get("label", "")).strip()]
+            else:
+                v = [[str(c).strip()[:200] for c in (i + [""] * len(x["cols"]))[:len(x["cols"])]] for i in rows if isinstance(i, list) and any(str(c).strip() for c in i)]
+        elif t == "number":
+            if v in (None, ""):
+                v = None
+            else:
+                try:
+                    v = int(v)
+                except (TypeError, ValueError):
+                    bad(key, "Write a number.")
+                if not 0 <= v <= 10_000_000:
+                    bad(key, "Write a number.")
+        else:
+            v = str(v or "").strip()[:8000 if t == "area" else 1500 if t == "url" else 300]
+            if t == "date" and v:
+                try:
+                    v = date.fromisoformat(v).isoformat()
+                except ValueError:
+                    bad(key, "Check the date.")
+            if t == "select" and v and v not in x["options"]:
+                bad(key, "Choose from the list.")
+            if t == "url" and v:
+                try:
+                    v = _safe_url(v)
+                except ValueError as e:
+                    bad(key, str(e))
+        if full and x["required"] and v in (None, "", []):
+            bad(key, "This is required.")
+        if v not in (None, "", []):
+            out[key] = v
+    return out
+
+
+def names(db: Session, ids) -> dict:
+    ids = {i for i in ids if i}
+    return dict(db.execute(select(User.id, User.full_name).where(User.id.in_(ids))).all()) if ids else {}
+
+
+def out(r: Record, k: dict, who: dict, titles: dict, user: User | None = None) -> dict:
+    data = r.data if user and (lead(user, r.centre) or r.created_by == user.id) else {x["key"]: r.data[x["key"]] for x in k["fields"] if x["key"] in r.data and not x["private"]}
+    return {"id": r.id, "kind": r.kind, "title": r.title, "data": data, "status": r.status, "progress": progress(k, r), "starts_at": r.starts_at, "ends_at": r.ends_at, "is_public": r.is_public, "parent_id": r.parent_id, "parent": titles.get(r.parent_id, ""),
+            "event_id": r.event_id, "event": titles.get(r.event_id, ""), "song_id": r.song_id, "song": titles.get(r.song_id, ""), "image_id": r.image_id, "version": r.version, "by": who.get(r.created_by, ""), "mine": bool(user and r.created_by == user.id), "created_at": r.created_at, "updated_at": r.updated_at}
+
+
+def progress(k: dict, r: Record) -> int | None:
+    """Counted from the ticked steps. Without steps, the number that a leader wrote."""
+    steps = [s for x in k["fields"] if x["type"] == "check" for s in r.data.get(x["key"], [])]
+    if steps:
+        return round(100 * sum(s["done"] for s in steps) / len(steps))
+    return r.progress if k.get("progress") else None
+
+
+def titles_of(db: Session, rows: list[Record]) -> dict:
+    d = {}
+    for model, ids in ((Record, {r.parent_id for r in rows}), (m.Event, {r.event_id for r in rows}), (m.Song, {r.song_id for r in rows})):
+        if ids - {None}:
+            d |= dict(db.execute(select(model.id, model.title).where(model.id.in_(ids - {None}))).all())
+    return d
+
+
+def visible(db: Session, centre: str, user: User) -> list[Record]:
+    rows = list(db.scalars(select(Record).where(Record.centre == centre).order_by(Record.updated_at.desc()).limit(1000)))
+    if lead(user, centre):
+        return rows
+    mine = set(db.scalars(select(m.RecordPerson.record_id).where(m.RecordPerson.user_id == user.id, m.RecordPerson.status == "active")))
+    return [r for r in rows if r.created_by == user.id or (kind_of(centre, r.kind) and kind_of(centre, r.kind)["see"] == "member" and (r.status in OPEN or r.id in mine))]
+
+
+def numbers(db: Session, centre: str, rows: list[Record]) -> list[dict]:
+    """The cards at the top. Every number is counted now, from the entries that this person may see."""
+    is_ = lambda kind, *st: [r for r in rows if r.kind == kind and (not st or r.status in st)]  # noqa: E731
+    card = lambda label, n, kind="", status="": {"label": label, "value": n, "kind": kind, "status": status}  # noqa: E731
+    t, soon = now(), lambda xs: [r for r in xs if r.starts_at and r.starts_at >= now()]  # noqa: E731
+    F = m.RecordFile
+    ids = [r.id for r in rows]
+    sounds = dict(db.execute(select(F.status, func.count()).where(F.record_id.in_(ids), F.file_mime.like("audio/%")).group_by(F.status)).all()) if centre in ("projects", "audio", "compositions", "heritage") and ids else {}
+    total = lambda key, xs: sum(r.data.get(key) or 0 for r in xs)  # noqa: E731
+    many = lambda key, xs: len({r.data.get(key) for r in xs if r.data.get(key)})  # noqa: E731
+    match centre:
+        case "heritage":
+            ok = is_("item", *OPEN)
+            return [card("Archived items", len(ok), "item"), card("Countries", many("country", ok)), card("Music traditions", many("tradition", ok)), card("Historical documents", sum(r.data.get("type") in ("Document", "Photograph", "Interview") for r in ok)), card("Recordings", sum(r.data.get("type") == "Recording" for r in ok) + sum(sounds.values())), card("Waiting for a decision", len(is_("item", "waiting")), "item", "waiting")]
+        case "network":
+            ok = is_("partner", *OPEN)
+            return [card("Partner choirs", len(ok), "partner"), card("Countries", many("country", ok)), card("Active partnerships", len(is_("partner", "running")), "partner", "running"), card("Requests to answer", len(is_("request", "waiting")), "request", "waiting"), card("Coming activities", len(soon(is_("exchange", *OPEN))), "exchange")]
+        case "projects" | "audio":
+            kind = "project"
+            return [card("Active projects", len(is_(kind, "approved", "running")), kind), card("Recordings sent", sum(sounds.values())), card("Recordings to check", sounds.get("waiting", 0)), card("Accepted recordings", sounds.get("approved", 0)), card("Completed", len(is_(kind, "done")), kind, "done")]
+        case "compositions":
+            return [card("In progress", len(is_("work", "running")), "work", "running"), card("Drafts", len(is_("work", "draft", "returned")), "work", "draft"), card("Waiting for a decision", len(is_("work", "waiting")), "work", "waiting"), card("Accepted", len(is_("work", "approved", "done")), "work", "approved")]
+        case "concerts":
+            open_ = is_("plan", "draft", "approved", "running")
+            steps = [s for r in open_ for key in ("tech", "tasks") for s in r.data.get(key, [])]
+            return [card("Active production plans", len(open_), "plan"), card("Open tasks", sum(not s["done"] for s in steps)), card("Finished tasks", sum(s["done"] for s in steps)), card("Completed", len(is_("plan", "done")), "plan", "done")]
+        case "research":
+            return [card("Active projects", len(is_("study", "approved", "running")), "study", "running"), card("Finished studies", len(is_("study", "done")), "study", "done"), card("Waiting for a decision", len(is_("study", "waiting")), "study", "waiting"), card("Looking for people to work with", sum(r.data.get("open") == "Yes" for r in is_("study", "approved", "running")))]
+        case "languages":
+            ok = is_("text", *OPEN)
+            return [card("Accepted texts", len(ok), "text", "approved"), card("Waiting for a decision", len(is_("text", "waiting")), "text", "waiting"), card("Complete in four languages", sum(all(r.data.get(x) for x in ("en", "rw", "fr", "sw")) for r in ok)), card("On the website", sum(r.is_public for r in ok))]
+        case "strategy":
+            g = is_("goal", *OPEN)
+            p = [progress(kind_of("strategy", "goal"), r) or 0 for r in g]
+            return [card("Active goals", len(is_("goal", "approved", "running")), "goal", "running"), card("Completed", len(is_("goal", "done")), "goal", "done"), card("Average progress (%)", round(sum(p) / len(p)) if p else 0), card("Goals that are late", sum(bool(r.ends_at and r.ends_at < t and r.status != "done") for r in g)), card("Open risks", len(is_("risk", "draft", "approved", "running")), "risk")]
+        case "green":
+            ok = is_("action", *OPEN)
+            return [card("Active actions", len(is_("action", "approved", "running")), "action", "running"), card("Completed", len(is_("action", "done")), "action", "done"), card("Sheets of paper saved", total("sheets", ok)), card("Cars left at home", total("cars", ok)), card("Plastic bottles avoided", total("bottles", ok)), card("Trees planted", total("trees", ok))]
+        case "venues":
+            busy = {r.parent_id for r in is_("booking", "approved", "running") if r.starts_at and r.ends_at and r.starts_at <= t <= r.ends_at}
+            v = is_("venue", *OPEN)
+            return [card("Venues", len(v), "venue"), card("Free now", sum(r.id not in busy for r in v)), card("Coming bookings", len(soon(is_("booking", "approved", "running"))), "booking", "approved"), card("Requests to answer", len(is_("booking", "waiting")), "booking", "waiting"), card("Open repairs", len(is_("repair", "waiting", "approved", "running")), "repair")]
+        case _:
+            return [card("Support requests", len(is_("support")), "support"), card("Waiting for an answer", len(is_("support", "waiting")), "support", "waiting"), card("Ideas", len(is_("idea")), "idea"), card("Improvements made", len(is_("idea", "done")), "idea", "done")]
+
+
+def label_of(db: Session, r: Record) -> str:
+    return CENTRES[r.centre]["title"]
+
+
+@router.get("/centres/{centre}")
+def dashboard(centre: str, user: User = Depends(member), db: Session = Depends(get_db)):
+    c, rows = the_centre(centre), visible(db, centre, user)
+    who, titles, boss = names(db, {r.created_by for r in rows}), titles_of(db, rows), lead(user, centre)
+    ids = {r.id: r for r in rows}
+    # The names of people who asked for support stay out of the activity list.
+    N = m.RecordNote
+    log = [x for x in db.scalars(select(N).where(N.record_id.in_(ids)).order_by(N.created_at.desc()).limit(12)) if not kind_of(centre, ids[x.record_id].kind).get("secret")] if ids else []
+    by = names(db, {x.user_id for x in log})
+    events = db.execute(select(m.Event.id, m.Event.title, m.Event.starts_at).where(m.Event.starts_at >= now() - timedelta(days=30), m.Event.status.in_(["published", "private"])).order_by(m.Event.starts_at).limit(100)).all() if any(k.get("event") for k in c["kinds"].values()) else []
+    songs = db.execute(select(m.Song.id, m.Song.title).order_by(m.Song.title).limit(500)).all() if any(k.get("song") for k in c["kinds"].values()) else []
+    return {"code": centre, "title": c["title"], "about": c["about"], "public": c.get("public", ""), "map": c.get("map", False), "browse": c.get("browse", []), "lead": boss,
+            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
+            "status": STATUS, "numbers": numbers(db, centre, rows), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
+            "activity": [{"id": x.id, "record_id": x.record_id, "title": ids[x.record_id].title, "kind": x.kind, "text": x.text if x.kind == "status" else "", "by": by.get(x.user_id, ""), "at": x.created_at} for x in log],
+            "events": [{"id": i, "title": t, "starts_at": s} for i, t, s in events], "songs": [{"id": i, "title": t} for i, t in songs]}
+
+
+@router.get("/centres/{centre}/list.csv")
+def list_file(centre: str, request: Request, kind: str = "", user: User = Depends(member), db: Session = Depends(get_db)):
+    c = the_centre(centre)
+    kind = kind if kind in c["kinds"] else next(iter(c["kinds"]))
+    k = c["kinds"][kind]
+    rows = [r for r in visible(db, centre, user) if r.kind == kind]
+    who, titles = names(db, {r.created_by for r in rows}), titles_of(db, rows)
+
+    def text(v):
+        return "; ".join((("[x] " if i["done"] else "[ ] ") + i["label"]) if isinstance(i, dict) else " | ".join(i) for i in v) if isinstance(v, list) else v
+    body = []
+    for r in rows:
+        o = out(r, k, who, titles, user)
+        body.append([r.title, STATUS[r.status], o["progress"], r.starts_at, r.ends_at, o["parent"], o["event"], *(text(o["data"].get(x["key"], "")) for x in k["fields"]), o["by"], r.created_at])
+    audit(db, user, "centre.exported", "centre", centre, f"{k['many']} ({len(rows)})", request=request)
+    db.commit()
+    return csv_file(f"cims-{centre}-{kind}", ["Title", "Status", "Progress", "Start", "End", "Belongs to", "Activity", *(x["label"] for x in k["fields"]), "Made by", "Made on"], body)
+
+
+# ---------------------------------------------------------------- write
+class RecordIn(In):
+    kind: str = Field(max_length=20)
+    title: str = Field(min_length=2, max_length=200)
+    data: dict = Field(default_factory=dict)
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    parent_id: UUID | None = None
+    event_id: UUID | None = None
+    song_id: UUID | None = None
+    image_id: UUID | None = None
+    progress: int = Field(default=0, ge=0, le=100)
+    send: bool = False  # a member sends it to the leaders
+    version: int = 0
+
+
+def fill(db: Session, r: Record, k: dict, b: RecordIn, user: User) -> None:
+    boss = lead(user, r.centre)
+    if len(str(b.data)) > 120_000:
+        raise HTTPException(422, "This text is too long.")
+    r.data = clean(k, b.data, r.data or {}, boss, full=b.send or r.status not in ("draft", "returned"))
+    r.title = b.title
+    if b.starts_at and b.ends_at and b.ends_at < b.starts_at:
+        raise HTTPException(422, {"field": "ends_at", "message": "The end must be after the start."})
+    dated = k.get("dates") or k.get("times")
+    if k.get("times") and not (b.starts_at and b.ends_at and b.ends_at > b.starts_at):
+        raise HTTPException(422, {"field": "starts_at" if not b.starts_at else "ends_at", "message": "Write the start and the end."})
+    r.starts_at, r.ends_at = (b.starts_at, b.ends_at) if dated else (None, None)
+    if k.get("parent"):
+        p = db.get(Record, b.parent_id) if b.parent_id else None
+        if (b.parent_id and (not p or p.centre != r.centre or p.kind != k["parent"])) or (k.get("need_parent") and not p):
+            raise HTTPException(422, {"field": "parent_id", "message": "Choose from the list."})
+        r.parent_id = p.id if p else None
+    for flag, model, key in (("event", m.Event, "event_id"), ("song", m.Song, "song_id")):
+        if k.get(flag):
+            v = getattr(b, key)
+            if v and not db.get(model, v):
+                raise HTTPException(422, {"field": key, "message": "Choose from the list."})
+            setattr(r, key, v)
+    if b.image_id and b.image_id != r.image_id:
+        a = db.get(m.MediaAsset, b.image_id)
+        if not a or a.deleted_at or a.category in ("profile", "receipt", "applicant"):
+            raise HTTPException(422, {"field": "image_id", "message": "Choose a picture from the library."})
+    r.image_id = b.image_id
+    if boss and k.get("progress"):
+        r.progress = b.progress
+    if r.is_public and not public_ok(k, r):
+        r.is_public = False
+
+
+def public_ok(k: dict, r: Record) -> bool:
+    has_rights = any(x["key"] == "rights" for x in k["fields"])
+    return bool(k.get("public")) and r.status in OPEN and (not has_rights or r.data.get("rights") in FREE)
+
+
+def clash(db: Session, r: Record) -> Record | None:
+    """Another accepted booking of the same venue at the same time."""
+    if not (r.centre == "venues" and r.kind == "booking" and r.starts_at and r.ends_at):
+        return None
+    return db.scalar(select(Record).where(Record.centre == "venues", Record.kind == "booking", Record.parent_id == r.parent_id, Record.id != r.id, Record.status.in_(["approved", "running"]), Record.starts_at < r.ends_at, Record.ends_at > r.starts_at).limit(1))
+
+
+def tell(db: Session, r: Record, k: dict, user: User) -> None:
+    to = [u for u in users_with(db, CENTRES[r.centre]["need"]) if u.id != user.id]
+    notify(db, to, f"To decide: {k['one'] if k.get('secret') else r.title}", "", f"/dashboard/centre/{r.centre}?open={r.id}")
+
+
+def note(db: Session, r: Record, user: User | None, kind: str, text: str = "", before: dict | None = None) -> None:
+    db.add(m.RecordNote(record_id=r.id, user_id=user.id if user else None, kind=kind, text=text, before=before))
+
+
+STRAIGHT = {"support", "idea", "booking", "repair"}  # there is no draft: the request goes to the leaders at once
+
+
+@router.post("/centres/{centre}/records", status_code=201)
+def create(centre: str, body: RecordIn, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    the_centre(centre)
+    k, boss = kind_of(centre, body.kind), lead(user, centre)
+    if not k or not (boss or k["make"] == "member"):
+        raise HTTPException(403, "Your role does not allow this action.")
+    rate_limit(db, f"record:{user.id}", 60, 3600)
+    r = Record(centre=centre, kind=body.kind, created_by=user.id, data={}, status="draft")
+    if k.get("secret") or (body.kind in STRAIGHT and not boss):
+        body.send = True
+    fill(db, r, k, body, user)
+    if body.send:
+        r.status = "waiting"
+    elif boss and (k["make"] == "lead" or body.kind in STRAIGHT):
+        fill_all = clean(k, body.data, {}, True, full=True)
+        r.data, r.status = fill_all, "running" if body.kind in ("project", "plan", "goal") else "approved"
+    if r.status == "approved" and (c := clash(db, r)):
+        raise HTTPException(409, {"field": "starts_at", "message": f"This venue is already booked at that time: {c.title}."})
+    db.add(r)
+    db.flush()
+    note(db, r, user, "status", r.status)
+    if r.status == "waiting":
+        tell(db, r, k, user)
+    audit(db, user, "record.created", "record", r.id, f"{CENTRES[centre]['title']}: {'' if k.get('secret') else r.title}", request=request)
+    db.commit()
+    return detail(db, r, user)
+
+
+def detail(db: Session, r: Record, user: User) -> dict:
+    k, boss = kind_of(r.centre, r.kind), lead(user, r.centre)
+    N, P, F = m.RecordNote, m.RecordPerson, m.RecordFile
+    log = list(db.scalars(select(N).where(N.record_id == r.id).order_by(N.created_at.desc()).limit(100)))
+    people = list(db.scalars(select(P).where(P.record_id == r.id).order_by(P.created_at)))
+    inside = boss or r.created_by == user.id or any(p.user_id == user.id and p.status == "active" for p in people)
+    fs = [x for x in db.scalars(select(F).where(F.record_id == r.id).order_by(F.created_at.desc())) if boss or x.status == "approved" or x.created_by == user.id or (inside and not k.get("apply"))]
+    who = names(db, {r.created_by, r.decided_by, *(x.user_id for x in log), *(p.user_id for p in people), *(x.created_by for x in fs)})
+    d = out(r, k, who, titles_of(db, [r]), user)
+    kids = [x for x in visible(db, r.centre, user) if x.parent_id == r.id]
+    programme = [{"title": x.title, "status": x.status} for x in db.scalars(select(m.ProgrammeItem).where(m.ProgrammeItem.event_id == r.event_id).order_by(m.ProgrammeItem.position))] if k.get("programme") and r.event_id else []
+    c = clash(db, r) if r.status == "waiting" else None
+    return {**d, "definition": r.kind, "lead": boss, "can_edit": may_edit(db, r, user), "can_decide": boss and (r.created_by != user.id or k["make"] != "member" or is_head(user)), "can_publish": boss and bool(k.get("public")), "can_add_files": bool(k.get("files")) and inside,
+            "decided_by": who.get(r.decided_by, ""), "image": media_by_id(db, r.image_id), "clash": c.title if c else "", "programme": programme, "children": [out(x, kind_of(x.centre, x.kind), {}, {}, user) for x in kids],
+            "me": next((p.status for p in people if p.user_id == user.id), ""),
+            "people": [{"id": p.id, "user_id": p.user_id, "name": who.get(p.user_id) or p.name, "country": p.country, "role": p.role, "status": p.status} for p in people if p.status == "active" or boss],
+            "files": [{"id": x.id, "label": x.label, "voice": x.voice, "status": x.status, "review": x.review, "sound": x.sound, "name": x.file_name, "mime": x.file_mime, "size": x.file_size, "by": who.get(x.created_by, ""), "mine": x.created_by == user.id, "at": x.created_at} for x in fs],
+            "log": [{"id": x.id, "kind": x.kind, "text": x.text, "by": who.get(x.user_id, ""), "at": x.created_at, "before": x.before if inside else None} for x in log if inside or x.kind == "status"]}
+
+
+@router.get("/centres/{centre}/records/{rid}")
+def read(centre: str, rid: UUID, user: User = Depends(member), db: Session = Depends(get_db)):
+    return detail(db, find(db, centre, rid, user), user)
+
+
+@router.put("/centres/{centre}/records/{rid}")
+def change(centre: str, rid: UUID, body: RecordIn, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    r = find(db, centre, rid, user)
+    r = db.scalar(select(Record).where(Record.id == r.id).with_for_update().execution_options(populate_existing=True))
+    if not may_edit(db, r, user):
+        raise HTTPException(403, "Your role does not allow this action.")
+    if body.version and body.version != r.version:
+        raise HTTPException(409, "Somebody else changed this a moment ago. Close this window, look at the new version, and write your change again.")
+    k = kind_of(centre, r.kind)
+    before = {"title": r.title, "data": r.data, "version": r.version}
+    old_status = r.status
+    fill(db, r, k, body, user)
+    if body.send and r.status in ("draft", "returned"):
+        r.status = "waiting"
+        tell(db, r, k, user)
+    if r.status in ("approved", "running") and (c := clash(db, r)):
+        raise HTTPException(409, {"field": "starts_at", "message": f"This venue is already booked at that time: {c.title}."})
+    if r.data != before["data"] or r.title != before["title"]:
+        r.version += 1
+        note(db, r, user, "edit", f"{before['version']}", before)
+    if r.status != old_status:
+        note(db, r, user, "status", r.status)
+    audit(db, user, "record.updated", "record", r.id, "" if k.get("secret") else r.title, request=request)
+    db.commit()
+    return detail(db, r, user)
+
+
+class TickIn(In):
+    key: str
+    index: int = Field(ge=0, le=80)
+    label: str = Field(max_length=200)
+    done: bool
+
+
+@router.post("/centres/{centre}/records/{rid}/tick")
+def tick(centre: str, rid: UUID, body: TickIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    """One step of a checklist. Everybody who works on it may tick."""
+    r = find(db, centre, rid, user)
+    r = db.scalar(select(Record).where(Record.id == r.id).with_for_update().execution_options(populate_existing=True))
+    if not (may_edit(db, r, user) or works_on(db, r, user)):
+        raise HTTPException(403, "Your role does not allow this action.")
+    steps = [dict(x) for x in r.data.get(body.key, []) if isinstance(x, dict)]
+    if body.index >= len(steps) or steps[body.index]["label"] != body.label:
+        raise HTTPException(409, "This list was changed. Refresh the page.")
+    steps[body.index]["done"] = body.done
+    r.data = {**r.data, body.key: steps}
+    db.commit()
+    return detail(db, r, user)
+
+
+class StateIn(In):
+    status: str
+    note: str = Field(default="", max_length=1000)
+    is_public: bool | None = None
+
+
+@router.post("/centres/{centre}/records/{rid}/status")
+def state(centre: str, rid: UUID, body: StateIn, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    r = find(db, centre, rid, user)
+    r = db.scalar(select(Record).where(Record.id == r.id).with_for_update().execution_options(populate_existing=True))
+    k, boss, old = kind_of(centre, r.kind), lead(user, centre), r.status
+    if body.status not in STATUS:
+        raise HTTPException(422, "Choose from the list.")
+    if not boss:
+        if r.created_by != user.id or (old, body.status) not in {("draft", "waiting"), ("returned", "waiting"), ("waiting", "draft"), ("draft", "stopped"), ("waiting", "stopped"), ("returned", "stopped"), ("approved", "stopped")}:
+            raise HTTPException(403, "Your role does not allow this action.")
+    elif r.created_by == user.id and k["make"] == "member" and body.status in OPEN and old not in OPEN and not is_head(user):
+        raise HTTPException(403, "Another leader must decide about your own proposal.")
+    if body.status == "returned" and not body.note:
+        raise HTTPException(422, {"field": "note", "message": "Write a short reason. The other person will see it."})
+    if body.status in ("waiting", *OPEN):
+        r.data = clean(k, r.data, r.data, True, full=True)
+    r.status = body.status
+    if body.status in ("approved", "running") and (c := clash(db, r)):
+        raise HTTPException(409, f"This venue is already booked at that time: {c.title}.")
+    if body.is_public is not None and boss:
+        if body.is_public and not public_ok(k, r):
+            raise HTTPException(409, "It can be public only after it is accepted, and when the rights allow it.")
+        r.is_public = body.is_public
+    if r.status not in OPEN:
+        r.is_public = False
+    if boss and body.status != old:
+        r.decided_by = user.id
+        if body.status == "done" and k.get("progress"):
+            r.progress = 100
+    if body.status != old:
+        note(db, r, user, "status", r.status)
+        if body.status == "waiting":
+            tell(db, r, k, user)
+        elif r.created_by and r.created_by != user.id and (u := db.get(User, r.created_by)):
+            notify(db, [u], f"Answer of the leaders: {k['one'] if k.get('secret') else r.title}"[:160], body.note, f"/dashboard/centre/{centre}?open={r.id}")
+    if body.note:
+        note(db, r, user, "note", body.note)
+    audit(db, user, "record.status", "record", r.id, f"{'' if k.get('secret') else r.title}: {STATUS[r.status]}{', public' if r.is_public else ''}", before={"status": old}, after={"status": r.status}, request=request)
+    db.commit()
+    return detail(db, r, user)
+
+
+@router.delete("/centres/{centre}/records/{rid}")
+def remove(centre: str, rid: UUID, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    """Only something that was never accepted, or that was stopped. Everything else keeps its history."""
+    r = find(db, centre, rid, user)
+    if not (lead(user, centre) or r.created_by == user.id) or r.status not in ("draft", "stopped", "returned"):
+        raise HTTPException(409, "Stop it first. Then it can be deleted.")
+    if db.scalar(select(Record.id).where(Record.parent_id == r.id).limit(1)):
+        raise HTTPException(409, "Other entries belong to this one. It cannot be deleted.")
+    for x in db.scalars(select(m.RecordFile).where(m.RecordFile.record_id == r.id)):
+        files.discard(x.file_backend, x.file_key)
+    audit(db, user, "record.deleted", "record", r.id, "" if kind_of(centre, r.kind).get("secret") else r.title, request=request)
+    db.delete(r)
+    db.commit()
+    return {"ok": True}
+
+
+class NoteIn(In):
+    text: str = Field(min_length=1, max_length=3000)
+
+
+@router.post("/centres/{centre}/records/{rid}/notes")
+def comment(centre: str, rid: UUID, body: NoteIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    r = find(db, centre, rid, user)
+    if not (lead(user, centre) or r.created_by == user.id or works_on(db, r, user)):
+        raise HTTPException(403, "Only the people who work on it can write here.")
+    rate_limit(db, f"recordnote:{user.id}", 60, 3600)
+    note(db, r, user, "note", body.text)
+    db.commit()
+    return detail(db, r, user)
+
+
+# ---------------------------------------------------------------- people
+class PersonIn(In):
+    user_id: UUID | None = None
+    name: str = Field(default="", max_length=120)
+    country: str = Field(default="", max_length=80)
+    role: str = Field(default="", max_length=120)
+
+
+@router.get("/centres/{centre}/people")
+def choose(centre: str, user: User = Depends(member), db: Session = Depends(get_db)):
+    from ...services.notify import active_members
+    the_centre(centre)
+    return [{"id": u.id, "name": u.full_name, "section": u.section.name if u.section else ""} for u in sorted(active_members(db), key=lambda u: u.full_name)]
+
+
+@router.post("/centres/{centre}/records/{rid}/people")
+def add_person(centre: str, rid: UUID, body: PersonIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    """A leader adds somebody. A member adds only himself or herself: as a helper, or as an applicant."""
+    r = find(db, centre, rid, user)
+    k, boss = kind_of(centre, r.kind), lead(user, centre) or (r.created_by == user.id and kind_of(centre, r.kind).get("edit") == "people")
+    if not k.get("people"):
+        raise HTTPException(409, "This is not possible here.")
+    P, me = m.RecordPerson, body.user_id in (None, user.id) and not body.name
+    if not boss and not (me and (k.get("apply") or k.get("join")) and r.status in ("approved", "running")):
+        raise HTTPException(403, "Your role does not allow this action.")
+    uid = user.id if me else body.user_id
+    if uid and not db.get(User, uid):
+        raise HTTPException(422, {"field": "user_id", "message": "Choose a person from the list."})
+    if not uid and not body.name:
+        raise HTTPException(422, {"field": "name", "message": "Write the name."})
+    p = db.scalar(select(P).where(P.record_id == r.id, P.user_id == uid)) if uid else None
+    status = "active" if boss or k.get("join") else "asked"
+    if p:
+        if p.status == "declined" and not boss:
+            raise HTTPException(409, "A leader has already answered. Please speak with the leader.")
+        p.role, p.status = body.role or p.role, "active" if p.status == "active" else status
+    else:
+        db.add(P(record_id=r.id, user_id=uid, name="" if uid else body.name, country=body.country, role=body.role, status=status))
+    note(db, r, user, "person", names(db, [uid]).get(uid, body.name))
+    if status == "asked":
+        tell(db, r, k, user)
+    elif uid and uid != user.id:
+        notify(db, [db.get(User, uid)], f"You take part: {r.title}"[:160], body.role, f"/dashboard/centre/{centre}?open={r.id}")
+    db.commit()
+    return detail(db, r, user)
+
+
+class AnswerIn(In):
+    status: str = Field(pattern="^(active|declined|remove)$")
+
+
+@router.post("/centres/{centre}/records/{rid}/people/{pid}")
+def answer_person(centre: str, rid: UUID, pid: UUID, body: AnswerIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    r, p = find(db, centre, rid, user), db.get(m.RecordPerson, pid)
+    if not p or p.record_id != r.id:
+        raise HTTPException(404, "This entry was not found.")
+    if not lead(user, centre) and not (body.status == "remove" and p.user_id == user.id) and not (r.created_by == user.id and kind_of(centre, r.kind).get("edit") == "people"):
+        raise HTTPException(403, "Your role does not allow this action.")
+    if body.status == "remove":
+        db.delete(p)
+    else:
+        p.status = body.status
+        if p.user_id and p.user_id != user.id:
+            notify(db, [db.get(User, p.user_id)], f"Answer of the leaders: {r.title}"[:160], "", f"/dashboard/centre/{centre}?open={r.id}")
+    db.commit()
+    return detail(db, r, user)
+
+
+# ---------------------------------------------------------------- files and recordings
+def sniff(d: bytes):
+    return files.sniff_document(d) or sniff_sound(d) or (("audio/webm", "webm") if d[:4] == b"\x1aE\xdf\xa3" else None)
+
+
+class Sound(BaseModel):
+    """Measured by the browser. It helps a person to listen, it does not judge."""
+    seconds: float = Field(ge=0, le=7200)
+    peak: float = Field(ge=-120, le=6)
+    loud: float = Field(ge=-120, le=6)
+    floor: float = Field(ge=-120, le=6)
+    clipped: int = Field(ge=0, le=10**9)
+    wave: list[float] = Field(max_length=240)
+
+
+@router.post("/centres/{centre}/records/{rid}/files", status_code=201)
+def add_file(centre: str, rid: UUID, file: UploadFile = File(), label: str = Form("", max_length=160), voice: str = Form("", pattern="^(|Soprano|Alto|Tenor|Bass|All)$"), sound: str = Form("", max_length=6000), user: User = Depends(member), db: Session = Depends(get_db)):
+    r = find(db, centre, rid, user)
+    k, boss = kind_of(centre, r.kind), lead(user, centre)
+    if not k.get("files") or not (boss or r.created_by == user.id or works_on(db, r, user)):
+        raise HTTPException(403, "Only the people who work on it can add files.")
+    rate_limit(db, f"recordfile:{user.id}", 40, 3600)
+    measured = None
+    if sound:
+        try:
+            measured = Sound.model_validate_json(sound).model_dump()
+        except ValidationError:
+            measured = None
+    saved = files.store(file, "centres", sniff, "Upload a PDF, a picture, an Office file or a recording (MP3, M4A, OGG, WAV or WebM).")
+    x = m.RecordFile(record_id=r.id, label=label.strip() or saved["file_name"], voice=voice, sound=measured if saved["file_mime"].startswith("audio/") else None, status="approved" if boss and not saved["file_mime"].startswith("audio/") else "waiting", created_by=user.id, **saved)
+    db.add(x)
+    note(db, r, user, "file", x.label)
+    if x.status == "waiting" and not boss:
+        tell(db, r, k, user)
+    db.commit()
+    return detail(db, r, user)
+
+
+def a_file(db: Session, r: Record, fid: UUID) -> m.RecordFile:
+    x = db.get(m.RecordFile, fid)
+    if not x or x.record_id != r.id:
+        raise HTTPException(404, "There is no file here.")
+    return x
+
+
+@router.get("/centres/{centre}/records/{rid}/files/{fid}")
+def open_file(centre: str, rid: UUID, fid: UUID, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    r = find(db, centre, rid, user)
+    a_file(db, r, fid)
+    if str(fid) not in {str(x["id"]) for x in detail(db, r, user)["files"]}:
+        raise HTTPException(404, "There is no file here.")
+    return files.send_file(a_file(db, r, fid), request)
+
+
+class ReviewIn(In):
+    status: str = Field(pattern="^(approved|again|waiting)$")
+    review: str = Field(default="", max_length=500)
+
+
+@router.post("/centres/{centre}/records/{rid}/files/{fid}")
+def review_file(centre: str, rid: UUID, fid: UUID, body: ReviewIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    r = find(db, centre, rid, user)
+    x = a_file(db, r, fid)
+    if not lead(user, centre):
+        raise HTTPException(403, "Your role does not allow this action.")
+    x.status, x.review = body.status, body.review
+    if x.created_by and x.created_by != user.id:
+        notify(db, [db.get(User, x.created_by)], f"Your file was checked: {x.label}"[:160], body.review, f"/dashboard/centre/{centre}?open={r.id}")
+    db.commit()
+    return detail(db, r, user)
+
+
+@router.delete("/centres/{centre}/records/{rid}/files/{fid}")
+def drop_file(centre: str, rid: UUID, fid: UUID, user: User = Depends(member), db: Session = Depends(get_db)):
+    r = find(db, centre, rid, user)
+    x = a_file(db, r, fid)
+    if not (lead(user, centre) or (x.created_by == user.id and x.status != "approved")):
+        raise HTTPException(403, "Your role does not allow this action.")
+    db.delete(x)
+    db.commit()
+    files.discard(x.file_backend, x.file_key)
+    return detail(db, r, user)
+
+
+# ---------------------------------------------------------------- the website
+def public_out(db: Session, r: Record, titles: dict) -> dict:
+    k = kind_of(r.centre, r.kind)
+    d = out(r, k, {}, titles)
+    inner = ("steps", "guide", "needs", "verified", "translator") if r.kind != "project" else ("steps",)
+    return {**{x: d[x] for x in ("id", "kind", "title", "status", "starts_at", "ends_at", "parent", "event", "song")}, "data": {a: b for a, b in d["data"].items() if a not in inner}, "image": media_by_id(db, r.image_id)}
+
+
+@router.get("/site/centres/{centre}")
+def site_list(centre: str, db: Session = Depends(get_db)):
+    c = the_centre(centre)
+    if not c.get("public"):
+        raise HTTPException(404, "This page does not exist.")
+    rows = [r for r in db.scalars(select(Record).where(Record.centre == centre, Record.is_public, Record.status.in_(OPEN)).order_by(Record.starts_at.desc().nulls_last(), Record.title).limit(300)) if public_ok(kind_of(centre, r.kind), r)]
+    titles = titles_of(db, rows)
+    form = next(({"kind": code, "title": k["form"], "fields": k["fields"]} for code, k in c["kinds"].items() if k["make"] == "guest"), None)
+    return {"title": c["title"], "about": c["about"], "map": c.get("map", False), "browse": c.get("browse", []), "form": form, "fields": {code: [x for x in k["fields"] if not x["private"]] for code, k in c["kinds"].items() if k.get("public")}, "items": [public_out(db, r, titles) for r in rows]}
+
+
+class GuestIn(In):
+    title: str = Field(min_length=2, max_length=200)
+    data: dict
+    website_url: str = Field(default="", max_length=200)  # a trap: people do not see this field
+
+
+@router.post("/site/centres/{centre}/ask", status_code=201)
+def guest(centre: str, body: GuestIn, request: Request, db: Session = Depends(get_db)):
+    c = the_centre(centre)
+    code, k = next(((a, b) for a, b in c["kinds"].items() if b["make"] == "guest"), (None, None))
+    if not k:
+        raise HTTPException(404, "This page does not exist.")
+    rate_limit(db, f"ask:{client_ip(request)}", 5, 3600)
+    if body.website_url:
+        return {"ok": True}
+    data = clean(k, body.data, {}, False, full=True)
+    try:
+        TypeAdapter(EmailStr).validate_python(data.get("email", ""))
+    except ValidationError:
+        raise HTTPException(422, {"field": "email", "message": "Enter a valid email address."})
+    r = Record(centre=centre, kind=code, title=body.title, data=data, status="waiting")
+    db.add(r)
+    db.flush()
+    note(db, r, None, "status", "waiting")
+    notify(db, users_with(db, c["need"]), f"To decide: {r.title}"[:160], "", f"/dashboard/centre/{centre}?open={r.id}")
+    db.commit()
+    return {"ok": True}

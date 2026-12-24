@@ -49,9 +49,15 @@ function Person({ onOut }: { onOut: () => void }) { const tx = useTx(); const { 
       <DropdownMenuSeparator /><DropdownMenuItem onSelect={onOut}><LogOut size={17} aria-hidden />{tx('Sign out')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
 }
 
+/** The President asked for the details of every member. The form comes first; the dashboard opens right after it. */
+function InfoFirst() { const tx = useTx(); const due = useUser().user.info_due!;
+  return <main className="grid min-h-dvh place-items-center bg-navy p-4"><div className="w-full max-w-lg rounded-2xl border-t-4 border-gold bg-card p-7"><h1 className="text-3xl">{due.title}</h1><p className="mb-6 mt-3 text-muted">{tx('The leaders ask every member to complete the own details and a photo. It takes five minutes. Then your dashboard opens.')}</p><div className="flex flex-wrap gap-3"><Link href={`/info/${due.token}`} className="btn-gold">{tx('Open the form')}</Link><button className="btn-soft" onClick={async () => { await api('/auth/logout', 'POST'); location.assign('/'); }}>{tx('Sign out')}</button></div></div></main>;
+}
+const First = ({ children }: { children: ReactNode }) => { const { user } = useUser(); return user.info_due?.must ? <InfoFirst /> : children; };
+
 function Frame({ children }: { children: ReactNode }) { const tx = useTx();
   const path = usePathname(); const router = useRouter(); const { site } = useSite(); const { look, set, adopt } = useLook(); const small = look.sidebar === 'closed';
-  const [open, setOpen] = useState(false); const [unread, setUnread] = useState(0); const ref = useRef<HTMLDialogElement>(null);
+  const { user } = useUser(); const [open, setOpen] = useState(false); const [unread, setUnread] = useState(0); const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { api('/notifications').then((d) => setUnread(d.unread)).catch(() => {}); }, [path]);
   useEffect(() => { const d = ref.current!; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
   const out = async () => { try { await forgetPhone(); await api('/auth/logout', 'POST'); } finally { adopt(null, false); location.assign('/'); } };
@@ -71,8 +77,9 @@ function Frame({ children }: { children: ReactNode }) { const tx = useTx();
           <Person onOut={out} /></div>
       </header>
       {site.maintenance && <p className="no-print bg-gold px-4 py-2 text-center text-[.9375rem] font-semibold text-navy">{tx('Maintenance is on. Only the Admin can use CIMS now.')} <Link href="/dashboard/admin/system" className="underline underline-offset-4">{tx('System settings')}</Link></p>}
+      {user.info_due && !user.info_due.must && <p className="no-print border-b border-gold bg-gold/20 px-4 py-2.5 text-center text-[.9375rem] font-semibold">{user.info_due.title}. <Link href={`/info/${user.info_due.token}`} className="link">{tx('Open the form')}</Link></p>}
       <main id="content" className="mx-auto min-h-[calc(100dvh-9rem)] max-w-6xl px-4 py-6 sm:px-8 print:max-w-none print:p-0"><Trail />{children}</main>
       <footer className="no-print border-t border-line px-4 py-5 text-sm text-muted sm:px-8"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2"><p>CIMS, {site.identity.name}</p><p className="font-serif italic">{site.identity.motto}</p><ul className="flex flex-wrap gap-x-5"><li><Link href="/dashboard/help" className="inline-block py-1 hover:text-link hover:underline">{tx('Help')}</Link></li><li><Link href="/privacy" className="inline-block py-1 hover:text-link hover:underline">{tx('Privacy')}</Link></li><li><Link href="/contact" className="inline-block py-1 hover:text-link hover:underline">{tx('Contact us')}</Link></li></ul></div></footer>
     </div></div></TooltipProvider>;
 }
-export function Shell({ children }: { children: ReactNode }) { return <SessionGate passwordScreen={<FirstPassword />}><Frame>{children}</Frame></SessionGate>; }
+export function Shell({ children }: { children: ReactNode }) { return <SessionGate passwordScreen={<FirstPassword />}><First><Frame>{children}</Frame></First></SessionGate>; }

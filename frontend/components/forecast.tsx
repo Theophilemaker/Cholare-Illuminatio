@@ -1,0 +1,20 @@
+'use client';
+import dynamic from 'next/dynamic';
+import { CircleAlert, CircleCheck, Info, Printer } from 'lucide-react';
+import { when } from '@/lib/format';
+import { Bar } from './motion';
+import { Title, useData, Wait } from './session';
+import { Empty, useSite, useTx } from './ui';
+
+const Lines = dynamic(() => import('./forecast-charts'), { ssr: false, loading: () => <div className="h-80" /> });
+export function Forecast() {
+  const tx = useTx(); const tz = useSite().site.timezone; const { data: d, error } = useData<any>('/forecast'); if (!d) return <Wait error={error} />; const I = { good: CircleCheck, warn: CircleAlert, info: Info } as const; const C = { good: 'text-good', warn: 'text-warn', info: 'text-info' } as const; const now = d.series.at(-1); const top = Math.max(1, ...d.voices.map((v: any) => v.people));
+  const cards: [string, string | number][] = [['Active members', d.members], ['New members this month', now.joined], ['Estimated attendance, next month', d.guess ? `${d.guess.value}%` : '–'], ['Activities at the same time', d.clashes.length]];
+  return <><Title sub="What the last months say about the next ones. These are estimates. The leaders decide." action={<button className="btn-soft no-print" onClick={() => window.print()}><Printer size={17} aria-hidden />{tx('Print or save as PDF')}</button>}>Predictive Choir Planning Centre</Title>
+    <ul className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">{cards.map(([l, v]) => <li key={l} className="card p-4"><span className="block font-serif text-3xl font-semibold tabular-nums text-heading">{v}</span><span className="text-sm text-muted">{tx(l)}</span></li>)}</ul>
+    <section className="mb-7"><h2 className="mb-3 text-xl">{tx('What to think about')}</h2><ul className="card divide-y divide-line">{d.ideas.map((f: any, i: number) => { const X = I[f.level as 'good']; const a = f.args.map((s: string) => tx(s)); return <li key={i} className="flex gap-4 p-4"><X size={24} className={`mt-0.5 shrink-0 ${C[f.level as 'good']}`} aria-hidden /><div><p className="font-semibold">{tx(f.text, ...a)}</p><p className="mt-0.5 text-[.9375rem] text-muted">{tx('Why')}: {tx(f.why, ...a)}</p></div></li>; })}</ul></section>
+    <Lines series={d.series} guess={d.guess} />
+    <div className="mt-6 grid items-start gap-6 lg:grid-cols-2"><section className="card p-5"><h2 className="text-xl">{tx('Singers and attendance by voice')}</h2><p className="text-sm text-muted">{tx('Attendance of the last 90 days')}</p><ul className="mt-4 space-y-4">{d.voices.map((v: any) => <li key={v.name}><div className="mb-1 flex justify-between gap-3"><span className="font-medium">{tx(v.name)}</span><span className="text-sm text-muted">{tx('{0} singers', v.people)}, {v.attendance === null ? tx('no attendance yet') : `${v.attendance}%`}</span></div><Bar value={Math.round((v.people / top) * 100)} label={tx(v.name)} /></li>)}</ul></section>
+      <section className="card p-5"><h2 className="text-xl">{tx('Are the songs ready?')}</h2>{d.ready.length ? <ul className="mt-3 space-y-4">{d.ready.map((r: any) => <li key={r.id}><div className="mb-1 flex flex-wrap justify-between gap-x-3"><span className="font-medium">{r.title}</span><span className="text-sm text-muted">{when(r.at, tz, 'daymonth')}</span></div><Bar value={Math.round((r.ready / r.songs) * 100)} className="bg-good" label={r.title} /><p className="mt-1 text-sm text-muted">{tx('{0} of {1} songs ready, {2} rehearsals before it', r.ready, r.songs, r.rehearsals)}</p></li>)}</ul> : <div className="mt-3"><Empty>{tx('No programme with songs in the next 60 days.')}</Empty></div>}</section>
+      {d.clashes.length > 0 && <section className="card p-5 lg:col-span-2"><h2 className="text-xl">{tx('Activities at the same time')}</h2><ul className="mt-2 divide-y divide-line">{d.clashes.map((c: any, i: number) => <li key={i} className="flex flex-wrap justify-between gap-3 py-2.5"><span><strong>{c.a}</strong> + <strong>{c.b}</strong></span><span className="text-muted">{when(c.at, tz)}</span></li>)}</ul></section>}</div></>;
+}

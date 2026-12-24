@@ -123,6 +123,10 @@ a.foot-link { display: inline-block; }
 
 .site-foot { overflow-x: clip; }
 
+.map-ring { transform-box: fill-box; transform-origin: center; animation: ring 2.8s ease-out infinite; } @keyframes ring { from { scale: .5; } to { scale: 1.25; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .map-ring { animation: none; } } [data-motion=reduced] .map-ring { animation: none; }
+.twin:hover circle { filter: brightness(1.3); } .twin:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+
 /* The running notice. */
 .notice-run { animation: notice var(--time) linear infinite; }
 .notice[data-run='false'] .notice-run, .notice:hover .notice-run, .notice:focus-within:has(a:focus-visible) .notice-run { animation-play-state: paused; }

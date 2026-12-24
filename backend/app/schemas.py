@@ -328,6 +328,8 @@ class NewsIn(In):
     image_id: UUID | None = None
     is_published: bool = False
     published_on: date | None = None
+    link_url: Network = ""
+    link_label: S(60) = ""
     expires_on: date | None = None
 
     @field_validator("slug")

@@ -24,8 +24,16 @@ from .images import FORMATS
 from .storage import get_storage
 
 SKIP = {"login_sessions", "one_time_tokens", "rate_limits", "stored_files", "server_secrets", "push_subscriptions", "oauth_identities", "document_texts", "care_requests", "care_notes", "care_views", "poll_voters",
-        "election_voters", "election_ballots", "election_posts", "event_ratings", "security_events", "voice_recordings", "score_notes", "mentor_sessions", "backup_files"}
+        "election_voters", "election_ballots", "election_posts", "event_ratings", "security_events", "voice_recordings", "score_notes", "mentor_sessions", "backup_files", "info_answers"}
 hidden = lambda c: c.endswith(("_enc", "_hash", "_token", "_key")) or c.startswith("totp") or "password" in c or c == "card_code"  # noqa: E731
+
+
+def private(t) -> list:
+    """Requests for support stay out of the copy."""
+    r = m.Record.__table__
+    if t.name == "records":
+        return [t.c.centre != "inclusion"]
+    return [t.c.record_id.in_(select(r.c.id).where(r.c.centre != "inclusion"))] if t.name.startswith("record_") else []
 
 
 def make_zip(db: Session, version: str) -> tuple[bytes, int]:
@@ -34,7 +42,7 @@ def make_zip(db: Session, version: str) -> tuple[bytes, int]:
         for t in Base.metadata.sorted_tables:
             if t.name in SKIP:
                 continue
-            rows = [dict(r._mapping) for r in db.execute(select(*[c for c in t.columns if not hidden(c.name) and not isinstance(c.type, LargeBinary)]))]
+            rows = [dict(r._mapping) for r in db.execute(select(*[c for c in t.columns if not hidden(c.name) and not isinstance(c.type, LargeBinary)]).where(*private(t)))]
             counts[t.name] = len(rows)
             z.writestr(f"{t.name}.json", json.dumps(jsonable_encoder(rows, custom_encoder={Decimal: str}), ensure_ascii=False, indent=1))
         z.writestr("contents.json", json.dumps(counts))

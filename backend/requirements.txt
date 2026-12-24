@@ -17,3 +17,4 @@ boto3==1.45.7
 segno==1.6.6
 tzdata==2026.6
 pypdf==7.4.2
+reportlab==5.2.0

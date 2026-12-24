@@ -128,8 +128,22 @@
 | Mentors choose topics, skills and places; good matches with reasons | 16 | Tested | Mentors fill in their alumni details |
 | Running notice bar, round social media icons, changing pictures on the homepage, sign-in and registration pages | 16.1 | Tested | |
 | Name and portfolio of the developer in the footer; the download message shows only after a click | 16.2 | Tested | |
+| Member information: one link for everybody, photo needed, reminder, QR code, WhatsApp, announcement on the website; answers without an account wait for a leader | 17 | Tested | |
+| Complete list of the members with photos as PDF (cards or short list) and Excel, also one voice, one family or one person | 17 | Tested | |
+| Plans for a day, a week or a month in four languages, as PDF, Excel and CSV | 17 | Tested. AI words with a stand-in for the service | A free Gemini or Groq key for the AI words |
+| Button in news and announcements, for own forms and for Google Forms | 17 | Tested | |
+| Development passport with timeline and PDF | 17 | Tested | |
+| Forecast of attendance, voices, songs and clashes, with the reason for each hint | 17 | Tested. It is simple arithmetic, not AI | Attendance of four complete months |
+| The choir as a map: leaders, voices, mixed families, committees | 17 | Tested | |
+| Heritage archive, international network with world map, research, performance languages, global choir; accepted entries can go on the website | 17 | Tested | Real entries, permission for each work |
+| Compositions with versions, audio production with measurement in the browser, concert production | 17 | Tested with test sounds, not with a real microphone | Files up to 4 MB; private storage |
+| Goals and risks, green choir, venues and bookings without double use, inclusive participation | 17 | Tested | |
 
 ## Not in this version
+
+- Virtual rehearsal room, work without internet with later sending, AI agents with approval, and the centre for connections with other systems. They are planned for version 18.
+- Several people who type in the same text at the same moment. CIMS keeps every version and warns before one change overwrites another.
+- Automatic mixing or repairing of recordings.
 
 - Judging breath, colour of the voice, words or feeling. Vocal training measures the pitch and the start of single notes.
 - Bringing records back with one button. The steps use Neon, so nothing is overwritten by mistake. Missing pictures and files can come back with one button.

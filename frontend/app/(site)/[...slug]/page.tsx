@@ -131,7 +131,7 @@ export default async function CmsPage({ params, searchParams }: Props) { const t
     <p className="flex items-center gap-2.5 text-lg font-semibold"><CalendarDays className="text-warn" aria-hidden />{when(e.starts_at, tz, 'full', tx.lang)}{e.ends_at && tx(' to {0}', when(e.ends_at, tz, 'time'))}</p>
     {e.venue && <p className="mt-2 flex items-center gap-2.5 text-lg"><MapPin className="text-warn" aria-hidden />{e.venue}</p>}{e.description && <div className="mt-6"><Text>{e.description}</Text></div>}</div>
     {e.registration_open && e.status === 'published' && new Date(e.starts_at) > new Date() && <div className="card p-6"><h2 className="mb-4 text-2xl">{tx('Reserve your place')}</h2><EventForm id={e.id} /></div>}</div></>;
-  if (n) return <><Banner title={n.title} subtitle={day(n.published_on ?? n.created_at, tx.lang)} /><article className="wrap py-12">{n.image && <Pic media={n.image} className="mb-8 max-h-[520px] w-full max-w-4xl rounded-xl object-cover" />}<Text>{n.body || n.summary}</Text></article></>;
+  if (n) return <><Banner title={n.title} subtitle={day(n.published_on ?? n.created_at, tx.lang)} /><article className="wrap py-12">{n.image && <Pic media={n.image} className="mb-8 max-h-[520px] w-full max-w-4xl rounded-xl object-cover" />}<Text>{n.body || n.summary}</Text>{n.link_url && <p className="mt-8"><a href={n.link_url} className="btn-gold" {...(n.link_url.startsWith('/') ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>{n.link_label ? tx(n.link_label) : tx('Open the form')}</a></p>}</article></>;
   if (!page) notFound();
   const t = translate(asLang((await cookies()).get('cims_lang')?.value));
   const section = NAV.find((x) => x.children?.some((c) => c.href === '/' + page.slug));

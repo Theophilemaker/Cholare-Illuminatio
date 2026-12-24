@@ -1,0 +1,81 @@
+"""The centres of version 17. One description for each kind of work: its fields, who leads it and who may see it.
+The screens and the checks both read this file, so a new field needs only one line here."""
+
+T, A, N, D, U = "text", "area", "number", "date", "url"
+
+
+def f(key, label, type=T, *options, hint="", req=False, half=None, cols=(), private=False):
+    return {"key": key, "label": label, "type": type, "options": list(options), "hint": hint, "required": req, "cols": list(cols),
+            "half": type in (T, N, D, U, "select", "country") if half is None else half, "private": private}
+
+
+RIGHTS = ("Not checked", "Free to share", "Permission given", "Only inside the choir")
+LANGS = ("Kinyarwanda", "English", "French", "Kiswahili", "Latin", "Lingala", "Luganda", "Other")
+VOICES = ("Soprano", "Alto", "Tenor", "Bass")
+
+# make: who may start one. member = every member (a leader decides), lead = only leaders of the centre, guest = also visitors of the website
+# see: who reads it when it is accepted. member | lead | own (only the person and the leaders of the centre)
+CENTRES: dict[str, dict] = {
+    "heritage": {"title": "African Sacred Music Heritage Centre", "about": "Songs, stories and documents of African sacred music, with their origin and their rights.", "need": "history.manage", "public": "/heritage", "browse": ["country", "tradition", "language", "composer"],
+        "kinds": {"item": {"one": "Archive item", "many": "Archive items", "add": "Add to the archive", "make": "member", "see": "member", "public": True, "files": "Recordings, sheet music and documents", "fields": [
+            f("type", "Type", "select", "Song", "Recording", "Photograph", "Interview", "Document", "Story", "Research", req=True), f("country", "Country of origin", "country", req=True), f("language", "Language", "select", *LANGS), f("tradition", "Musical tradition", hint="For example: Catholic liturgy, Gregorian, drums and dance"),
+            f("composer", "Composer or traditional attribution"), f("arranger", "Arranger"), f("period", "Date or period, when known"), f("background", "Historical and cultural background", A), f("youtube", "Video or recording (YouTube link)", U),
+            f("rights", "Copyright and permission", "select", *RIGHTS, req=True, hint="It can be public only when it is free to share or when the permission was given."), f("source", "Source", hint="Where do these facts come from?", req=True), f("verified", "Checked by", hint="Who confirmed the facts?")]}}},
+    "network": {"title": "International Choir Network", "about": "Choirs and music organisations that work with us.", "need": "outreach.manage", "public": "/network", "map": True,
+        "kinds": {"partner": {"one": "Partner choir", "many": "Partner choirs", "add": "Add a partner choir", "make": "lead", "see": "member", "public": True, "files": "Agreements and documents", "fields": [
+                f("country", "Country", "country", req=True), f("city", "City"), f("tradition", "Musical tradition"), f("website", "Website", U), f("about", "Description", A), f("verified", "How was this choir checked?", hint="For example: a call with the director, or the official website", req=True), f("since", "Partner since", D),
+                f("contact", "Contact person", private=True), f("email", "Email", private=True), f("phone", "Phone", private=True)]},
+            "exchange": {"one": "International activity", "many": "International activities", "add": "Plan an activity", "make": "lead", "see": "member", "public": True, "dates": True, "people": "Participants", "parent": "partner", "fields": [
+                f("type", "Type", "select", "Joint performance", "Cultural exchange", "Workshop", "Meeting", "Other"), f("country", "Country", "country"), f("place", "Place"), f("about", "Description", A), f("result", "Result", A)]},
+            "request": {"one": "Collaboration request", "many": "Collaboration requests", "add": "Write down a request", "make": "guest", "see": "lead", "form": "Ask to work with our choir", "fields": [
+                f("country", "Country", "country", req=True), f("city", "City"), f("person", "Your name", req=True), f("email", "Email", req=True), f("website", "Website", U), f("message", "What would you like to do together?", A, req=True)]}}},
+    "projects": {"title": "Global Virtual Choir Studio", "about": "One song, many countries. Each singer sends a recording of the own part.", "need": "music.manage", "public": "/global-choir",
+        "kinds": {"project": {"one": "Project", "many": "Projects", "add": "New project", "make": "lead", "see": "member", "public": True, "dates": True, "song": True, "people": "Singers", "apply": True, "files": "Recordings", "audio": True, "voices": True, "fields": [
+            f("about", "Description", A, req=True), f("needs", "What a singer needs", A, hint="For example: voice, headphones, a quiet room"), f("guide", "Guide recording (link)", U), f("tempo", "Tempo (beats in a minute)", N), f("deadline", "Send recordings until", D),
+            f("steps", "Steps of the production", "check", hint="For example: choose the singers, check recordings, mix, approval"), f("final", "Finished performance (YouTube link)", U)]}}},
+    "compositions": {"title": "Music Composition & Arrangement Studio", "about": "Write and arrange songs together. Every version is kept.", "need": "music.manage",
+        "kinds": {"work": {"one": "Composition", "many": "Compositions and arrangements", "add": "New composition", "make": "member", "see": "member", "people": "Contributors", "edit": "people", "files": "Sheet music and recordings", "audio": True, "voices": True, "fields": [
+            f("type", "Type", "select", "Composition", "Arrangement", req=True), f("composer", "Composer"), f("arranger", "Arranger"), f("language", "Language", "select", *LANGS), f("key", "Key", hint="For example: G major"), f("tempo", "Tempo (beats in a minute)", N),
+            f("about", "Idea and meaning", A), f("words", "Words of the song", A), *(f(v.lower(), v, A, hint="Notes for this voice, in letters or do-re-mi") for v in VOICES), f("rights", "Ownership and copyright", "select", *RIGHTS), f("credits", "Who did what", A)]}}},
+    "audio": {"title": "Illuminatio Audio Production Studio", "about": "From the first recording to the approved song. CIMS measures each file, and people decide.", "need": "music.manage",
+        "kinds": {"project": {"one": "Audio project", "many": "Audio projects", "add": "New audio project", "make": "lead", "see": "member", "dates": True, "song": True, "people": "Contributors", "files": "Recordings", "audio": True, "voices": True, "fields": [
+            f("lead", "Supervisor"), f("about", "Description", A), f("place", "Where do we record?"), f("tasks", "Production tasks", "check", hint="For example: record, choose, cut, mix, listen together, approve"), f("mix", "Notes for the mix", A), f("final", "Finished song (link)", U)]}}},
+    "concerts": {"title": "Live Concert Production Centre", "about": "Stage, sound, people and tasks for each performance.", "need": "events.manage",
+        "kinds": {"plan": {"one": "Production plan", "many": "Production plans", "add": "Plan a concert", "make": "lead", "see": "member", "event": True, "people": "Production team", "files": "Documents", "programme": True, "fields": [
+            f("about", "Overview", A), f("order", "Running order", "rows", cols=("Time", "Song or part", "Who", "Minutes")), f("sound", "Microphones and sound", "rows", cols=("Microphone", "Who", "Place on stage", "Notes")), f("stage", "Stage and voices", A, hint="Where does each voice stand? Who enters first?"),
+            f("tech", "Technical checklist", "check", hint="For example: sound check, light, piano, water, screens"), f("tasks", "Tasks of the team", "check"), f("news", "Important announcements", A), f("review", "What went well, and what do we improve?", A)]}}},
+    "research": {"title": "Music Research & Innovation Centre", "about": "Studies about singing, sacred music and new ideas for the choir.", "need": "documents.manage", "public": "/research", "browse": ["category"],
+        "kinds": {"study": {"one": "Research project", "many": "Research projects", "add": "Send a proposal", "make": "member", "see": "member", "public": True, "dates": True, "people": "Researchers", "files": "Research documents", "fields": [
+            f("category", "Category", "select", "Music education", "Choir performance", "African sacred music", "Voice", "Music technology", "Other", req=True), f("about", "Abstract", A, req=True), f("aims", "Objectives", A), f("method", "Methodology", A), f("findings", "Findings", A), f("open", "Do you look for people to work with?", "select", "No", "Yes"), f("refs", "References and thanks", A)]}}},
+    "languages": {"title": "Multilingual Performance Centre", "about": "Programmes and meanings of songs in the language of the listener. A person checks every translation.", "need": "translations.manage", "public": "/performance",
+        "kinds": {"text": {"one": "Performance text", "many": "Performance texts", "add": "New text", "make": "member", "see": "member", "public": True, "event": True, "song": True, "fields": [
+            f("type", "Type", "select", "Programme", "Meaning of a song", "Caption", "Introduction", req=True), f("source", "Language of the original", "select", "English", "Kinyarwanda", "French", "Kiswahili", "Latin"), f("en", "English", A), f("rw", "Kinyarwanda", A), f("fr", "French", A), f("sw", "Kiswahili", A),
+            f("context", "Culture and language: what should a translator know?", A), f("translator", "Translator"), f("rights", "Copyright and permission", "select", *RIGHTS, hint="Words of a song are public only with permission.")]}}},
+    "strategy": {"title": "Illuminatio Strategic Sustainability Centre", "about": "Where the choir goes in one year and in five years.", "need": "reports.annual",
+        "kinds": {"goal": {"one": "Goal", "many": "Goals", "add": "New goal", "make": "lead", "see": "member", "dates": True, "progress": True, "people": "Responsible people", "files": "Documents", "roadmap": True, "fields": [
+                f("area", "Area", "select", "Members and community", "Musical excellence", "Leadership", "Financial sustainability", "Digital work", "International partners", "Cultural heritage", "Youth and alumni", req=True), f("plan", "Plan", "select", "One year", "Five years"), f("about", "What do we want to reach?", A, req=True),
+                f("measure", "How do we measure it?"), f("target", "Target"), f("now", "Today"), f("steps", "Steps", "check")]},
+            "risk": {"one": "Risk", "many": "Risks", "add": "Write down a risk", "make": "lead", "see": "lead", "parent": "goal", "fields": [
+                f("chance", "How likely?", "select", "Low", "Medium", "High", req=True), f("harm", "How serious?", "select", "Low", "Medium", "High", req=True), f("about", "What can happen?", A), f("answer", "What do we do about it?", A)]}}},
+    "green": {"title": "Green Choir & Sustainable Events Centre", "about": "Less paper, less waste and shared transport.", "need": "social.manage",
+        "kinds": {"action": {"one": "Green action", "many": "Green actions", "add": "Propose an action", "make": "member", "see": "member", "dates": True, "event": True, "progress": True, "people": "Helpers", "join": True, "files": "Pictures and documents", "fields": [
+            f("type", "Type", "select", "Paperless event", "Shared transport", "Less waste", "Reusable materials", "Awareness", "Planting trees", "Other", req=True), f("about", "Description", A), f("check", "Checklist for a green event", "check"),
+            f("sheets", "Sheets of paper saved", N), f("cars", "Cars left at home", N), f("bottles", "Plastic bottles avoided", N), f("trees", "Trees planted", N), f("how", "How were the numbers counted?", hint="For example: 120 programmes on the phone, 2 sheets each", half=False)]}}},
+    "venues": {"title": "Smart Venue & Facility Management", "about": "Rooms and halls: who uses them, when, and what must be repaired.", "need": "events.manage",
+        "kinds": {"venue": {"one": "Venue", "many": "Venues", "add": "Add a venue", "make": "lead", "see": "member", "files": "Pictures and documents", "fields": [
+                f("place", "Address", req=True), f("capacity", "How many people?", N), f("map", "Map link", U), f("about", "Description", A), f("equipment", "Equipment", A), f("access", "Accessibility", A, hint="For example: ramp, toilets, seats near the door"), f("rules", "Rules for booking", A), f("contact", "Contact person", private=True)]},
+            "booking": {"one": "Booking", "many": "Bookings", "add": "Ask for a venue", "make": "member", "see": "member", "times": True, "parent": "venue", "need_parent": True, "event": True, "fields": [f("people", "How many people?", N), f("about", "What for?", A)]},
+            "repair": {"one": "Repair", "many": "Repairs", "add": "Report a problem", "make": "member", "see": "member", "parent": "venue", "need_parent": True, "fields": [f("about", "What is broken?", A, req=True), f("urgent", "How urgent?", "select", "Low", "Medium", "High"), f("answer", "What was done?", A)]}}},
+    "inclusion": {"title": "Inclusive Participation Centre", "about": "Everybody can take part. Ask for what you need, in private.", "need": "care.welfare",
+        "kinds": {"support": {"one": "Support request", "many": "Support requests", "add": "Ask for support", "make": "member", "see": "own", "secret": True, "fields": [
+                f("type", "What do you need?", "select", "Larger print", "Easier access to the hall", "Seat during singing", "Help with hearing or seeing", "Transport", "More time to learn", "Other", req=True), f("about", "Tell us more", A, req=True), f("answer", "Answer of the leaders", A)]},
+            "idea": {"one": "Idea", "many": "Ideas for better access", "add": "Send an idea", "make": "member", "see": "member", "fields": [f("about", "What can we improve?", A, req=True), f("answer", "What we did", A)]}}},
+}
+
+STATUS = {"draft": "Draft", "waiting": "Waits for a decision", "returned": "Sent back", "approved": "Accepted", "running": "In progress", "done": "Completed", "stopped": "Stopped"}
+OPEN = ("approved", "running", "done")
+FREE = ("Free to share", "Permission given")
+
+
+def kind_of(centre: str, kind: str) -> dict | None:
+    return CENTRES.get(centre, {}).get("kinds", {}).get(kind)
