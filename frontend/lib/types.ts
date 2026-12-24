@@ -12,7 +12,7 @@ export type Site = {
   } & Record<`show_${string}`, boolean>;
   contact: { email: string; phone: string; location: string; map_url: string; rehearsal_place: string; rehearsal_map_url: string; tiktok: string; whatsapp: string; facebook: string; youtube: string; x: string; instagram: string; linkedin: string; more_social: { title: string; url: string }[]; office_name: string; office_hours: string; office_text: string; rehearsal_times: string; reply_text: string; map_embed: string; image: Media | null };
   menu: { order: string[]; hidden: string[]; extra: { title: string; url: string; under: string }[] }; video_groups: { items: { key: string; name: string }[] }; live_now: boolean;
-  footer: { copyright: string; install_title: string; install_text: string };
+  footer: { copyright: string; install_title: string; install_text: string; developer_name?: string; developer_url?: string };
   banner_pictures: Media[]; maintenance: string; registration_open: boolean; ai_public_assistant: boolean; timezone: string;
 };
 export type Slide = { id: string; eyebrow: string; title: string; subtitle: string; caption: string; primary_label: string; primary_url: string; secondary_label: string; secondary_url: string; image: Media | null; images: Media[]; fallback_image: string; focal_x: number; focal_y: number; overlay: number };

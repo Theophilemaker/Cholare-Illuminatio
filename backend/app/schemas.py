@@ -237,6 +237,8 @@ class Footer(In):
     copyright: S(160) = "Chorale Illuminatio. All rights reserved."
     install_title: S(60, True) = "Install CIMS App"
     install_text: S(200) = "Get the best experience by installing our web app."
+    developer_name: S(100) = ""
+    developer_url: Network = ""
 
 
 class System(In):

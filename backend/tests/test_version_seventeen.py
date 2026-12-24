@@ -22,3 +22,14 @@ def test_banner_pictures():
     ok(a.put(f"/api/admin/content/slides/{s['id']}", json={**body, "image_ids": [pic, logo]}))
     ids = [p["id"] for p in ok(client().get("/api/site"))["banner_pictures"]]
     assert pic in ids and logo not in ids
+
+
+def test_developer_in_the_footer():
+    a = staff("admin")
+    f = {k: v for k, v in ok(a.get("/api/admin/settings/footer")).items() if not k.startswith("_")}
+    assert f["developer_name"] == "" and f["developer_url"] == ""
+    ok(a.put("/api/admin/settings/footer", json={**f, "developer_name": "Jean Developer", "developer_url": "https://example.com/work"}))
+    pub = ok(client().get("/api/site?lang=rw"))
+    assert pub["footer"]["developer_name"] == "Jean Developer" and pub["footer"]["developer_url"] == "https://example.com/work"
+    assert pub["login_page"]["title"] == "Murakaza neza!"
+    assert a.put("/api/admin/settings/footer", json={**f, "developer_url": "javascript:alert(1)"}).status_code == 422

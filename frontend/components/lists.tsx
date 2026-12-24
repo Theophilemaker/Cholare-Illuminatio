@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CalendarDays, MapPin, Download } from 'lucide-react';
 import { day, when } from '@/lib/format';
 import type { EventItem, Family, LeaderItem, Media, NewsItem, VideoItem } from '@/lib/types';
+import { LockedDownload } from './locked';
 import { Badge, Pic } from './ui';
 import { VideoCard } from './video';
 
@@ -31,6 +32,6 @@ export const Leaders = async ({ items }: { items: LeaderItem[] }) => { const tx 
 };
 export const Gallery = async ({ items, download, small }: { items: Media[]; download?: boolean; small?: boolean }) => { const tx = await getTx(); return (
   <ul className="columns-2 gap-3 md:columns-3">{items.map((m) => (
-    <li key={m.id} className="mb-3 break-inside-avoid"><figure><a href={`/api/media/${m.id}/${small ? 960 : 2200}`} target="_blank" rel="noopener"><Pic media={m} sizes="(min-width:768px) 33vw, 50vw" className="h-auto w-full rounded-lg" /></a>{(m.caption || download) && <figcaption className="mt-1 flex items-start justify-between gap-2 text-sm text-muted"><span>{m.caption}</span>{download && <a href={`/api/media/${m.id}/file/download`} className="link inline-flex shrink-0 items-center gap-1 py-1"><Download size={15} aria-hidden />{tx('Download')}<span className="sr-only"> {m.title}</span></a>}</figcaption>}</figure></li>))}</ul>
+    <li key={m.id} className="mb-3 break-inside-avoid"><figure><a href={`/api/media/${m.id}/${small ? 960 : 2200}`} target="_blank" rel="noopener"><Pic media={m} sizes="(min-width:768px) 33vw, 50vw" className="h-auto w-full rounded-lg" /></a>{(m.caption || download || small) && <figcaption className="mt-1 flex items-start justify-between gap-2 text-sm text-muted"><span>{m.caption}</span>{download && <a href={`/api/media/${m.id}/file/download`} className="link inline-flex shrink-0 items-center gap-1 py-1"><Download size={15} aria-hidden />{tx('Download')}<span className="sr-only"> {m.title}</span></a>}{!download && small && <LockedDownload className="link inline-flex shrink-0 items-center gap-1 py-1" label="Download" name={m.title} text="Approved members can download the pictures." />}</figcaption>}</figure></li>))}</ul>
 ); };
 export const Videos = ({ items }: { items: VideoItem[] }) => <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">{items.map((v) => <li key={v.id}><VideoCard v={v} /></li>)}</ul>;

@@ -45,7 +45,7 @@ export function InstallCard() { const tx = useTx();
   };
   return (
     <>
-      {!inApp && !justInstalled && <button type="button" onClick={install} title={footer.install_text} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-gold px-3 text-xs font-bold text-navy transition-opacity hover:opacity-90"><Download size={14} aria-hidden />{t('install')}</button>}
+      {!inApp && !justInstalled && <button type="button" onClick={install} title={footer.install_text} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-gold px-3.5 text-sm font-bold text-navy transition-opacity hover:opacity-90"><Download size={14} aria-hidden />{t('install')}</button>}
       {!inApp && justInstalled && <p role="status" className="flex items-center gap-1.5 text-xs"><CircleCheck size={15} aria-hidden />{tx('CIMS is installed. Open it from your home screen or apps list.')}</p>}
       <Modal open={help} onClose={() => setHelp(false)} title={t('install')}>
         <div className="prose text-left">

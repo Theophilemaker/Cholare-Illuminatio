@@ -13,7 +13,7 @@ import { Logo, useSite, useT, useTx } from './ui';
 export function AuthShell({ look, fallback, left, children, wide }: { look: { image: Media | null; images: Media[]; seconds: number; focal_x: number; focal_y: number; overlay: number }; fallback: string; left?: ReactNode; children: ReactNode; wide?: boolean }) { const tx = useTx();
   const { site } = useSite(); const own = look.image || look.images.length > 0;
   // Own pictures when the Admin chose some. Otherwise the banner pictures and the built-in ones take turns, and each page starts with another one.
-  const pics: Shot[] = own ? all(look.image, look.images) : wide ? [fallback, ...site.banner_pictures, '/brand/hero-cross.webp', '/brand/login.webp'] : [...(site.banner_pictures.length ? site.banner_pictures : []), fallback, '/brand/hero-cross.webp', '/brand/register.webp']; const n = pics.length; const turns = useTurns(n, look.seconds);
+  const pics: Shot[] = own ? all(look.image, look.images) : wide ? [fallback, ...(site.banner_pictures ?? []), '/brand/hero-cross.webp', '/brand/login.webp'] : [...(site.banner_pictures ?? []), fallback, '/brand/hero-cross.webp', '/brand/register.webp']; const n = pics.length; const turns = useTurns(n, look.seconds);
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-navy text-white">
       <div className={`absolute inset-x-0 top-0 -z-10 h-[22rem] ${wide ? 'lg:right-[28%] lg:top-[9%] lg:h-[60%]' : 'lg:right-[22%] lg:top-[11%] lg:h-[89%]'}`}>

@@ -444,6 +444,10 @@ Alumni choose their topics, skills and number of places in their alumni details.
 
 **Open or close registration:** sign in as Admin and open the registration page. Press **Open the registration**. You can close it again in the system settings.
 
+## The developer in the footer
+
+Open **Design and banner**, then **Footer**. Write the full name of the developer and paste the portfolio link. Both appear under the choir logo on every page. Leave the name empty to hide them.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.
