@@ -42,6 +42,23 @@ def database(tmp_path_factory):
     global STAFF
     STAFF = {l.split()[-2]: l.split()[-1] for l in open("staff-accounts.txt") if "@" in l}
     os.chdir(here)
+    technical_helper()
+
+
+def technical_helper():
+    """An office for a helper who sees only the website and the technical side."""
+    from app.api.routes.people import hash_password
+    may = ["content.manage", "news.manage", "media.manage", "music.manage", "translations.manage", "submissions.manage", "members.view", "users.manage", "roles.manage", "ai.use", "ai.configure",
+           "settings.manage", "audit.view", "automation.manage", "developer.manage", "forms.manage", "themes.manage"]
+    with SessionLocal() as db:
+        r = m.Role(code="office_tech", name="Technician", is_leadership=True, position=20, permissions=[m.RolePermission(permission=p) for p in may])
+        db.add(r)
+        db.flush()
+        u = m.User(email="tech@choraleilluminatio.rw", full_name="Technician", password_hash=hash_password("Temp-orary-12345"), must_change_password=True, email_verified_at=datetime.now(timezone.utc), membership_status="approved", profile=m.MemberProfile(),
+                   roles=[m.UserRole(role_code=c, role=db.get(m.Role, c)) for c in ("office_tech", "member")])
+        db.add(u)
+        db.commit()
+    STAFF["tech@choraleilluminatio.rw"] = "Temp-orary-12345"
 
 
 @pytest.fixture(autouse=True)
@@ -121,7 +138,7 @@ def test_membership_flow_and_boundaries(capsys):
 
 
 def test_nobody_can_raise_their_own_rights():
-    a, s, v = staff("admin"), staff("secretary"), staff("vicepresident")
+    a, s, v = staff("tech"), staff("secretary"), staff("vicepresident")
     pres = next(u for u in a.get("/api/admin/members?role=president").json()["items"])
     assert v.put(f"/api/admin/members/{pres['id']}", json={"account_status": "suspended", "reason": "x"}).status_code == 403
     assert s.post("/api/admin/users", json={"full_name": "Bad Idea", "email": "x@example.com", "roles": ["admin"]}).status_code == 403
@@ -133,11 +150,28 @@ def test_nobody_can_raise_their_own_rights():
 
 
 def test_last_full_access_account_is_protected():
-    a = staff("superadmin")
+    a = staff("admin")
     me = uid(a)
-    body = {"full_name": "Super Admin", "email": "superadmin@choraleilluminatio.rw"}
-    assert a.put(f"/api/admin/users/{me}", json={**body, "roles": ["admin", "member"]}).status_code == 409  # nobody else has everything
+    body = {"full_name": "Admin", "email": "admin@choraleilluminatio.rw"}
+    assert a.put(f"/api/admin/users/{me}", json={**body, "roles": ["president", "member"]}).status_code == 409  # nobody else has everything
     assert staff("president").put(f"/api/admin/members/{me}", json={"account_status": "suspended", "reason": "test"}).status_code == 403
+
+
+def test_one_admin_role_and_nobody_loses_access():
+    """Upgrade from two roles: every Super Admin becomes Admin."""
+    from app.core.permissions import PERMISSIONS
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0010")
+    with engine.begin() as c:
+        assert c.execute(text("select is_full_access from roles where code = 'admin'")).scalar() is False
+        c.execute(text("delete from user_roles where role_code = 'admin'"))
+        c.execute(text("insert into form_defs (title, fields, steps) values ('Old form', '[]', '[\"super_admin\", \"secretary\"]')"))
+    command.upgrade(cfg, "head")
+    with engine.begin() as c:
+        assert c.execute(text("select count(*) from roles where code = 'super_admin'")).scalar() == 0
+        assert c.execute(text("delete from form_defs where title = 'Old form' returning steps")).scalar() == ["admin", "secretary"]
+    me = staff("admin").get("/api/auth/me").json()["user"]
+    assert me["is_full_access"] and set(me["permissions"]) == set(PERMISSIONS) and [r["code"] for r in me["roles"]] == ["admin", "member"]
 
 
 def test_staff_account_create_edit_reset():
@@ -155,7 +189,7 @@ def test_staff_account_create_edit_reset():
 
 
 def test_pictures_logo_banner_and_undo():
-    a = staff("admin")
+    a = staff("tech")
     up = lambda data, name="p.png": a.post("/api/admin/media", files={"file": (name, data, "image/png")}, data={"category": "logo"})
     assert up(b"<script>alert(1)</script>").status_code == 422
     assert up(b"<svg xmlns='http://www.w3.org/2000/svg'/>", "x.svg").status_code == 422
@@ -327,7 +361,7 @@ def test_ai_keys_fallback_and_limits(monkeypatch):
     import httpx
 
     from app.ai import provider as pv
-    a, c = staff("admin"), client()
+    a, c = staff("tech"), client()
     assert c.post("/api/ai/chat", json={"message": "How do I join the choir?"}).json()["ai"] is False
     assert "Join Our Choir" in c.post("/api/ai/chat", json={"message": "How do I join the choir?"}).json()["text"]
     assert a.post("/api/admin/ai/providers", json={"name": "Inside", "base_url": "https://127.0.0.1/v1", "api_key": "abcdefgh"}).status_code == 422

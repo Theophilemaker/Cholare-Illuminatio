@@ -2,28 +2,29 @@
 
 ## Who does what
 
-| | Admin (developer) | President | Super Admin |
-| --- | --- | --- | --- |
-| Design, banner, logo, pages, sign-in pictures | yes | no | yes |
-| AI keys, Developer page, own style rules | yes | no | yes |
-| News, questions and answers, pictures, songs, translations | yes | yes | yes |
-| System settings, activity log, Automation Centre | yes | yes | yes |
-| Theme management | yes | no | yes |
-| Members, voices, families, activities, attendance, committees, meetings, documents | no | yes | yes |
-| Finance, private requests, inventory, alumni, certificates, handover, reports | no | yes | yes |
-| Staff accounts | only people who cannot do more than the Admin | leaders and members | everybody |
+| | Admin | President |
+| --- | --- | --- |
+| Design, banner, logo, pages, sign-in pictures, themes | yes | no |
+| AI keys, Developer page, own style rules | yes | no |
+| News, questions and answers, pictures, songs, translations | yes | yes |
+| System settings, activity log, Automation Centre | yes | yes |
+| Members, voices, families, activities, attendance, committees, meetings, documents | yes | yes |
+| Finance, private requests, inventory, alumni, certificates, handover, reports | yes | yes |
+| Staff accounts | everybody | leaders and members, but not an Admin |
 
-- The Admin can see the member list but cannot approve or change members.
-- In the activity log, the Admin does not see entries about money or private requests.
+- There is no separate Super Admin since version 8.1. Every former Super Admin is an Admin.
+- **An Admin opens everything, also money and private requests.** Give this role only to people whom you trust completely, and turn on two-step sign-in.
+- For a helper who works only on the website, press **Add an office** and choose only the technical permissions.
 - Nobody can give a role, or a new password, to a person who can do more. This stops one account from opening everything.
-- Only the Super Admin can change what the roles Admin and President may do: **Staff accounts and roles > What each role can do**.
-- **Keep the Super Admin password safe.** Use this account only for emergencies. If it is lost, run `python -m app.cli reset EMAIL` in the backend folder.
-- A safety report about the President reaches only the Super Admin.
+- Only an Admin can change what the role President may do. One active Admin must always stay.
+- If the password is lost, run `python -m app.cli reset EMAIL` in the backend folder.
+- A safety report about the President reaches only the Admin.
 
 ## The offices of the choir
 
 | Office | What the person can do |
 | --- | --- |
+| Admin | Everything in CIMS |
 | President | Everything about the choir |
 | Vice President | Members, activities, documents, care, reports. Sees finance but does not approve it |
 | Secretary | Members, news, meetings and minutes, documents, journeys, forms |
@@ -90,7 +91,7 @@ The sidebar shows only groups. A group opens a page with its parts, and the tabs
 
 - The chairperson of a committee can create tasks and meetings for that committee only. The Secretary, Vice President and full-control roles can do it for the whole choir. The Maestro can create tasks.
 - The person doing a task chooses **Ready to check**. The organiser then marks it as completed or sends it back.
-- Minutes stay hidden until a second leader approves them. Approved minutes are locked. The President or the Super Admin can open them again with a reason.
+- Minutes stay hidden until a second leader approves them. Approved minutes are locked. The President or the Admin can open them again with a reason.
 
 ## Languages
 
@@ -111,15 +112,15 @@ Share only music that the choir may use.
 
 ## Documents
 
-The Secretary, the Maestro and the Vice President add documents. The Vice President, President and Super Admin approve them, but never a version they prepared themselves. While a new version waits, members still read the last approved one. An approved document cannot be deleted, only archived.
+The Secretary, the Maestro and the Vice President add documents. The Vice President, President and Admin approve them, but never a version they prepared themselves. While a new version waits, members still read the last approved one. An approved document cannot be deleted, only archived.
 
 ## Private requests (Feedback and care)
 
 | Kind | Who can read it at the start |
 | --- | --- |
-| Suggestion, concern, complaint | Secretary, Vice President, President, Super Admin |
-| Prayer, welfare | Vice President, President, Super Admin |
-| Someone is not safe | President, Super Admin |
+| Suggestion, concern, complaint | Secretary, Vice President, President, Admin |
+| Prayer, welfare | Vice President, President, Admin |
+| Someone is not safe | President, Admin |
 
 - Change this under **Staff accounts and roles > What each role can do**. Give the safeguarding permission to at least two trusted people who are not close friends or family of each other, and agree what they must do with a report.
 - A member can hide a request from one leader. CIMS then does not show it to that leader, not even to the President.
@@ -146,7 +147,7 @@ Visitors write at `/guestbook`. Read the messages under **Guestbook** and choose
 2. The record waits. It does **not** count in the balance yet.
 3. Another person, normally the President, approves it or returns it with a reason.
 
-Nobody can approve a record they made, not even the President. If the President made it, the Super Admin approves it. An approved record cannot be edited or deleted. If it is wrong, an approver voids it with a reason and the Treasurer records it again. This keeps the history honest and protects the Treasurer too.
+Nobody can approve a record they made, not even the President. If the President made it, the Admin approves it. An approved record cannot be edited or deleted. If it is wrong, an approver voids it with a reason and the Treasurer records it again. This keeps the history honest and protects the Treasurer too.
 
 Enter the money the choir already has as the first income record, for example "Opening balance". CIMS keeps records only. It does not move money.
 

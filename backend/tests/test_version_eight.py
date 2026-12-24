@@ -23,7 +23,7 @@ def test_followup_makes_mixed_families_and_music_leads_the_voices():
     assert list(voices(b)) == ["Soprano", "Alto", "Tenor", "Bass"] and "Bass" not in str(b.get("/api/site/families").json())
     who = ids(s)
     A, B, T, S = (who[f"{n} Vocal Leader"] for n in ("Alto", "Bass", "Tenor", "Soprano"))
-    for c in (mu, b, s, staff("admin")):
+    for c in (mu, b, s, staff("tech")):
         assert c.post("/api/admin/content/families", json={"name": "Wrong"}).status_code == 403
     assert f.post("/api/admin/content/families", json={"name": "Same", "leader_id": A, "assistant_id": A}).status_code == 422
     one, two = fam("Family Shalom", leader_id=A), fam("Family Agape")
@@ -77,7 +77,7 @@ def test_social_activities_are_proposed_decided_and_finished():
     # a private visit: only the office and the coordinator know about it
     v = f.post("/api/social", json={**body, "category": "Hospital visit", "title": "Visit to Jean", "starts_at": f"{day(-1)}T10:00:00+02:00", "family_id": None, "status": "private", "coordinator_id": ids(s)["Tenor Vocal Leader"]}).json()
     assert "Visit to Jean" in t.get("/api/social").text and "Picnic" not in t.get("/api/social").text
-    for c in (a, b, s, staff("admin")):
+    for c in (a, b, s, staff("tech")):
         for p in ("/api/social", "/api/member/events", "/api/admin/content/events", "/api/admin/activity", "/api/search?q=Visit"):
             assert "Visit to Jean" not in c.get(p).text, p
     assert t.post(f"/api/social/{v['id']}/finish", json={"outcome": "He is better"}).json()["outcome"] == "He is better"
@@ -106,7 +106,7 @@ def test_attendance_follows_the_two_structures():
 
 
 def test_themes_and_the_personal_look():
-    a, b, p = staff("admin"), staff("bass"), staff("president")
+    a, b, p = staff("tech"), staff("bass"), staff("president")
     site = b.get("/api/site").json()
     assert len(site["themes"]) == 10 and site["identity"]["default_theme"] == "navy-gold"
     look = {"theme": "ocean-breeze", "mode": "system", "contrast": "normal", "text": 112, "density": "compact", "sidebar": "closed", "motion": "reduced"}

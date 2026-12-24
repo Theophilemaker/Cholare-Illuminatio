@@ -50,15 +50,12 @@ PERMISSIONS: dict[str, str] = {
     "developer.manage": "See technical health and the API list, and change the website code style",
 }
 
-# The Admin looks after the website and the technical side. The President leads everything about the choir. Only the Super Admin has both.
-ADMIN = ["content.manage", "news.manage", "media.manage", "music.manage", "translations.manage", "submissions.manage", "members.view", "users.manage", "roles.manage",
-         "ai.use", "ai.configure", "settings.manage", "audit.view", "automation.manage", "developer.manage", "forms.manage", "themes.manage"]
+# The Admin owns and develops CIMS and can open everything. The President leads everything about the choir, without the technical side.
 PRESIDENT = [p for p in PERMISSIONS if p not in ("content.manage", "ai.configure", "developer.manage", "themes.manage")]
 
 # code, name, full access, leadership, description, permissions
 ROLES = [
-    ("super_admin", "Super Admin", True, True, "Owner of the system. Holds everything of the Admin and the President, for emergencies.", []),
-    ("admin", "Admin", False, True, "Developer of CIMS: website, design, texts, AI keys, settings and technical health.", ADMIN),
+    ("admin", "Admin", True, True, "Owner and developer of CIMS. Can open and change everything.", []),
     ("president", "President", False, True, "Leads everything about the choir: members, activities, music, finance, care, documents and leaders.", PRESIDENT),
     ("vice_president", "Vice President", False, True, "Oversees members, activities and reports.",
      ["news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",

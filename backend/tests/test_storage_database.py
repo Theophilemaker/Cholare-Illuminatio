@@ -7,7 +7,7 @@ from app.services import storage
 
 def test_pictures_in_the_database(monkeypatch):
     monkeypatch.setattr(site, "get_storage", lambda name=None: storage.get_storage(name or "database"))
-    pic = staff("admin").post("/api/admin/media", files={"file": ("p.png", png(), "image/png")}).json()
+    pic = staff("tech").post("/api/admin/media", files={"file": ("p.png", png(), "image/png")}).json()
     r = client().get(f"/api/media/{pic['id']}/640")
     assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
     s = storage.get_storage("database")

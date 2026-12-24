@@ -16,7 +16,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 7 Footer | Done | |
 | 8 Installable app | Done | Offline page only; data needs internet |
 | 9 Registration, sign-in, profile, approval | Done | Google and Microsoft need your client IDs |
-| 10 Roles and permissions | Done | Admin = website and technical side, President = the choir, Super Admin = both. Every role can be changed |
+| 10 Roles and permissions | Done | Admin = everything, President = the choir. Every role can be changed |
 | 11 Member dashboard | Done | Achievements, music progress, tasks, polls, birthdays |
 | 12 Choir families | Done | Changed in version 8: families are mixed and made by Suivi des membres. The four voices are separate |
 | 13 Attendance | Done | Reminder for missing records, numbers by month and voice, AI analysis without names |
@@ -94,7 +94,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 25–26 AI and automation | Partly | 20 assistants, 22 automations, once a day. Missing: new workflows built on the screen |
 | 27, 33 Notifications and email | Partly | Missing: notices of the browser when CIMS is closed, editable email texts. SMTP is set on the server, not on a screen, so the password stays outside the database |
 | 28 Administration | Done | Missing: maintenance mode and a backup button. Neon keeps the backups |
-| 29 Roles | Done | One difference, as you asked: the Admin is the developer and the President leads the choir |
+| 29 Roles | Done | As you asked, Super Admin and Admin are one role, Admin, with everything. The SRS keeps them apart and keeps finance and care away from technical staff |
 | 30 Themes | Done | Ten themes, three modes, gallery, management |
 | 31 Animations | Done | They stop when the device or the person asks for less movement |
 | 32 PWA | Done | Private data is never stored for offline use |

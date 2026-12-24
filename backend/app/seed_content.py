@@ -3,7 +3,6 @@ No choir history, member or event is invented: those pages wait for real informa
 
 D = "@choraleilluminatio.rw"
 STAFF = [  # name shown, sign-in email, roles, voice that they lead
-    ("Super Admin", "superadmin" + D, ["super_admin"], None),
     ("Admin", "admin" + D, ["admin"], None),
     ("President", "president" + D, ["president"], None),
     ("Vice President", "vicepresident" + D, ["vice_president"], None),

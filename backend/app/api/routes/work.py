@@ -394,7 +394,7 @@ def decide_minutes(mid: UUID, body: ApproveIn, request: Request, actor: User = D
     db.refresh(x, with_for_update={"of": m.Meeting})
     if body.decision == "reopen":
         if not is_head(actor) or x.minutes_status != "approved":
-            raise HTTPException(403, "Only an Admin, President or Super Admin can reopen approved minutes.")
+            raise HTTPException(403, "Only an Admin or the President can reopen approved minutes.")
         if not body.note:
             raise HTTPException(422, {"field": "note", "message": "Write a short reason."})
     elif x.minutes_status != "submitted":

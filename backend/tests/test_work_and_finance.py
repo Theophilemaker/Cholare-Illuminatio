@@ -79,7 +79,7 @@ def test_minutes_need_a_second_person():
 
 
 def test_finance_two_people_and_locked_history():
-    t, a, pr, s = staff("treasurer"), staff("superadmin"), staff("president"), staff("secretary")
+    t, a, pr, s = staff("treasurer"), staff("admin"), staff("president"), staff("secretary")
     for path in ("entries", "summary/2026", "categories", "export.csv"):
         assert s.get(f"/api/finance/{path}").status_code == 403, path
     cat = {(c["kind"], c["name"]): c["id"] for c in t.get("/api/finance/categories").json()}
@@ -119,7 +119,7 @@ def test_receipts_are_private():
     r = t.post("/api/finance/receipts", files={"file": ("r.png", png(), "image/png")}).json()["id"]
     assert t.get(f"/api/media/{r}/640").status_code == 200
     assert client().get(f"/api/media/{r}/640").status_code == 404 and staff("bass").get(f"/api/media/{r}/640").status_code == 404
-    a = staff("admin")
+    a = staff("tech")
     assert all(x["id"] != r for x in a.get("/api/admin/media").json()["items"]) and a.delete(f"/api/admin/media/{r}").status_code == 404
 
 

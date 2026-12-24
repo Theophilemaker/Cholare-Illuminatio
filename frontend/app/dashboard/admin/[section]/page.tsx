@@ -28,7 +28,7 @@ export default function Section() { const tx = useTx();
   const { section } = useParams<{ section: string }>(); const { can } = useUser();
   const need = PAGES[section]?.[0] ?? NEED[section];
   if (!need) return <Notice kind="bad">{tx('This page does not exist.')}</Notice>;
-  if (!can(need) && !ANY[section]?.some(can)) return <Notice kind="bad">{tx('Your role does not allow this page. Ask the President or the Super Admin.')}</Notice>;
+  if (!can(need) && !ANY[section]?.some(can)) return <Notice kind="bad">{tx('Your role does not allow this page. Ask the President or the Admin.')}</Notice>;
   if (PAGES[section]) { const C = PAGES[section][1]; return <C />; }
   return <Resource key={section} r={RES[section]} />;
 }

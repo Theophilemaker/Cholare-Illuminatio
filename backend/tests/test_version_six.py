@@ -10,8 +10,8 @@ from test_work_and_finance import day, ids  # noqa: F401
 from app.services import automation as au
 
 
-def test_admin_is_the_developer_and_president_leads_the_choir():
-    a, p, s = staff("admin"), staff("president"), staff("superadmin")
+def test_admin_has_everything_and_president_leads_the_choir():
+    a, p, s = staff("tech"), staff("president"), staff("admin")
     code = lambda c, u: c.get("/api" + u).status_code
     for u in ("/admin/settings/identity", "/admin/settings/custom", "/admin/content/pages", "/admin/content/slides", "/admin/ai", "/admin/developer", "/admin/developer/api"):
         assert (code(a, u), code(p, u), code(s, u)) == (200, 403, 200), u
@@ -25,22 +25,22 @@ def test_admin_is_the_developer_and_president_leads_the_choir():
 
 
 def test_nobody_can_climb_to_more_power():
-    a, p, s, sec = staff("admin"), staff("president"), staff("superadmin"), staff("secretary")
+    a, p, s, sec = staff("tech"), staff("president"), staff("admin"), staff("secretary")
     reset = lambda c, u: c.post(f"/api/admin/users/{uid(u)}/reset-password").status_code
     assert reset(a, p) == reset(p, a) == reset(a, s) == reset(p, s) == reset(a, sec) == 403
     make = lambda c, roles, n: c.post("/api/admin/users", json={"full_name": "New Person", "email": f"{n}@example.com", "roles": roles}).status_code
-    assert make(a, ["treasurer"], "x1") == make(a, ["president"], "x2") == make(p, ["admin"], "x3") == make(p, ["super_admin"], "x4") == 403
+    assert make(a, ["treasurer"], "x1") == make(a, ["president"], "x2") == make(p, ["admin"], "x3") == make(p, ["admin"], "x4") == 403
     assert make(p, ["treasurer"], "x5") == make(a, [], "x6") == make(s, ["admin", "president"], "x7") == 201
     # a role that was there already is no obstacle when the Admin corrects a name... but a stronger person is
     roles = {r["code"]: r["permissions"] for r in s.get("/api/admin/roles").json()["roles"]}
     put = lambda c, r, perms: c.put(f"/api/admin/roles/{r}", json={"permissions": perms})
-    assert put(a, "admin", roles["admin"] + ["finance.view"]).status_code == 403 and put(p, "admin", []).status_code == 403 and put(p, "president", roles["president"] + ["ai.configure"]).status_code == 403
+    assert put(a, "office_tech", roles["office_tech"] + ["finance.view"]).status_code == 403 and put(p, "admin", []).status_code == 409 and put(p, "president", roles["president"] + ["ai.configure"]).status_code == 403
     assert put(a, "member", ["finance.view"]).status_code == 403 and put(p, "member", ["finance.view"]).status_code == 200 and put(p, "member", []).status_code == 200
-    assert put(s, "super_admin", []).status_code == 409
+    assert put(s, "admin", []).status_code == 409
 
 
-def test_admin_does_not_see_money_or_care_in_the_log():
-    a, p = staff("admin"), staff("president")
+def test_a_technician_does_not_see_money_or_care_in_the_log():
+    a, p = staff("tech"), staff("president")
     with SessionLocal() as db:
         for act in ("finance.created", "care.handled", "content.updated"):
             db.add(m.AuditLog(actor_name="x", action=act, summary="zzlog " + act))
@@ -50,7 +50,7 @@ def test_admin_does_not_see_money_or_care_in_the_log():
 
 
 def test_own_style_is_safe():
-    a = staff("admin")
+    a = staff("tech")
     put = lambda css: a.put("/api/admin/settings/custom", json={"css": css}).status_code
     for bad in ("</style><script>", "@import 'x'", "a{background:url(https://evil.example)}", "a{background:url( 'http://x')}", "a{color:red", "a{content:'\\3c'}", "a{b:url(//x.example/a)}"):
         assert put(bad) == 422, bad
@@ -59,7 +59,7 @@ def test_own_style_is_safe():
 
 
 def test_automation_centre():
-    p, a, s = staff("president"), staff("admin"), staff("secretary")
+    p, a, s = staff("president"), staff("tech"), staff("secretary")
     c = p.get("/api/admin/automation").json()
     assert len(c["items"]) >= 17 and s.get("/api/admin/automation").status_code == 403
     put = lambda code, **k: p.put(f"/api/admin/automation/{code}", json={"is_enabled": True, "params": {}, **k}).status_code
@@ -133,7 +133,7 @@ def test_assistants_obey_permissions_and_send_no_names(monkeypatch):
     sent = []
     monkeypatch.setattr(ai, "ask", lambda db, u, a, msgs: sent.append(msgs[0]["content"]) or {"text": "Answer", "provider": "x"})
     can = lambda c: {x["code"] for x in c.get("/api/ai/assistants").json()["items"]}
-    b, s, a, p, t = staff("bass"), staff("secretary"), staff("admin"), staff("president"), staff("treasurer")
+    b, s, a, p, t = staff("bass"), staff("secretary"), staff("tech"), staff("president"), staff("treasurer")
     assert {"songs", "knowledge", "history", "tutor"} <= can(b) and not {"report", "attendance", "feedback", "leadership", "membership", "alumni"} & can(b)
     assert len(can(p)) == 19 and "membership" in can(s) and not {"membership", "attendance", "alumni"} & can(a) and "membership" not in can(t)
     go = lambda c, k, **x: c.post("/api/ai/assist", json={"assistant": k, "text": "Please help", **x})
@@ -152,7 +152,7 @@ def test_assistants_obey_permissions_and_send_no_names(monkeypatch):
 
 
 def test_developer_page_shows_no_secret():
-    a = staff("admin")
+    a = staff("tech")
     from app.core.config import get_settings
     r = a.get("/api/admin/developer")
     c = get_settings()

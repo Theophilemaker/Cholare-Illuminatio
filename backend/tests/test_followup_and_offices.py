@@ -12,7 +12,7 @@ def test_followup_finds_absent_members_and_reminds():
         assert f.put(f"/api/attendance/events/{e}", json={"marks": [{"user_id": B, "status": "absent"}, {"user_id": T, "status": "excused"}]}).status_code == 200
     rows = {x["name"]: x for x in f.get("/api/followup").json()}
     assert rows["Bass Vocal Leader"]["attention"] and rows["Bass Vocal Leader"]["in_a_row"] == 3 and not rows["Tenor Vocal Leader"]["attention"] and "Member Follow-up" not in rows
-    assert b.get("/api/followup").status_code == s.get("/api/followup").status_code == staff("admin").get("/api/followup").status_code == 403 and staff("president").get("/api/followup").status_code == 200
+    assert b.get("/api/followup").status_code == s.get("/api/followup").status_code == staff("tech").get("/api/followup").status_code == 403 and staff("president").get("/api/followup").status_code == 200
     u = f"/api/followup/{B}"
     assert f.post(u, json={"kind": "call", "next_on": day()}).status_code == 422 and f.get(f"/api/followup/{uid(f)}").status_code == 404
     c = f.post(u, json={"kind": "call", "note": "Has exams", "next_on": day(3)}).json()["contacts"][0]
@@ -27,7 +27,7 @@ def test_followup_finds_absent_members_and_reminds():
 
 
 def test_the_choir_adds_its_own_offices():
-    p, a, s = staff("president"), staff("admin"), staff("secretary")
+    p, a, s = staff("president"), staff("tech"), staff("secretary")
     mk = lambda c, **k: c.post("/api/admin/roles", json={"name": "Logistics", "copy_from": "treasurer", **k})
     assert mk(s).status_code == 403
     code = mk(p).json()["code"]
@@ -36,7 +36,7 @@ def test_the_choir_adds_its_own_offices():
     assert "finance.manage" in roles()[code]["permissions"] and roles()[code]["own"]
     weak = mk(a, name="Helper").json()["code"]
     assert "finance.manage" not in roles()[weak]["permissions"]  # the Admin cannot give what the Admin does not have
-    assert mk(a, name="Boss", copy_from="super_admin").status_code == 201 and all(not r["permissions"] for r in roles().values() if r["name"] == "Boss")
+    assert mk(a, name="Boss", copy_from="admin").status_code == 201 and all(not r["permissions"] for r in roles().values() if r["name"] == "Boss")
     u = p.post("/api/admin/users", json={"full_name": "Log Person", "email": "log@example.com", "roles": [code]}).json()["user"]
     assert "Logistics" in [r["name"] for r in u["roles"]] and p.delete(f"/api/admin/roles/{code}").status_code == 409 and p.delete("/api/admin/roles/secretary").status_code == 409
     p.put(f"/api/admin/users/{u['id']}", json={"full_name": "Log Person", "email": "log@example.com", "roles": ["member"]})

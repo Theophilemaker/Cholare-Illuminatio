@@ -221,7 +221,7 @@ def read_all(user: User = Depends(current_user), db: Session = Depends(get_db)):
 def guard_target(actor: User, target: User) -> None:
     """Nobody may change the account of a person who can do more. Otherwise a new password would open doors that the role keeps closed."""
     if actor.id != target.id and not permissions_of(target) <= permissions_of(actor):
-        raise HTTPException(403, "This person can do things in CIMS that you cannot. Ask the President or the Super Admin.")
+        raise HTTPException(403, "This person can do things in CIMS that you cannot. Ask the President or the Admin.")
 
 
 def find(db: Session, uid: UUID) -> User:
@@ -490,9 +490,9 @@ def edit_role(code: str, body: RoleIn, request: Request, actor: User = Depends(r
     if not r:
         raise HTTPException(404, "Role not found.")
     if r.is_full_access:
-        raise HTTPException(409, "The Super Admin always has everything, so this role cannot be limited.")
-    if not is_full_access(actor) and code in ("admin", "president"):
-        raise HTTPException(403, "Only the Super Admin can change the roles Admin and President.")
+        raise HTTPException(409, "The Admin always has everything, so this role cannot be limited.")
+    if not is_full_access(actor) and code == "president":
+        raise HTTPException(403, "Only the Admin can change the role President.")
     wanted = set(body.permissions)
     if not wanted <= set(PERMISSIONS):
         raise HTTPException(422, "Unknown permission.")

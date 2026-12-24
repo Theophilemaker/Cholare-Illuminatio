@@ -36,7 +36,7 @@ class Role(Base):
     code: Mapped[str] = mapped_column(String(40), primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
-    # Only the Super Admin has full access.
+    # Only the Admin has full access.
     is_full_access: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     is_leadership: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     position: Mapped[int] = mapped_column(Integer, default=100, server_default="100")

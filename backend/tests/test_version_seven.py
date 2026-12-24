@@ -54,7 +54,7 @@ def test_youtube_channel_upload_and_resume(monkeypatch):
     monkeypatch.setattr(yt.httpx, "request", f)
     c = get_settings()
     monkeypatch.setattr(c, "google_client_id", "cid"), monkeypatch.setattr(c, "google_client_secret", "sec")
-    a, mae, b = staff("admin"), staff("maestro"), staff("bass")
+    a, mae, b = staff("tech"), staff("maestro"), staff("bass")
     body = {"title": "Easter concert", "size": yt.PART + 1000, "mime": "video/mp4", "permission": True}
     start = lambda who, **k: who.post("/api/videos/youtube/uploads", json={**body, **k})
     assert start(b).status_code == 403 and start(a).status_code == 409 and mae.get("/api/videos/youtube/connect", follow_redirects=False).status_code == 403
@@ -91,7 +91,7 @@ def test_youtube_channel_upload_and_resume(monkeypatch):
 def test_private_videos_with_a_real_s3_stand_in(monkeypatch):
     from moto.server import ThreadedMotoServer
     import boto3
-    mae, b, alto, a = staff("maestro"), staff("bass"), staff("alto"), staff("admin")
+    mae, b, alto, a = staff("maestro"), staff("bass"), staff("alto"), staff("tech")
     data = b"\0\0\0\x20ftypisom" + b"v" * 5000
     body = {"title": "Rehearsal in May", "audience": "section", "section_id": next(f["id"] for f in b.get("/api/site/sections").json() if f["name"] == "Bass"), "size": len(data), "mime": "video/mp4", "permission": True}
     assert not mae.get("/api/videos/private").json()["ready"] and mae.post("/api/videos/private", json=body).status_code == 503
@@ -203,7 +203,7 @@ def test_form_with_two_steps():
 
 
 def test_checklist_search_and_own_data():
-    s, b, a = staff("secretary"), staff("bass"), staff("admin")
+    s, b, a = staff("secretary"), staff("bass"), staff("tech")
     e = s.post("/api/admin/content/events", json={"title": "Feast day", "kind": "mass", "audience": "members", "status": "published", "starts_at": f"{day(5)}T10:00:00+02:00"}).json()["id"]
     u, B = f"/api/events/{e}/checklist", ids(s)["Bass Vocal Leader"]
     assert b.put(u, json=[]).status_code == 403

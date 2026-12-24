@@ -2297,5 +2297,25 @@ insert into pages (slug, title, subtitle, body) select 'our-choir/voices', 'Voca
 
 UPDATE alembic_version SET version_num='0010' WHERE alembic_version.version_num = '0009';
 
+-- Running upgrade 0010 -> 0011
+
+update roles set is_full_access = true, position = 0, description = case when description = 'Developer of CIMS: website, design, texts, AI keys, settings and technical health.' then 'Owner and developer of CIMS. Can open and change everything.' else description end where code = 'admin';
+
+insert into user_roles (user_id, role_code) select user_id, 'admin' from user_roles where role_code = 'super_admin' on conflict do nothing;
+
+update form_defs set steps = replace(steps::text, '"super_admin"', '"admin"')::jsonb where steps::text like '%"super_admin"%';
+
+update form_entries set steps = replace(steps::text, '"super_admin"', '"admin"')::jsonb where steps::text like '%"super_admin"%';
+
+delete from user_roles where role_code = 'super_admin';
+
+delete from role_permissions where role_code = 'super_admin';
+
+delete from roles where code = 'super_admin';
+
+update users set full_name = 'Admin 2' where full_name = 'Super Admin';
+
+UPDATE alembic_version SET version_num='0011' WHERE alembic_version.version_num = '0010';
+
 COMMIT;
 
