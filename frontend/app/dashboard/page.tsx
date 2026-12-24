@@ -8,6 +8,7 @@ import { VoiceStaff } from '@/components/groups';
 import { Bar, Count, Rise, Stagger } from '@/components/motion';
 import { useData, useUser, Wait } from '@/components/session';
 import { Empty, Notice, useSite, useTx } from '@/components/ui';
+import { api } from '@/lib/api';
 import { day, when } from '@/lib/format';
 
 const LeaderCharts = dynamic(() => import('@/components/charts'), { ssr: false, loading: () => <div className="h-80" /> });
@@ -58,6 +59,7 @@ export default function Dashboard() { const tx = useTx();
     {u.membership_status === 'info_requested' && <Notice kind="warn"><strong>{tx('The leaders need more information.')}</strong> {d.status_note} <Link href="/dashboard/profile" className="link">{tx('Update my profile')}</Link></Notice>}
     {u.membership_status === 'rejected' && <Notice kind="bad"><strong>{tx('Your application was not accepted.')}</strong> {d.status_note} <Link href="/contact" className="link">{tx('Contact us')}</Link> {tx('if you have a question.')}</Notice>}
     <div className="-mb-2 flex justify-end"><button className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-link hover:underline" onClick={() => setArrange(true)}><SlidersHorizontal size={16} aria-hidden />{tx('Arrange my dashboard')}</button></div>
+    {d.registration_closed && <section className="card flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-bad p-5"><div><h2 className="text-xl">{tx('Registration is closed')}</h2><p className="mt-1 max-w-[60ch] text-muted">{tx('New people see that the choir takes no requests. Open it when you want new singers.')}</p></div><button className="btn-gold" onClick={async () => { const s = await api('/admin/settings/system'); await api('/admin/settings/system', 'PUT', { ...s, registration_open: true }); load(); }}>{tx('Open the registration')}</button></section>}
     {put(top)}
     <div className="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]"><Stagger className="space-y-6">{put(left)}</Stagger><Stagger className="space-y-6">{put(right)}</Stagger></div>
     {arrange && <Arrange layout={lay} parts={[...top, ...left, ...right].filter(([, , x]) => x).map(([k, l]) => [k, l])} onClose={() => setArrange(false)} onSaved={load} />}</Stagger>;

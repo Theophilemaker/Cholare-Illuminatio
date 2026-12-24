@@ -10,11 +10,13 @@ from sqlalchemy.orm import Session
 
 from ... import models as m
 from ... import schemas as sc
+from ...core.config import get_settings
 from ...core.db import get_db
 from ...core.deps import audit, current_user, jsonable, now, permissions_of
 from ...models import User
 from ...services import automation
 from ...services.groups import sync_leaders
+from ...services.hooks import emit
 from ...services.notify import active_members, alumni_users, notify
 from ...services.site import local_now, media_by_id, pictures
 
@@ -90,6 +92,10 @@ def save(db: Session) -> None:
 
 def tell_members(db: Session, name: str, obj, old: dict | None) -> None:
     """Members hear about activities and announcements when they are first published or cancelled."""
+    if name == "events" and obj.audience == "public" and obj.status in ("published", "cancelled") and (old or {}).get("status") != obj.status:
+        emit(db, f"event.{obj.status}", {"id": str(obj.id), "title": obj.title, "kind": obj.kind, "starts_at": jsonable(obj)["starts_at"], "venue": obj.venue})
+    if name == "news" and obj.audience == "public" and obj.is_published and not (old and old["is_published"]):
+        emit(db, "news.published", {"id": str(obj.id), "title": obj.title, "summary": obj.summary, "url": f"{get_settings().app_url}/news/{obj.slug}"})
     if name == "events":
         was = old["status"] if old else None
         moved = old and was == "published" == obj.status and (jsonable(obj)["starts_at"], obj.venue) != (old["starts_at"], old["venue"])

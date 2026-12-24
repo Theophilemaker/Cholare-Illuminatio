@@ -25,7 +25,7 @@ from ...services.site import get_group
 
 router = APIRouter(prefix="/admin/developer", tags=["Developer"])
 CAN = require("developer.manage")
-VERSION = "17.0"
+VERSION = "18.0"
 
 
 @router.get("")

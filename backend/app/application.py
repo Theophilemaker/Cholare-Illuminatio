@@ -6,8 +6,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .api.routes import (ai, alumni, appearance, auth, automation, birthdays, care, centre, centres, certificates, community, custom_forms, daily, developer, documents, elections, finance, followup, forms, groups, guestbook, handover, info, inventory, languages, messages, music, oauth, people, plans, polls, recognition, report_builder, reports, resources, rules, search, social, spaces, statements, studio,
-                         site, travel, videos, work)
+from .api.routes import (agents, ai, alumni, appearance, auth, automation, birthdays, care, centre, centres, certificates, community, connect, custom_forms, daily, developer, documents, elections, finance, followup, forms, groups, guestbook, handover, info, inventory, languages, messages, music, oauth, offline, people, plans, polls, recognition, report_builder, reports, resources, rules, search, social, spaces, statements, studio,
+                         site, travel, videos, virtual, work)
 from .core.config import get_settings
 from .core.db import engine
 from .services import push  # noqa: F401  sends notifications after each saved change
@@ -22,7 +22,9 @@ app = FastAPI(title="CIMS API", version="1.0", docs_url=None if cfg.is_productio
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """Changes are accepted only from our own pages: other sites cannot set this header or our Origin (CSRF)."""
-    if request.method not in ("GET", "HEAD", "OPTIONS"):
+    # Version 1 of the API is for programs: they send a key and never a cookie, so another website cannot misuse a sign-in.
+    program = request.scope["path"].startswith("/api/v1/") and request.headers.get("authorization", "").startswith("Bearer cims_") and "cookie" not in request.headers
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not program:
         origin = request.headers.get("origin")
         if request.headers.get("x-cims-request") != "1" or (origin and origin.rstrip("/") != cfg.app_url):
             return JSONResponse({"message": "This request did not come from the CIMS website."}, 403)
@@ -87,5 +89,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router, videos.router, travel.router, custom_forms.router, search.router, followup.router, groups.router, social.router, appearance.router, daily.router, report_builder.router, messages.router, spaces.router, rules.router, statements.router, elections.router, studio.router, community.router, centre.router, centres.router, info.router, plans.router):
+for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router, videos.router, travel.router, custom_forms.router, search.router, followup.router, groups.router, social.router, appearance.router, daily.router, report_builder.router, messages.router, spaces.router, rules.router, statements.router, elections.router, studio.router, community.router, centre.router, centres.router, info.router, plans.router, virtual.router, offline.router, agents.router, connect.router, connect.api):
     app.include_router(r, prefix="/api")

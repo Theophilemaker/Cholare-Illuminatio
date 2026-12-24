@@ -24,7 +24,7 @@ from ...services.texts import say
 from ...services.groups import leads, may_place, place
 from ...services.notify import TOPICS, active_members, for_person, full_ids, is_alum, notify, reaches, users_with
 from ...services.leaders import is_public_leader
-from ...services.site import local_now
+from ...services.site import get_group, local_now
 from .site import read_upload, store
 
 router = APIRouter(tags=["People"])
@@ -213,6 +213,8 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
     if "finance.approve" in perms:
         E = m.FinanceEntry
         d["finance_waiting"] = db.scalar(select(func.count()).select_from(E).where(E.status == "pending", E.created_by.is_distinct_from(user.id)))
+    if "settings.manage" in perms:
+        d["registration_closed"] = not get_group(db, "system").registration_open
     if "members.view" in perms:
         d["counts"] = {
             "pending": db.scalar(select(func.count()).select_from(User).where(User.membership_status.in_(["pending", "under_review", "info_requested"]), User.email_verified_at.is_not(None))),

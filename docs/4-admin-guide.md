@@ -469,6 +469,31 @@ Write a news article of the type **Announcement**. Paste the address in **Button
 
 Each centre works in the same way: a member proposes, a leader accepts, and only accepted entries can go on the website. Copyright decides: a song or text becomes public only when it is free to share or when you have the permission.
 
+## Open or close the registration
+
+When the registration is closed, your dashboard shows a card. Press **Open the registration**. To close it, open **System**, then **System settings**, and take away the tick at "New people can register".
+
+## Rehearse in the virtual room
+
+1. Open **Performance and creation**, then **Virtual rehearsals**. Make a room once, then plan a rehearsal with date, song and tempo.
+2. Put the link of a Google Meet call into the rehearsal when you want to speak with each other. The room itself sends no voices.
+3. The room opens 30 minutes before. The person who leads starts the beat, chooses the voice and writes words for everybody.
+4. Afterwards you see who came and for how long.
+
+## Work without internet
+
+Each person opens **Documents and tools**, then **Work without internet**, and presses **Prepare this phone**. Do this only on your own phone. Attendance from a phone is official only after CIMS confirms it. Signing out deletes the copy.
+
+## AI agents
+
+Open **Documents and tools**, then **AI agents**. They need a free key in **System**, **AI settings**. An agent only proposes. A person with the right role reads and corrects the proposal, then accepts it, and it is still a draft. The Admin can switch each agent off, limit it and give it advice.
+
+## Connect another system
+
+1. Open **System**, then **Connections and API**. Press **Register a system** and tick only what it needs.
+2. Press **Approve and make a key**. The key is shown once. Give it to the person in a safe way.
+3. Press **Stop** when the system is not used any more or when the key was seen by others.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

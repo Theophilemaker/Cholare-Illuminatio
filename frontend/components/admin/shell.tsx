@@ -8,7 +8,8 @@ import { api } from '@/lib/api';
 import { GROUPS, hubHref, hubsFor, locate, type Hub } from '@/lib/workspace';
 import { Access } from '../access';
 import { LangSelect, ThemeSelect } from '../controls';
-import { forgetPhone } from '../push';
+import { OfflineBoot } from '../offline';
+import { leavePhone } from '../push';
 import { PasswordForm, SessionGate, useUser } from '../session';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../shadcn/dropdown-menu';
 import { Tip, TooltipProvider } from '../shadcn/tooltip';
@@ -60,7 +61,7 @@ function Frame({ children }: { children: ReactNode }) { const tx = useTx();
   const { user } = useUser(); const [open, setOpen] = useState(false); const [unread, setUnread] = useState(0); const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { api('/notifications').then((d) => setUnread(d.unread)).catch(() => {}); }, [path]);
   useEffect(() => { const d = ref.current!; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
-  const out = async () => { try { await forgetPhone(); await api('/auth/logout', 'POST'); } finally { adopt(null, false); location.assign('/'); } };
+  const out = async () => { try { const { queue } = await import('@/lib/offline'); const left = await queue().catch(() => []); if (left.length && !window.confirm(tx('{0} things on this phone were not sent yet. If you sign out, they are lost. Sign out?', left.length))) return; await leavePhone(); await api('/auth/logout', 'POST'); } finally { adopt(null, false); location.assign('/'); } };
   const P = small ? PanelLeftOpen : PanelLeftClose;
   return <TooltipProvider delayDuration={200}><div className={`transition-[grid-template-columns] duration-300 ease-[var(--ease)] lg:grid print:block ${small ? 'lg:grid-cols-[5rem_minmax(0,1fr)]' : 'lg:grid-cols-[16.5rem_minmax(0,1fr)]'}`}>
     <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-[80] focus:bg-gold focus:px-4 focus:py-2 focus:text-navy">{tx('Skip to content')}</a>
@@ -77,6 +78,7 @@ function Frame({ children }: { children: ReactNode }) { const tx = useTx();
           <Person onOut={out} /></div>
       </header>
       {site.maintenance && <p className="no-print bg-gold px-4 py-2 text-center text-[.9375rem] font-semibold text-navy">{tx('Maintenance is on. Only the Admin can use CIMS now.')} <Link href="/dashboard/admin/system" className="underline underline-offset-4">{tx('System settings')}</Link></p>}
+      <OfflineBoot />
       {user.info_due && !user.info_due.must && <p className="no-print border-b border-gold bg-gold/20 px-4 py-2.5 text-center text-[.9375rem] font-semibold">{user.info_due.title}. <Link href={`/info/${user.info_due.token}`} className="link">{tx('Open the form')}</Link></p>}
       <main id="content" className="mx-auto min-h-[calc(100dvh-9rem)] max-w-6xl px-4 py-6 sm:px-8 print:max-w-none print:p-0"><Trail />{children}</main>
       <footer className="no-print border-t border-line px-4 py-5 text-sm text-muted sm:px-8"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2"><p>CIMS, {site.identity.name}</p><p className="font-serif italic">{site.identity.motto}</p><ul className="flex flex-wrap gap-x-5"><li><Link href="/dashboard/help" className="inline-block py-1 hover:text-link hover:underline">{tx('Help')}</Link></li><li><Link href="/privacy" className="inline-block py-1 hover:text-link hover:underline">{tx('Privacy')}</Link></li><li><Link href="/contact" className="inline-block py-1 hover:text-link hover:underline">{tx('Contact us')}</Link></li></ul></div></footer>

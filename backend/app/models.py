@@ -2171,3 +2171,121 @@ class RecordFile(Base):
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (CheckConstraint("status in ('waiting','approved','again')", name="ck_record_files_status"),)
+
+
+# ---------------------------------------------------------------- version 18: live room, offline work, AI agents and connections
+class RoomState(Base):
+    """What the conductor shows in a virtual rehearsal. Everybody in the room reads it every few seconds."""
+    __tablename__ = "room_states"
+    record_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), primary_key=True)
+    state: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    updated_by: Mapped[uuid.UUID | None] = fk("users.id")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RoomVisit(Base):
+    __tablename__ = "room_visits"
+    id: Mapped[uuid.UUID] = pk()
+    record_id: Mapped[uuid.UUID] = fk("records.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    seconds: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    stars: Mapped[int | None] = mapped_column(Integer)
+    comment: Mapped[str] = mapped_column(String(600), default="", server_default="")
+    __table_args__ = (UniqueConstraint("record_id", "user_id"), CheckConstraint("stars between 1 and 5", name="ck_room_visits_stars"))
+
+
+class OfflineItem(Base):
+    """Something that a person did without internet. The phone makes the id, so the same thing never counts twice."""
+    __tablename__ = "offline_items"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    status: Mapped[str] = mapped_column(String(10))
+    message: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("status in ('done','conflict','failed')", name="ck_offline_items_status"),)
+
+
+class AIAgent(Base):
+    """The choices of the Admin for one agent. ai/agents.py describes what the agent does."""
+    __tablename__ = "ai_agents"
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    daily_limit: Mapped[int] = mapped_column(Integer, default=20, server_default="20")
+    advice: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class AITask(Base):
+    """One piece of work of an agent. Its proposals do nothing until a person accepts them."""
+    __tablename__ = "ai_tasks"
+    id: Mapped[uuid.UUID] = pk()
+    agent: Mapped[str] = mapped_column(String(20), index=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    request: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text, default="", server_default="")
+    actions: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    status: Mapped[str] = mapped_column(String(10), default="done", server_default="done", index=True)
+    error: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    provider: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    seconds: Mapped[float] = mapped_column(Float, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    __table_args__ = (CheckConstraint("status in ('waiting','done','failed')", name="ck_ai_tasks_status"),)
+
+
+class ApiClient(Base, Stamped):
+    """Another system that may read approved data. Only a fingerprint of its key is kept."""
+    __tablename__ = "api_clients"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120))
+    contact: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    purpose: Mapped[str] = mapped_column(String(600), default="", server_default="")
+    scopes: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    per_hour: Mapped[int] = mapped_column(Integer, default=300, server_default="300")
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting")
+    key_start: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    key_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    last_used_at: Mapped[datetime | None] = ts()
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("status in ('waiting','active','stopped')", name="ck_api_clients_status"),)
+
+
+class ApiCall(Base):
+    __tablename__ = "api_calls"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    client_id: Mapped[uuid.UUID | None] = fk("api_clients.id", "CASCADE", index=True)
+    method: Mapped[str] = mapped_column(String(8))
+    path: Mapped[str] = mapped_column(String(200))
+    status: Mapped[int] = mapped_column(Integer)
+    ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class Webhook(Base, Stamped):
+    __tablename__ = "webhooks"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120))
+    url: Mapped[str] = mapped_column(String(500))
+    events: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    secret_enc: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+class WebhookDelivery(Base):
+    __tablename__ = "webhook_deliveries"
+    id: Mapped[uuid.UUID] = pk()
+    webhook_id: Mapped[uuid.UUID] = fk("webhooks.id", "CASCADE", False, index=True)
+    event: Mapped[str] = mapped_column(String(40))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting", index=True)
+    code: Mapped[int | None] = mapped_column(Integer)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    __table_args__ = (CheckConstraint("status in ('waiting','sent','failed')", name="ck_webhook_deliveries_status"),)

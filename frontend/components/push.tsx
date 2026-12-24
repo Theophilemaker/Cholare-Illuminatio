@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { BellRing, Smartphone } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
+import { wipe } from '@/lib/offline';
 import { Notice, useTx } from './ui';
 
 type State = 'wait' | 'none' | 'install' | 'blocked' | 'off' | 'on';
@@ -10,6 +11,7 @@ const able = () => 'serviceWorker' in navigator && 'PushManager' in window && 'N
 const current = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() ?? null;
 
 /** Before signing out: this phone must not show the messages of the person who left. */
+export async function leavePhone() { await forgetPhone(); await wipe().catch(() => {}); }
 export async function forgetPhone() {
   try { const s = able() && (await current()); if (s) { await api('/push/off', 'POST', { endpoint: s.endpoint }); await s.unsubscribe(); } } catch { /* signing out goes on */ }
 }

@@ -15,6 +15,7 @@ from ...models import Record, User
 from ...schemas import _safe_url
 from ...services import files
 from ...services.centres import CENTRES, FREE, OPEN, STATUS, kind_of
+from ...services.hooks import emit
 from ...services.notify import notify, users_with
 from ...services.site import media_by_id
 from ...services.table import csv_file
@@ -153,7 +154,7 @@ def visible(db: Session, centre: str, user: User) -> list[Record]:
     return [r for r in rows if r.created_by == user.id or (kind_of(centre, r.kind) and kind_of(centre, r.kind)["see"] == "member" and (r.status in OPEN or r.id in mine))]
 
 
-def numbers(db: Session, centre: str, rows: list[Record]) -> list[dict]:
+def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[dict]:
     """The cards at the top. Every number is counted now, from the entries that this person may see."""
     is_ = lambda kind, *st: [r for r in rows if r.kind == kind and (not st or r.status in st)]  # noqa: E731
     card = lambda label, n, kind="", status="": {"label": label, "value": n, "kind": kind, "status": status}  # noqa: E731
@@ -170,6 +171,10 @@ def numbers(db: Session, centre: str, rows: list[Record]) -> list[dict]:
         case "network":
             ok = is_("partner", *OPEN)
             return [card("Partner choirs", len(ok), "partner"), card("Countries", many("country", ok)), card("Active partnerships", len(is_("partner", "running")), "partner", "running"), card("Requests to answer", len(is_("request", "waiting")), "request", "waiting"), card("Coming activities", len(soon(is_("exchange", *OPEN))), "exchange")]
+        case "rehearsal":
+            V = m.RoomVisit
+            live = db.scalar(select(func.count(func.distinct(V.record_id))).where(V.last_seen_at > t - timedelta(seconds=45)))
+            return [card("Rooms in use now", live), card("Coming rehearsals", len(soon(is_("session", "approved", "running"))), "session", "approved"), card("Virtual rooms", len(is_("room", *OPEN)), "room"), card("My virtual rehearsals", db.scalar(select(func.count()).where(V.user_id == user_id)) if user_id else 0), card("My minutes in the rooms", round((db.scalar(select(func.sum(V.seconds)).where(V.user_id == user_id)) or 0) / 60) if user_id else 0)]
         case "projects" | "audio":
             kind = "project"
             return [card("Active projects", len(is_(kind, "approved", "running")), kind), card("Recordings sent", sum(sounds.values())), card("Recordings to check", sounds.get("waiting", 0)), card("Accepted recordings", sounds.get("approved", 0)), card("Completed", len(is_(kind, "done")), kind, "done")]
@@ -215,8 +220,8 @@ def dashboard(centre: str, user: User = Depends(member), db: Session = Depends(g
     events = db.execute(select(m.Event.id, m.Event.title, m.Event.starts_at).where(m.Event.starts_at >= now() - timedelta(days=30), m.Event.status.in_(["published", "private"])).order_by(m.Event.starts_at).limit(100)).all() if any(k.get("event") for k in c["kinds"].values()) else []
     songs = db.execute(select(m.Song.id, m.Song.title).order_by(m.Song.title).limit(500)).all() if any(k.get("song") for k in c["kinds"].values()) else []
     return {"code": centre, "title": c["title"], "about": c["about"], "public": c.get("public", ""), "map": c.get("map", False), "browse": c.get("browse", []), "lead": boss,
-            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
-            "status": STATUS, "numbers": numbers(db, centre, rows), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
+            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form", "live")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
+            "status": STATUS, "numbers": numbers(db, centre, rows, user.id), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
             "activity": [{"id": x.id, "record_id": x.record_id, "title": ids[x.record_id].title, "kind": x.kind, "text": x.text if x.kind == "status" else "", "by": by.get(x.user_id, ""), "at": x.created_at} for x in log],
             "events": [{"id": i, "title": t, "starts_at": s} for i, t, s in events], "songs": [{"id": i, "title": t} for i, t in songs]}
 
@@ -445,6 +450,8 @@ def state(centre: str, rid: UUID, body: StateIn, request: Request, user: User = 
     if body.is_public is not None and boss:
         if body.is_public and not public_ok(k, r):
             raise HTTPException(409, "It can be public only after it is accepted, and when the rights allow it.")
+        if body.is_public and not r.is_public and r.kind == "partner":
+            emit(db, "partner.published", {"id": str(r.id), "name": r.title, "country": r.data.get("country", ""), "city": r.data.get("city", "")})
         r.is_public = body.is_public
     if r.status not in OPEN:
         r.is_public = False

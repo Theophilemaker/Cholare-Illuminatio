@@ -1,9 +1,9 @@
 # API list
 
-501 addresses of version 16, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+571 addresses of version 18, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
-- Sign-in uses a cookie that scripts cannot read. There are no API keys for outsiders.
+- Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
 - Every change (POST, PUT, DELETE) needs the header `X-CIMS-Request: 1`.
 - The server checks the permission of the person on every call. 401 = please sign in, 403 = not allowed, 404 = not found or not for you, 422 = something in the form is wrong, 429 = too many tries.
 - Every address that ends with `.csv` also answers with `.xlsx`.
@@ -708,3 +708,113 @@
 | POST | `/api/admin/backups/restores` | A record of something that a person did in Neon. CIMS cannot see it by itself. |
 | POST | `/api/admin/backups/{jid}/test` | Reads the copy back and counts it. The live data is never touched. |
 | POST | `/api/admin/backups/{jid}/file` | Download Backup |
+
+## Centres
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/centres/{centre}` | Dashboard |
+| GET | `/api/centres/{centre}/list.csv` | List File |
+| POST | `/api/centres/{centre}/records` | Create |
+| GET | `/api/centres/{centre}/records/{rid}` | Read |
+| PUT | `/api/centres/{centre}/records/{rid}` | Change |
+| DELETE | `/api/centres/{centre}/records/{rid}` | Only something that was never accepted, or that was stopped. Everything else keeps its history. |
+| POST | `/api/centres/{centre}/records/{rid}/tick` | One step of a checklist. Everybody who works on it may tick. |
+| POST | `/api/centres/{centre}/records/{rid}/status` | State |
+| POST | `/api/centres/{centre}/records/{rid}/notes` | Comment |
+| GET | `/api/centres/{centre}/people` | Choose |
+| POST | `/api/centres/{centre}/records/{rid}/people` | A leader adds somebody. A member adds only himself or herself: as a helper, or as an applicant. |
+| POST | `/api/centres/{centre}/records/{rid}/people/{pid}` | Answer Person |
+| POST | `/api/centres/{centre}/records/{rid}/files` | Add File |
+| GET | `/api/centres/{centre}/records/{rid}/files/{fid}` | Open File |
+| POST | `/api/centres/{centre}/records/{rid}/files/{fid}` | Review File |
+| DELETE | `/api/centres/{centre}/records/{rid}/files/{fid}` | Drop File |
+| GET | `/api/site/centres/{centre}` | Site List |
+| POST | `/api/site/centres/{centre}/ask` | Guest |
+
+## Member information
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/info/{token}` | Open Form |
+| POST | `/api/info/{token}` | Answer |
+| POST | `/api/info/{token}/guest` | A singer without an account. Nothing changes until a leader has checked it. |
+| GET | `/api/member-info` | Rounds |
+| POST | `/api/member-info` | Start |
+| PUT | `/api/member-info/{rid}` | Change |
+| POST | `/api/member-info/{rid}` | Step |
+| POST | `/api/member-info/answers/{aid}` | Accepting writes the details into the account with the same email. Without an account, a new member is made; the person chooses a password with "Forgot password". |
+| GET | `/api/member-info/files/members.pdf` | Members Pdf |
+| GET | `/api/member-info/files/{uid}.pdf` | One Pdf |
+| GET | `/api/member-info/files/members-with-photos` | Members Excel |
+
+## Plans
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/plans` | Plans |
+| POST | `/api/plans` | Make |
+| PUT | `/api/plans/{pid}` | Edit |
+| DELETE | `/api/plans/{pid}` | Drop |
+| GET | `/api/plans/{pid}.pdf` | Plan Pdf |
+| GET | `/api/plans/{pid}.csv` | Plan File |
+| GET | `/api/passport` | My Passport |
+| GET | `/api/passport.pdf` | Passport Pdf |
+| GET | `/api/forecast` | Forecast |
+| GET | `/api/organisation` | Structure only. Members see names of leaders and counts; lists of people need the right to see members. Never care or money. |
+
+## Virtual rehearsal
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/virtual/{sid}` | Room |
+| POST | `/api/virtual/{sid}/here` | Sent every few seconds. Time counts only while the room is open on the screen. |
+| PUT | `/api/virtual/{sid}/state` | Conduct |
+| POST | `/api/virtual/{sid}/leave` | Leave |
+| POST | `/api/virtual/{sid}/opinion` | Opinion |
+| GET | `/api/virtual/{sid}/people` | Everybody sees how many came. Names and opinions are for the leaders; an opinion has no name. |
+
+## Offline
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/offline/bundle` | Only what this person may see now. Never money, care, passwords or lists of members, except the attendance sheets of a leader for these days. |
+| POST | `/api/offline/sync` | Sync |
+| GET | `/api/offline/log` | Log |
+
+## AI agents
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/agents` | Centre |
+| POST | `/api/agents/ask` | Work |
+| GET | `/api/agents/tasks/{tid}` | Read |
+| DELETE | `/api/agents/tasks/{tid}` | Forget |
+| POST | `/api/agents/tasks/{tid}/decide` | Decide |
+| PUT | `/api/agents/settings/{code}` | Configure |
+
+## Connections
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/connect` | Centre |
+| POST | `/api/connect/clients` | A leader registers another system. It has no key until the Admin approves it. |
+| PUT | `/api/connect/clients/{cid}` | Edit |
+| POST | `/api/connect/clients/{cid}` | Step |
+| POST | `/api/connect/webhooks` | Add Hook |
+| POST | `/api/connect/webhooks/{wid}` | Hook Step |
+| POST | `/api/connect/deliveries/{did}` | Again |
+
+## API version 1
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/v1` | What this API offers. No key is needed here. |
+| GET | `/api/v1/events` | Public activities from today on, at most 100. |
+| GET | `/api/v1/songs` | Public song list, without words or notes. |
+| GET | `/api/v1/news` | The last 30 public articles. |
+| GET | `/api/v1/partners` | Partner choirs that a leader published. Never contact details. |
+| GET | `/api/v1/heritage` | The archive, only entries that may be shared. |
+| GET | `/api/v1/numbers` | Counts only. |
+| POST | `/api/v1/collaboration-requests` | Another platform sends the wish of a choir. A leader answers it in CIMS. |
+| GET | `/api/v1/calendar.ics` | Public activities for Google Calendar, Outlook or a phone. No key is needed. |

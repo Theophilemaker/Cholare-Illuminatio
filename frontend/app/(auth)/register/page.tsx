@@ -9,7 +9,7 @@ import { api, ApiError } from '@/lib/api';
 /** Only somebody who may change the settings sees this. */
 function Reopen() {
   const tx = useTx(); const [boss, setBoss] = useState(false); const [err, setErr] = useState(''); useEffect(() => { api('/auth/me').then((d) => { if (d.user) api('/admin/settings/system').then(() => setBoss(true)).catch(() => {}); }).catch(() => {}); }, []);
-  if (!boss) return null;
+  if (!boss) return <p className="mt-4 text-center text-[.9375rem] text-muted">{tx('Are you the Admin?')} <Link href="/login" className="link">{tx('Sign in to open the registration')}</Link></p>;
   return <div className="mt-6 rounded-xl bg-tint p-4 text-center"><p>{tx('You may change this. New people can register again when you open the registration.')}</p><button type="button" className="btn-gold mt-3" onClick={async () => { try { const s = await api('/admin/settings/system'); await api('/admin/settings/system', 'PUT', { ...s, registration_open: true }); location.reload(); } catch (e) { setErr((e as ApiError).message); } }}>{tx('Open the registration')}</button>{err && <div className="mt-3"><Notice kind="bad">{err}</Notice></div>}</div>;
 }
 const ICONS = [Mic, Sprout, BookOpenText, CalendarDays, HeartHandshake];

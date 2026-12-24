@@ -138,10 +138,16 @@
 | Heritage archive, international network with world map, research, performance languages, global choir; accepted entries can go on the website | 17 | Tested | Real entries, permission for each work |
 | Compositions with versions, audio production with measurement in the browser, concert production | 17 | Tested with test sounds, not with a real microphone | Files up to 4 MB; private storage |
 | Goals and risks, green choir, venues and bookings without double use, inclusive participation | 17 | Tested | |
+| Virtual rehearsal room in 3D or as a simple picture: four voices, conductor, beat, words for everybody, recordings, attendance and opinions without names | 18 | Tested with four browsers | VR headset is prepared, but was never tried with a real one |
+| Work without internet: encrypted copy on the phone, answers, practice and attendance are sent later; two different answers wait for a person | 18 | Tested in the browser without internet | Each member presses "Prepare this phone" once |
+| 13 AI agents. They read only what the person may see, and only propose drafts | 18 | Tested with a stand-in for the service | A free Gemini or Groq key |
+| Connections: keys with limits, API version 1, signed webhooks, log, guide for developers | 18 | Tested | |
+| Warning on the dashboard of the Admin when the registration is closed | 18 | Tested | |
 
 ## Not in this version
 
-- Virtual rehearsal room, work without internet with later sending, AI agents with approval, and the centre for connections with other systems. They are planned for version 18.
+- Sound between singers in the virtual rehearsal room. Over the internet the voices would arrive too late to sing together. For speaking, open a call (Google Meet or another service) from the room.
+- A payment service, and automatic reading from other systems. Other systems can read approved data from CIMS.
 - Several people who type in the same text at the same moment. CIMS keeps every version and warns before one change overwrites another.
 - Automatic mixing or repairing of recordings.
 
