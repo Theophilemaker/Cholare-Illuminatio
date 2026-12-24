@@ -490,5 +490,8 @@ class AlumniIn(In):
     location: S(120) = ""
     story: S(4000) = ""
     offers_mentorship: bool = False
+    mentor_topics: list[Literal["studies", "career", "music", "faith", "business", "technology", "leadership", "personal", "skills", "other"]] = Field(default=[], max_length=10)
+    mentor_skills: S(500) = ""
+    mentor_places: int = Field(default=2, ge=1, le=10)
     consent_directory: bool = False
     status: Literal["pending", "approved", "rejected"] = "pending"

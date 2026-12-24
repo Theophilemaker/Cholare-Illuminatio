@@ -1,5 +1,6 @@
 """The alumni area: own details, directory, reunions, opportunities, mentorship, support records and the coordinator's report.
 A former member never gets the rights of an active member, and nobody's email or phone is shown without their choice."""
+import re
 from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
@@ -59,7 +60,7 @@ def own(db: Session, user: User) -> A:
     return p
 
 
-MINE = ("full_name", "email", "phone", "years_active", "voice_family", "occupation", "location", "story", "offers_mentorship", "consent_directory", "share_contact", "status")
+MINE = ("full_name", "email", "phone", "years_active", "voice_family", "occupation", "location", "story", "offers_mentorship", "mentor_topics", "mentor_skills", "mentor_places", "consent_directory", "share_contact", "status")
 
 
 # ---------------------------------------------------------------- the area of a former member
@@ -76,6 +77,9 @@ def home(user: User = Depends(alum), db: Session = Depends(get_db)):
             "mentoring": db.scalar(select(func.count()).select_from(M).where(M.mentor_id == user.id, M.status.in_(["proposed", "active"])))}
 
 
+Topic = Literal["studies", "career", "music", "faith", "business", "technology", "leadership", "personal", "skills", "other"]
+
+
 class OwnIn(Strict):
     phone: str = Field(default="", max_length=30, pattern=r"^(|\+?[0-9 ()\-]{7,30})$")
     years_active: str = Field(default="", max_length=40)
@@ -84,6 +88,9 @@ class OwnIn(Strict):
     location: str = Field(default="", max_length=120)
     story: str = Field(default="", max_length=4000)
     offers_mentorship: bool = False
+    mentor_topics: list[Topic] = Field(default=[], max_length=10)
+    mentor_skills: str = Field(default="", max_length=500)
+    mentor_places: int = Field(default=2, ge=1, le=10)
     consent_directory: bool = False
     share_contact: bool = False
 
@@ -194,19 +201,31 @@ def mentors(db: Session) -> list[tuple[User, A]]:
     return [(u, p) for u, p in db.execute(select(User, A).join(A, A.user_id == User.id).where(A.offers_mentorship, A.status == "approved", User.account_status == "active").order_by(User.full_name)) if is_alum(u)]
 
 
+def guiding(db: Session) -> dict:
+    """How many members each mentor guides, or was asked to guide."""
+    return dict(db.execute(select(M.mentor_id, func.count()).where(M.status.in_(["active", "proposed"]), M.mentor_id.is_not(None)).group_by(M.mentor_id)).all())
+
+
+COMMON_WORDS = {"about", "after", "again", "their", "there", "these", "would", "which", "learn", "better", "please", "think", "want", "with", "that", "this", "have", "from", "help", "your", "what", "when", "work", "like", "more", "need", "make"}
+
+
+def words_of(text: str) -> set[str]:
+    return {w for w in re.findall(r"[^\W\d_]{4,}", text.lower()) if w not in COMMON_WORDS}
+
+
 def contact(u: User | None) -> dict | None:
     return {"name": u.full_name, "email": u.email, "phone": u.phone} if u else None
 
 
 @router.get("/mentorship")
 def mentorship(user: User = Depends(choir), db: Session = Depends(get_db)):
-    n, boss = names(db), "alumni.manage" in permissions_of(user)
+    n, boss, busy = names(db), "alumni.manage" in permissions_of(user), guiding(db)
     base = lambda x: jsonable(x, hide=("mentee_id", "mentor_id", "wished_id", "updated_at"))  # noqa: E731
     # Email and phone appear only after the mentor has agreed.
     person = lambda x, uid: contact(db.get(User, uid)) if x.status == "active" and uid else None
     order = lambda s: s.order_by(M.created_at.desc()).limit(200)
     d = {"member": is_member(user),
-         "mentors": [{"id": u.id, "name": u.full_name, "occupation": p.occupation, "location": p.location} for u, p in mentors(db)],
+         "mentors": [{"id": u.id, "name": u.full_name, "occupation": p.occupation, "location": p.location, "topics": p.mentor_topics, "skills": p.mentor_skills, "free": max(0, p.mentor_places - busy.get(u.id, 0))} for u, p in mentors(db)],
          "mine": [{**base(x), "mentor": n.get(x.mentor_id) if x.status in ("active", "ended") else None, "contact": person(x, x.mentor_id)} for x in db.scalars(order(select(M).where(M.mentee_id == user.id)))],
          "mentoring": [{**base(x), "mentee": n.get(x.mentee_id), "contact": person(x, x.mentee_id)} for x in db.scalars(order(select(M).where(M.mentor_id == user.id, M.status.in_(["proposed", "active", "ended"]))))]}
     if boss:
@@ -215,7 +234,7 @@ def mentorship(user: User = Depends(choir), db: Session = Depends(get_db)):
 
 
 class AskIn(Strict):
-    topic: Literal["studies", "career", "music", "faith", "business", "technology", "leadership", "personal", "skills", "other"]
+    topic: Topic
     goal: str = Field(min_length=10, max_length=2000)
     wished_id: UUID | None = None
 
@@ -233,6 +252,24 @@ def ask(body: AskIn, user: User = Depends(choir), db: Session = Depends(get_db))
     notify(db, [u for u in users_with(db, "alumni.manage") if u.id != user.id], "New mentorship request", f"From {user.full_name}", "/dashboard/mentorship")
     db.commit()
     return {"ok": True}
+
+
+@router.get("/mentorship/{mid}/matches")
+def matches(mid: UUID, _: User = Depends(CAN), db: Session = Depends(get_db)):
+    """Who may fit, with the reasons. Simple rules count: the topic, the same words, a free place, the wish of the member. The coordinator decides."""
+    x = db.get(M, mid)
+    if not x:
+        raise HTTPException(404, "This request is not available.")
+    busy, goal, out = guiding(db), words_of(x.goal), []
+    for u, p in mentors(db):
+        if u.id == x.mentee_id:
+            continue
+        same = sorted(goal & words_of(f"{p.mentor_skills} {p.occupation}"))[:5]
+        free = p.mentor_places - busy.get(u.id, 0) + (x.mentor_id == u.id)
+        fits = x.topic in p.mentor_topics
+        out.append({"id": u.id, "name": u.full_name, "occupation": p.occupation, "skills": p.mentor_skills, "topic": fits, "words": same, "free": max(0, free), "wished": x.wished_id == u.id,
+                    "points": (4 if fits else 0) + min(3, len(same)) + (3 if x.wished_id == u.id else 0) - (5 if free <= 0 else 0)})
+    return sorted(out, key=lambda r: (-r["points"], r["name"]))
 
 
 class StepIn(Strict):

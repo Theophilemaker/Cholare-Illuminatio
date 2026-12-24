@@ -3232,5 +3232,29 @@ insert into award_kinds (code, name, about, icon, colour, position) values ('yea
 
 UPDATE alembic_version SET version_num='0018' WHERE alembic_version.version_num = '0017';
 
+-- Running upgrade 0018 -> 0019
+
+ALTER TABLE attachments DROP CONSTRAINT ck_attachments_kind;
+
+ALTER TABLE attachments ADD CONSTRAINT ck_attachments_kind CHECK (kind in ('event','meeting','task','travel'));
+
+ALTER TABLE alumni_profiles ADD COLUMN mentor_topics JSONB DEFAULT '[]' NOT NULL;
+
+ALTER TABLE alumni_profiles ADD COLUMN mentor_skills VARCHAR(500) DEFAULT '' NOT NULL;
+
+ALTER TABLE alumni_profiles ADD COLUMN mentor_places INTEGER DEFAULT '2' NOT NULL;
+
+ALTER TABLE finance_entries ADD COLUMN travel_id UUID;
+
+CREATE INDEX ix_finance_entries_travel_id ON finance_entries (travel_id);
+
+ALTER TABLE finance_entries ADD CONSTRAINT fk_finance_entries_travel_id FOREIGN KEY(travel_id) REFERENCES travels (id) ON DELETE SET NULL;
+
+ALTER TABLE travels ADD COLUMN purpose VARCHAR(500) DEFAULT '' NOT NULL;
+
+ALTER TABLE travels ADD COLUMN budget BIGINT DEFAULT '0' NOT NULL;
+
+UPDATE alembic_version SET version_num='0019' WHERE alembic_version.version_num = '0018';
+
 COMMIT;
 

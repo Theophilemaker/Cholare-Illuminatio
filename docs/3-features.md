@@ -123,6 +123,9 @@
 | History of the member card, stop a lost card | 15 | Tested |  |
 | Copies of pictures and files, bring back missing files, list of recoveries | 15 | Tested with a test storage | The private S3 storage |
 | Footer with letter circles, own colours and movement | 15 | Tested |  |
+| Journeys with purpose, budget, money from Finance, files and emergency contacts | 16 | Tested | The treasurer chooses the journey in the finance record |
+| Check-in at meetings with a changing code or the member card | 16 | Tested. The camera was not tested on a real phone | |
+| Mentors choose topics, skills and places; good matches with reasons | 16 | Tested | Mentors fill in their alumni details |
 
 ## Not in this version
 

@@ -23,11 +23,13 @@ from ...services.site import get_group
 from .community import card_seal
 from .documents import WRONG_FILE
 from .people import attendance_scope, attendance_sheet
+from .travel import find as find_journey
+from .travel import runs
 from .work import can_run, get_meeting, get_task, manages
 
 router = APIRouter(tags=["Daily life"])
 A, Q = m.Attachment, m.ChangeRequest
-Kind = Literal["event", "meeting", "task"]
+Kind = Literal["event", "meeting", "task", "travel"]
 
 
 # ---------------------------------------------------------------- files
@@ -36,6 +38,9 @@ def rights(db: Session, kind: Kind, tid: UUID, user: User) -> tuple[bool, bool]:
     if kind == "meeting":
         x = get_meeting(db, tid, user)
         boss = can_run(db, user, x)
+        return boss, boss
+    if kind == "travel":  # the travellers read, the organisers add
+        boss = runs(find_journey(db, tid, user), user)
         return boss, boss
     if kind == "task":  # the person who does the task adds the proof
         t = get_task(db, tid, user)
@@ -173,9 +178,33 @@ def block_card(uid: UUID, request: Request, user: User = Depends(require("member
     return {"ok": True}
 
 
+def by_card(db: Session, code: str) -> User | None:
+    code = code.strip()
+    where = User.card_code == code[5:] if code.startswith("CIMS:") else User.membership_number == re.sub(r"\s", "", code).upper()
+    return db.scalar(select(User).where(where, User.id.not_in(full_ids())))
+
+
 class CheckIn(BaseModel):
     code: str = Field(min_length=3, max_length=80)
     at: datetime | None = None  # scanned without internet and sent later
+
+
+@router.post("/meetings/{mid}/scan")
+def scan_at_meeting(mid: UUID, body: CheckIn, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    """The organiser scans the card of somebody who is invited."""
+    x = get_meeting(db, mid, user, True)
+    seen = body.at if body.at and body.at.tzinfo and now() - timedelta(hours=48) <= body.at <= now() + timedelta(minutes=5) else now()
+    if x.status == "cancelled" or x.minutes_status == "approved" or not x.starts_at - timedelta(hours=3) <= seen <= x.starts_at + timedelta(hours=8):
+        raise HTTPException(409, "Check-in is open from three hours before a meeting until eight hours after its start.")
+    u = by_card(db, body.code)
+    p = next((p for p in x.people if u and p.user_id == u.id), None)
+    if not p:
+        raise HTTPException(404, "This person is not on the list of this meeting.")
+    again, p.presence = p.presence == "present", "present"
+    if not again:
+        audit(db, user, "meeting.checked_in", "meeting", mid, f"{x.title}: {u.full_name}", request=request)
+    db.commit()
+    return {"name": u.full_name, "photo_id": u.photo_id, "section": u.section.name if u.section else "", "status": "present", "again": again, "came": sum(q.presence == "present" for q in x.people)}
 
 
 @router.post("/checkin/{eid}")
@@ -188,9 +217,7 @@ def check_in(eid: UUID, body: CheckIn, request: Request, user: User = Depends(cu
         seen = body.at
     if not e or e.status != "published" or not e.starts_at - timedelta(hours=3) <= seen <= (e.ends_at or e.starts_at + timedelta(hours=6)) + timedelta(hours=2):
         raise HTTPException(409, "Check-in is open from three hours before an activity until two hours after it.")
-    code = body.code.strip()
-    where = User.card_code == code[5:] if code.startswith("CIMS:") else User.membership_number == re.sub(r"\s", "", code).upper()
-    u = db.scalar(select(User).where(where, User.id.not_in(full_ids())))
+    u = by_card(db, body.code)
     if not u or u.id not in {p["id"] for p in attendance_sheet(eid, user, db)["people"]}:
         raise HTTPException(404, "This card does not belong to a member on this sheet.")
     R = m.AttendanceRecord

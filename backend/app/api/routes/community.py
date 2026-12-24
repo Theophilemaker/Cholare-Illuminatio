@@ -139,6 +139,45 @@ def screen(eid: UUID, user: User = Depends(current_user), db: Session = Depends(
             "qr": segno.make(f"{get_settings().app_url}/dashboard/checkin?e={eid}&c={door_code(eid, step)}", error="m").svg_data_uri(scale=10, dark="#071C46", light="#fff", border=2)}
 
 
+def meeting_open(x) -> bool:
+    return x.status != "cancelled" and x.minutes_status != "approved" and x.starts_at - timedelta(hours=1) <= now() <= x.starts_at + timedelta(hours=5)
+
+
+@router.get("/meetings/{mid}/screen")
+def meeting_screen(mid: UUID, user: User = Depends(member), db: Session = Depends(get_db)):
+    from .work import get_meeting
+    x = get_meeting(db, mid, user, True)
+    if not meeting_open(x):
+        raise HTTPException(409, "This code works from one hour before the meeting until five hours after its start.")
+    step = int(now().timestamp()) // SECONDS
+    return {"title": x.title, "seconds": SECONDS - int(now().timestamp()) % SECONDS, "came": sum(p.presence == "present" for p in x.people),
+            "qr": segno.make(f"{get_settings().app_url}/dashboard/checkin?m={mid}&c={door_code(f'meeting:{mid}', step)}", error="m").svg_data_uri(scale=10, dark="#071C46", light="#fff", border=2)}
+
+
+class MeetingDoorIn(In):
+    code: str = Field(min_length=10, max_length=40)
+
+
+@router.post("/meetings/{mid}/checkin")
+def check_in_meeting(mid: UUID, body: MeetingDoorIn, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    """Only somebody who is invited, and only with the code of this minute."""
+    rate_limit(db, f"door:{user.id}", 20, 3600)
+    x, step = db.get(m.Meeting, mid), int(now().timestamp()) // SECONDS
+    p = db.scalar(select(m.MeetingPerson).where(m.MeetingPerson.meeting_id == mid, m.MeetingPerson.user_id == user.id).with_for_update())
+    if not x or not p or not meeting_open(x):
+        raise HTTPException(409, "There is no check-in for you at this meeting now.")
+    if body.code not in (door_code(f"meeting:{mid}", step), door_code(f"meeting:{mid}", step - 1)):
+        raise HTTPException(409, "This code is too old. Scan the code on the screen again.")
+    if p.presence == "present":
+        return {"title": x.title, "status": "present", "again": True}
+    if p.presence != "invited":
+        raise HTTPException(409, "The organiser has already recorded something else. Speak with the organiser.")
+    p.presence = "present"
+    audit(db, user, "meeting.self", "meeting", mid, x.title, request=request)
+    db.commit()
+    return {"title": x.title, "status": "present", "again": False}
+
+
 class DoorIn(In):
     event_id: UUID
     code: str = Field(min_length=10, max_length=40)

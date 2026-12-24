@@ -21,9 +21,9 @@ export function MemberCard() {
 }
 
 /** The camera reads the cards one after the other. A member number can be typed when there is no camera. */
-export function CheckIn({ event, onClose }: { event: { id: string; title: string }; onClose: () => void }) {
+export function CheckIn({ event, meeting, onClose }: { event: { id: string; title: string }; meeting?: boolean; onClose: () => void }) {
   const tx = useTx(); const video = useRef<HTMLVideoElement>(null); const [on, setOn] = useState(false); const [err, setErr] = useState(''); const [got, setGot] = useState<any>(null); const [text, setText] = useState(''); const last = useRef({ code: '', at: 0 }); const busy = useRef(false); const [saved, setSaved] = useState(0);
-  const send = async (code: string) => { if (busy.current) return; busy.current = true; try { const r = await api(`/checkin/${event.id}`, 'POST', { code }); setGot(r); setErr(''); setText(''); navigator.vibrate?.(80); } catch (e) { if (!(e as ApiError).status) { keep({ event: event.id, code, at: new Date().toISOString() }); setSaved((n) => n + 1); setText(''); setErr(''); navigator.vibrate?.(80); } else setErr((e as ApiError).message); setGot(null); } busy.current = false; };
+  const send = async (code: string) => { if (busy.current) return; busy.current = true; try { const r = await api(meeting ? `/meetings/${event.id}/scan` : `/checkin/${event.id}`, 'POST', { code }); setGot(r); setErr(''); setText(''); navigator.vibrate?.(80); } catch (e) { if (!(e as ApiError).status) { keep({ event: event.id, meeting, code, at: new Date().toISOString() }); setSaved((n) => n + 1); setText(''); setErr(''); navigator.vibrate?.(80); } else setErr((e as ApiError).message); setGot(null); } busy.current = false; };
   useEffect(() => { if (!on) return; let live = true, stream: MediaStream | undefined, timer: ReturnType<typeof setTimeout>;
     (async () => { try { const [{ default: jsQR }, s] = await Promise.all([import('jsqr'), navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })]); stream = s; if (!live) return s.getTracks().forEach((t) => t.stop());
         const v = video.current!; v.srcObject = s; await v.play(); const c = document.createElement('canvas'); const g = c.getContext('2d', { willReadFrequently: true })!;

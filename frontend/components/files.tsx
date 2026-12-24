@@ -8,7 +8,7 @@ import { useData } from './session';
 import { Modal, useTx } from './ui';
 
 /** The files of one activity, meeting or task. It shows nothing when there is no file and the person may not add one. */
-export function Files({ kind, id, plain }: { kind: 'event' | 'meeting' | 'task'; id: string; plain?: boolean }) {
+export function Files({ kind, id, plain }: { kind: 'event' | 'meeting' | 'task' | 'travel'; id: string; plain?: boolean }) {
   const tx = useTx(); const { data: d, setData } = useData<{ can_add: boolean; items: any[] }>(`/files/${kind}/${id}`); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [del, setDel] = useState<any>(null);
   if (!d || (!d.can_add && !d.items.length)) return null;
   const add = async (f?: File) => { if (!f) return; setBusy(true); setErr(''); try { const b = new FormData(); b.append('file', f); setData(await api(`/files/${kind}/${id}`, 'POST', b)); } catch (e) { setErr((e as ApiError).message); } setBusy(false); };

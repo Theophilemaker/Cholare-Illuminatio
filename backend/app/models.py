@@ -503,6 +503,9 @@ class AlumniProfile(Base, Stamped):
     location: Mapped[str] = mapped_column(String(120), default="", server_default="")
     story: Mapped[str] = mapped_column(Text, default="", server_default="")
     offers_mentorship: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    mentor_topics: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    mentor_skills: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    mentor_places: Mapped[int] = mapped_column(Integer, default=2, server_default="2")  # how many members at the same time
     consent_directory: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")  # pending|approved|rejected
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), unique=True)  # the account that opens the alumni area
@@ -561,6 +564,8 @@ class Travel(Base, Stamped):
     event_id: Mapped[uuid.UUID | None] = fk("events.id")
     coordinator_id: Mapped[uuid.UUID | None] = fk("users.id")
     destination: Mapped[str] = mapped_column(String(200))
+    purpose: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    budget: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     meeting_point: Mapped[str] = mapped_column(String(200), default="", server_default="")
     leaves_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     returns_at: Mapped[datetime | None] = ts()
@@ -1363,6 +1368,7 @@ class FinanceEntry(Base, Stamped):
     receipt_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
     receipt_file_id: Mapped[uuid.UUID | None] = fk("private_files.id")
     project_id: Mapped[uuid.UUID | None] = fk("outreach_projects.id", index=True)
+    travel_id: Mapped[uuid.UUID | None] = fk("travels.id", index=True)
     status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     decided_by: Mapped[uuid.UUID | None] = fk("users.id")
@@ -1489,7 +1495,7 @@ class Attachment(Base):
     file_size: Mapped[int] = mapped_column(Integer)
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    __table_args__ = (CheckConstraint("kind in ('event','meeting','task')", name="ck_attachments_kind"),)
+    __table_args__ = (CheckConstraint("kind in ('event','meeting','task','travel')", name="ck_attachments_kind"),)
 
 
 class ChangeRequest(Base):

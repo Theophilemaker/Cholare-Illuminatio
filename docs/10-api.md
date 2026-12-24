@@ -1,6 +1,6 @@
 # API list
 
-495 addresses of version 15, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+501 addresses of version 16, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. There are no API keys for outsiders.
@@ -37,6 +37,7 @@
 | POST | `/api/opportunities/{oid}` | Decide Opportunity |
 | GET | `/api/mentorship` | Mentorship |
 | POST | `/api/mentorship` | Ask |
+| GET | `/api/mentorship/{mid}/matches` | Who may fit, with the reasons. Simple rules count: the topic, the same words, a free place, the wish of the member. The coordinator decides. |
 | POST | `/api/mentorship/{mid}` | Step |
 | POST | `/api/mentorship/{mid}/feedback` | After the end, both people may say how it was. The other person and the coordinator read it. |
 | POST | `/api/admin/alumni/{aid}/account` | Gives a checked record its own sign-in. The account can open the alumni area only. |
@@ -163,6 +164,7 @@
 | GET | `/api/card` | Card |
 | POST | `/api/card/renew` | After a lost phone or a shared picture: the old code stops working at once. |
 | POST | `/api/admin/members/{uid}/card` | A lost or stolen card: the old code stops at once, and the member finds a new one. |
+| POST | `/api/meetings/{mid}/scan` | The organiser scans the card of somebody who is invited. |
 | POST | `/api/checkin/{eid}` | A leader scans the card, or types the member number. Fifteen minutes after the start it counts as late. |
 
 ## Developer
@@ -257,6 +259,7 @@
 | POST | `/api/finance/entries/{eid}/decision` | Decide |
 | POST | `/api/finance/receipts` | Receipt |
 | GET | `/api/finance/projects` | Projects |
+| GET | `/api/finance/journeys` | Journeys |
 | GET | `/api/finance/categories` | Categories |
 | POST | `/api/finance/categories` | Save Category |
 | PUT | `/api/finance/categories/{cid}` | Save Category |
@@ -527,6 +530,7 @@
 | POST | `/api/travel/{tid}/status` | Status |
 | PUT | `/api/travel/{tid}/answer` | Answer |
 | PUT | `/api/travel/{tid}/places` | Who sits where and sleeps where. A vehicle or room is never fuller than it is. |
+| POST | `/api/travel/{tid}/emergency` | Whom to call for each traveller. Only the organisers, only around the journey, and each opening is written down. |
 | GET | `/api/travel/{tid}/list.csv` | Export |
 
 ## Version 11
@@ -652,6 +656,8 @@
 | POST | `/api/absences/{aid}/withdraw` | Withdraw Absence |
 | POST | `/api/absences/{aid}` | Decide Absence |
 | GET | `/api/checkin/{eid}/screen` | The code for a screen in the hall. It changes every 45 seconds, so a photo of it is soon worthless. |
+| GET | `/api/meetings/{mid}/screen` | Meeting Screen |
+| POST | `/api/meetings/{mid}/checkin` | Only somebody who is invited, and only with the code of this minute. |
 | POST | `/api/checkin` | Check In Self |
 | GET | `/api/site/card/{number}/{seal}` | For anybody who holds a card. It says only what is needed to know if the card is true. |
 | GET | `/api/documents-pick` | Only documents that every member or visitor may read. Leaders' documents never appear here. |

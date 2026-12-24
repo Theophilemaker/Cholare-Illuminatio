@@ -1,12 +1,12 @@
 """Journeys of the choir: who comes, which vehicle, which room, and what happens when."""
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ... import models as m
@@ -14,7 +14,7 @@ from ...core.db import get_db
 from ...core.deps import audit, is_member, jsonable, member, now, permissions_of, require
 from ...models import User
 from ...services.notify import active_members, notify
-from ...services.site import local_now
+from ...services.site import get_group, local_now
 from ...services.table import csv_file
 
 router = APIRouter(prefix="/travel", tags=["Travel"])
@@ -57,6 +57,8 @@ class TravelIn(Strict):
     event_id: UUID | None = None
     coordinator_id: UUID | None = None
     destination: str = Field(min_length=2, max_length=200)
+    purpose: str = Field(default="", max_length=500)
+    budget: int = Field(default=0, ge=0, le=10_000_000_000)
     meeting_point: str = Field(default="", max_length=200)
     leaves_at: datetime
     returns_at: datetime | None = None
@@ -89,13 +91,23 @@ def brief(t: T, user: User) -> dict:
             "count": {a: sum(1 for p in t.people if p.answer == a) for a in ("yes", "no", "")} if runs(t, user) else None}
 
 
+def emergency_open(t: T) -> bool:
+    """The contacts are open from three days before the departure until three days after the return."""
+    end = (t.returns_at or t.leaves_at + timedelta(days=2)) + timedelta(days=3)
+    return t.status in ("open", "done") and t.leaves_at - timedelta(days=3) <= now() <= end
+
+
 def full(db: Session, t: T, user: User) -> dict:
-    d, lead = {**brief(t, user), **jsonable(t, hide=("people", "created_at", "updated_at", "checklist"))}, runs(t, user)
+    d, lead = {**brief(t, user), **jsonable(t, hide=("people", "created_at", "updated_at", "checklist", "budget"))}, runs(t, user)
     names = {u.id: u for u in db.scalars(select(User).where(User.id.in_([p.user_id for p in t.people] + [t.coordinator_id])))}
     c = names.get(t.coordinator_id)
     d["coordinator"] = {"name": c.full_name, "phone": c.phone} if c else None
     d["event"] = db.get(m.Event, t.event_id).title if t.event_id else ""
     if lead:
+        F = m.FinanceEntry
+        sums = {k: str(v) for k, v in db.execute(select(F.kind, func.sum(F.amount)).where(F.travel_id == t.id, F.status == "approved").group_by(F.kind)).all()}
+        d["budget"], d["money"] = t.budget, {"given": sums.get("income", "0"), "spent": sums.get("expense", "0"), "currency": get_group(db, "system").currency}
+        d["emergency"] = bool(emergency_open(t))
         d["checklist"] = t.checklist
         d["people"] = sorted(({"id": p.user_id, "name": names[p.user_id].full_name, "phone": names[p.user_id].phone, "section": names[p.user_id].section.name if names[p.user_id].section else "", "family": names[p.user_id].family.name if names[p.user_id].family else "", "answer": p.answer, "needs": p.needs,
                                "vehicle": p.vehicle, "room": p.room} for p in t.people if p.user_id in names), key=lambda x: x["name"])
@@ -131,7 +143,7 @@ def fill(db: Session, t: T, body: TravelIn) -> list[User]:
     want = {u.id: u for u in db.scalars(select(User).where(User.id.in_(body.people_ids))) if is_member(u) and u.account_status == "active"}
     if len(want) != len(set(body.people_ids)):
         raise HTTPException(422, {"field": "people_ids", "message": "Choose active members from the list."})
-    for k in ("title", "event_id", "coordinator_id", "destination", "meeting_point", "leaves_at", "returns_at", "advice"):
+    for k in ("title", "event_id", "coordinator_id", "destination", "purpose", "budget", "meeting_point", "leaves_at", "returns_at", "advice"):
         setattr(t, k, getattr(body, k))
     for k in ("vehicles", "rooms", "checklist"):
         rows, ids = [x.model_dump() for x in getattr(body, k)], set()
@@ -259,6 +271,18 @@ def places(tid: UUID, body: list[Place], user: User = Depends(member), db: Sessi
     return full(db, t, user)
 
 
+@router.post("/{tid}/emergency")
+def emergency(tid: UUID, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    """Whom to call for each traveller. Only the organisers, only around the journey, and each opening is written down."""
+    t = find(db, tid, user, True)
+    if not emergency_open(t):
+        raise HTTPException(409, "The emergency contacts open three days before the departure and close three days after the return.")
+    rows = [u for u in (db.get(User, p.user_id) for p in t.people if p.answer == "yes") if u]
+    audit(db, user, "travel.emergency", "travel", t.id, t.title, request=request)
+    db.commit()
+    return [{"id": u.id, "name": u.full_name, "phone": u.phone, "contact": u.profile.emergency_contact if u.profile else ""} for u in sorted(rows, key=lambda u: u.full_name)]
+
+
 @router.get("/{tid}/list.csv")
 def export(tid: UUID, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
     d = full(db, find(db, tid, user, True), user)
@@ -274,6 +298,8 @@ def delete(tid: UUID, request: Request, user: User = Depends(require("travel.man
     if t.status != "draft":
         raise HTTPException(409, "Only a draft can be deleted. Cancel the journey instead.")
     audit(db, user, "travel.deleted", "travel", tid, t.title, request=request)
+    from .daily import drop_files
+    drop_files(db, "travel", tid)
     db.delete(t)
     db.commit()
     return {"ok": True}

@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 15. The new complete SRS (43 parts) is compared in its own table at the end.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 16. The new complete SRS (43 parts) is compared in its own table at the end.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -111,7 +111,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 37 Help centre | Done | 14 step-by-step guides with a search, questions and answers, contact and assistant |
 | 42 Tests | Done | Server tests and browser walkthroughs. Real Google, Microsoft, email, YouTube and storage accounts can be tested only by you |
 
-## The 21 advanced features (versions 14 and 15)
+## The 21 advanced features (versions 14 to 16)
 
 | Feature | State | Notes |
 | --- | --- | --- |
@@ -120,14 +120,14 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 3 Performance planner | Done | Order, person, day, needs, readiness of each voice, approval by the Director of Music, files, print, evaluation |
 | 4 Voice portfolio | Done | Recordings, notes, goals, feedback, history. The member decides who listens |
 | 5 Sheet music | Done | PDF, zoom, highlight, notes, bookmarks, notes of the music leaders for all. Scores for single members, reading progress |
-| 6 QR check-in | Done | Changing code in the hall, scan of the card, no double record, corrections, scans without internet. Statuses: present, late, excused, absent, not confirmed, not for this person |
+| 6 QR check-in | Done | For activities and meetings. Changing code in the hall, scan of the card, no double record, corrections, scans without internet. Statuses: present, late, excused, absent, not confirmed, not for this person |
 | 7 Availability and absences | Done | Answers with a last day, reminders, who has not answered, absence requests with a decision |
-| 8 Journeys | Done before | Version 7. No change |
+| 8 Journeys | Done | Version 7. Since version 16 also purpose, budget, money, files and emergency contacts |
 | 9 Approval centre | Done | One list. The decision stays on the page of each part, with its rules |
 | 10 History | Done | Now also with video, document, activity and a filter |
 | 11 Recognition | Done | Own reasons, badges, proposals, certificates. No ranking |
 | 12 Suggestions and votes | Done | Versions 4 and 13, files since version 15 |
-| 13 Mentorship | Done | Meetings, notes, reminders and feedback |
+| 13 Mentorship | Done | Topics and skills of mentors, good matches, meetings, notes, reminders and feedback |
 | 14 Service to others | Done | Projects, helpers, hours, money through Finance, result on the website |
 | 15 Card and poster studio | Done | Ten occasions, three styles, five colours, four sizes, picture and PDF, approval. The logo stays as it is |
 | 16 Performance insights | Done | Facts by fixed rules with their numbers. AI only writes a summary of sums. Excel and CSV |

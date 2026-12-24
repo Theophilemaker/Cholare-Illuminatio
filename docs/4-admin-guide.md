@@ -424,6 +424,20 @@ In **Recognition**, press **Reasons and badges**. Make your own reasons with a p
 
 Open the person under Members and press **Stop the old card**. The old code stops at once. The member finds the new code under Member card.
 
+## Money and emergency contacts of a journey
+
+Write the budget in the journey. The treasurer records each cost under Finance and chooses the journey there. The journey shows the sums of approved records to its organisers only.
+
+The emergency contacts come from the profiles of the travellers. Only the organisers can open them, from three days before the departure until three days after the return. The activity log shows who opened them. Ask the travellers to fill in **Emergency contact** in their profile before they leave.
+
+## Check-in at a meeting
+
+Open the meeting. Press **Show a code** and turn the screen to the people, or press **Scan cards**. Only people on the list of the meeting can check in. You can still correct everybody by hand until the minutes are approved.
+
+## Choose a mentor
+
+Alumni choose their topics, skills and number of places in their alumni details. When you press **Choose a mentor**, CIMS shows good matches and says why. You decide.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

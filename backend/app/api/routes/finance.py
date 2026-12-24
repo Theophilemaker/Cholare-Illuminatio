@@ -39,6 +39,7 @@ class EntryIn(BaseModel):
     receipt_id: UUID | None = None
     receipt_file_id: UUID | None = None
     project_id: UUID | None = None
+    travel_id: UUID | None = None
 
 
 def out(e: E, n: dict, cats: dict) -> dict:
@@ -98,6 +99,10 @@ def check(db: Session, body: EntryIn, user: User) -> None:
         p = db.get(m.OutreachProject, body.project_id)
         if not p or p.status not in ("running", "done"):
             raise HTTPException(422, {"field": "project_id", "message": "Choose a service project from the list."})
+    if body.travel_id:
+        t = db.get(m.Travel, body.travel_id)
+        if not t or t.status == "cancelled" and body.kind == "income":
+            raise HTTPException(422, {"field": "travel_id", "message": "Choose a journey from the list."})
     if body.receipt_file_id:
         f = db.get(m.PrivateFile, body.receipt_file_id)
         if not f or f.kind != "receipt":
@@ -184,6 +189,12 @@ class CategoryIn(BaseModel):
 def projects(_: User = Depends(require("finance.view")), db: Session = Depends(get_db)):
     P = m.OutreachProject
     return [{"id": p.id, "name": p.title} for p in db.scalars(select(P).where(P.status.in_(("running", "done"))).order_by(P.created_at.desc()).limit(200))]
+
+
+@router.get("/journeys")
+def journeys(_: User = Depends(require("finance.view")), db: Session = Depends(get_db)):
+    T = m.Travel
+    return [{"id": t.id, "name": f"{t.title} ({t.leaves_at:%Y-%m-%d})"} for t in db.scalars(select(T).order_by(T.leaves_at.desc()).limit(200))]
 
 
 @router.get("/categories")
