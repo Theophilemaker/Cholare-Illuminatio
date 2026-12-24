@@ -15,8 +15,8 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown)
   try {
     r = await fetch('/api' + path, {
       method, credentials: 'same-origin', cache: 'no-store',
-      headers: { ...(method !== 'GET' ? { 'X-CIMS-Request': '1' } : {}), ...(body !== undefined && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}) },
-      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+      headers: { ...(method !== 'GET' ? { 'X-CIMS-Request': '1' } : {}), ...(body instanceof Blob ? { 'Content-Type': 'application/octet-stream' } : body !== undefined && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}) },
+      body: body === undefined ? undefined : body instanceof FormData || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch { throw new ApiError('No connection. Check your internet and try again.', 0); }
   return handle(r);

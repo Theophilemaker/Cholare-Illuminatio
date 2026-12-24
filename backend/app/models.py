@@ -306,6 +306,54 @@ class Video(Base, Stamped):
     recorded_on: Mapped[date | None] = mapped_column(Date)
     is_featured: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    youtube_privacy: Mapped[str] = mapped_column(String(10), default="", server_default="")  # what YouTube said last: public | unlisted | private
+
+
+class YouTubeChannel(Base, Stamped):
+    """The one channel of the choir. The key that YouTube gave us is encrypted."""
+    __tablename__ = "youtube_channel"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    channel_id: Mapped[str] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(200))
+    refresh_token_enc: Mapped[str] = mapped_column(Text)
+    problem: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    connected_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+class YouTubeUpload(Base):
+    """A video on its way to YouTube, sent in small parts so that a weak connection can continue."""
+    __tablename__ = "youtube_uploads"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False)
+    title: Mapped[str] = mapped_column(String(100))
+    category: Mapped[str] = mapped_column(String(40))
+    recorded_on: Mapped[date | None] = mapped_column(Date)
+    wanted: Mapped[str] = mapped_column(String(10))
+    session_enc: Mapped[str] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(BigInteger)
+    sent: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    video_id: Mapped[uuid.UUID | None] = fk("videos.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+class PrivateVideo(Base, Stamped):
+    """Only for signed-in people. The file lives in a private bucket, and every link to it ends after an hour."""
+    __tablename__ = "private_videos"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    category: Mapped[str] = mapped_column(String(40), default="rehearsal", server_default="rehearsal")
+    recorded_on: Mapped[date | None] = mapped_column(Date)
+    audience: Mapped[str] = mapped_column(String(10), default="members", server_default="members")
+    family_id: Mapped[uuid.UUID | None] = fk("choir_families.id")
+    people_ids: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    file_key: Mapped[str] = mapped_column(String(200))
+    file_mime: Mapped[str] = mapped_column(String(60))
+    file_size: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(10), default="uploading", server_default="uploading")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("audience in ('members','family','leaders','people')", name="ck_private_videos_audience"), CheckConstraint("status in ('uploading','ready')", name="ck_private_videos_status"))
 
 
 class Leader(Base, Stamped):
@@ -340,6 +388,7 @@ class Event(Base, Stamped):
     status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
     registration_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     capacity: Mapped[int | None] = mapped_column(Integer)
+    checklist: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{id, label, user_id, done}]
     __table_args__ = (
         CheckConstraint("status in ('draft','published','cancelled','archived')", name="ck_events_status"),
         CheckConstraint("ends_at is null or ends_at >= starts_at", name="ck_events_times"),
@@ -456,6 +505,73 @@ class BirthdayCelebration(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # This constraint is what makes repeated runs safe: one celebration per member per year.
     __table_args__ = (UniqueConstraint("user_id", "year"),)
+
+
+class Travel(Base, Stamped):
+    """A journey of the choir."""
+    __tablename__ = "travels"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    event_id: Mapped[uuid.UUID | None] = fk("events.id")
+    coordinator_id: Mapped[uuid.UUID | None] = fk("users.id")
+    destination: Mapped[str] = mapped_column(String(200))
+    meeting_point: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    leaves_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    returns_at: Mapped[datetime | None] = ts()
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    advice: Mapped[str] = mapped_column(Text, default="", server_default="")
+    vehicles: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{id, name, seats, driver, phone}]
+    rooms: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{id, name, beds, place}]
+    timetable: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{at, what}]
+    checklist: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{id, label, done}]
+    people: Mapped[list[TravelPerson]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+    __table_args__ = (CheckConstraint("status in ('draft','open','done','cancelled')", name="ck_travels_status"), CheckConstraint("returns_at is null or returns_at >= leaves_at", name="ck_travels_times"))
+
+
+class TravelPerson(Base):
+    """What a person needs is private: only that person and the organisers read it. It is erased 30 days after the journey."""
+    __tablename__ = "travel_people"
+    travel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("travels.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    answer: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    needs: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    vehicle: Mapped[str] = mapped_column(String(12), default="", server_default="")
+    room: Mapped[str] = mapped_column(String(12), default="", server_default="")
+    __table_args__ = (CheckConstraint("answer in ('','yes','no')", name="ck_travel_people_answer"),)
+
+
+class FormDef(Base, Stamped):
+    """A form that leaders build themselves."""
+    __tablename__ = "form_defs"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    audience: Mapped[str] = mapped_column(String(10), default="members", server_default="members")
+    fields: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{id, kind, label, hint, options, required}]
+    steps: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # role codes that decide, one after the other
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    closes_at: Mapped[datetime | None] = ts()
+    once: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("audience in ('members','leaders','public')", name="ck_form_defs_audience"), CheckConstraint("status in ('draft','open','closed')", name="ck_form_defs_status"))
+
+
+class FormEntry(Base, Stamped):
+    """One filled-in form. The questions are copied, so a later change of the form never changes old answers."""
+    __tablename__ = "form_entries"
+    id: Mapped[uuid.UUID] = pk()
+    reference: Mapped[str] = mapped_column(String(20), unique=True)
+    form_id: Mapped[uuid.UUID] = fk("form_defs.id", "RESTRICT", False, index=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(254), default="", server_default="")
+    fields: Mapped[list] = mapped_column(JSONB)
+    answers: Mapped[dict] = mapped_column(JSONB)
+    steps: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting", index=True)
+    history: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{what, by, note, at}]
+    __table_args__ = (CheckConstraint("status in ('waiting','returned','approved','rejected','received','withdrawn')", name="ck_form_entries_status"),)
 
 
 class Automation(Base, Stamped):

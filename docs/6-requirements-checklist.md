@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 6.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 7.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -21,7 +21,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 12 Choir families | Partly | Leader, members, attendance, practice materials and family activities work. Missing: family announcements, family development report |
 | 13 Attendance | Done | Reminder for missing records, numbers by month and family, AI analysis without names |
 | 14 Rehearsals | Done | Schedule, plan, songs, families, evaluation, reminders |
-| 15 Events | Partly | The event report can be printed. Missing: preparation checklist inside the event. Tasks can be used today |
+| 15 Events | Done | Checklist with a person for each point, reminders, registration, report |
 | 16 Music learning centre | Partly | Library, lessons, SATB areas, planner, quizzes, goals, reports work. Missing: automatic recommendations. There is no voice or pitch analysis |
 | 17 Birthdays | Partly | Privacy, card, daily greeting in the member's language, history, 29 February rule work. Missing: wishes from other members |
 | 18 Tasks | Done | Proof of completion is a note or a link, not a file |
@@ -33,18 +33,18 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 24 Alumni | Done | Accounts, own area, directory with consent, reunions, mentorship, opportunities, support records, numbers and export. No online donations: money is recorded by hand |
 | 25 Documents | Done | Categories, search, versions, approval, five kinds of readers, archive, access list. One file can be up to 4 MB |
 | 26 Knowledge base and history | Partly | Questions and answers, history timeline with sources, searchable policies under Documents. The website assistant knows the published history. Missing: AI answers from documents |
-| 27 Media | Partly | Gallery and YouTube by link work. Missing: upload to YouTube from CIMS, private videos |
+| 27 Media | Done | Gallery, YouTube links, upload to YouTube, private videos with links that end after an hour. The real Google and storage accounts must be set up first |
 | 28 Certificates and reports | Done | Certificates with number and public check, printable reports, exports. Signatures are written by hand after printing |
 | 29 Inventory | Done | |
-| 30 Transport and accommodation | Planned | |
-| 31 Configurable forms | Planned | The fixed forms (registration, events, alumni, contact) work |
-| 32 Search and reports | Partly | Website search and filters work. Missing: one search for the whole dashboard, report builder, arranging the dashboard |
+| 30 Transport and accommodation | Done | People, vehicles, rooms, timetable, checklist. No booking and no payments |
+| 31 Configurable forms | Done | Seven kinds of questions, up to three deciding roles, numbers, history. Missing: files as an answer; use Documents |
+| 32 Search and reports | Partly | Website search, one search for the dashboard, filters and reports work. Missing: report builder, arranging the dashboard |
 | 33 AI services | Done | Keys, models, fallback, limits, usage count |
 | 34 AI assistants | Done | All 20: one on the website and 19 in the dashboard. They read counts and published texts, never names or money. Quality depends on the AI service that you choose |
-| 35 Automation Centre | Partly | 20 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Missing: building new workflows on the screen, automatic summaries of documents. Runs once a day |
+| 35 Automation Centre | Partly | 21 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Missing: building new workflows on the screen, automatic summaries of documents. Runs once a day |
 | 36 Notifications and email | Partly | In-app notices, read status, personal choice of topics, the most important emails, email to registered guests. Missing: emails for each new activity, editable email texts |
 | 37 Four languages | Done | Needs review by fluent speakers. A new text written by a leader stays in English until somebody translates it under **Languages** |
-| 38 Security and privacy | Partly | Deletion rules for private requests, sign-ins and AI answers. Missing: member’s own data export |
+| 38 Security and privacy | Done | Deletion rules, own data as a file, two-step sign-in, activity log |
 | 41 Testing | Done | Automatic server tests and browser walkthroughs for what is built |
 
 ## Extra points of the SRS
@@ -68,4 +68,5 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 
 ## Order of the next versions
 
-1. YouTube upload, private videos, travel, advanced reports (phase 8)
+1. The missing points of the table above, for example family announcements, birthday wishes and a report builder
+2. Livestream page

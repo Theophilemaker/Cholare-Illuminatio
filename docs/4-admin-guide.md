@@ -153,6 +153,34 @@ Every page has the buttons **A−**, **A** and **A+**. They make all text smalle
 
 An assistant reads only what its line says, for example "numbers from CIMS, without names". A leader without the right permission does not see that assistant. AI never decides about people. A saved answer can be read only by the person who saved it and is deleted after 90 days.
 
+## Forms
+
+1. Open **Form builder** and start from an example, or press **New form**.
+2. Choose who may fill it in and up to three roles that decide one after the other.
+3. Save it, then press **Open the form**. A form for everyone also appears on the website under **/forms**.
+
+- Only the deciding roles and the sender can read the answers. The person who built the form cannot, unless their role decides. Without a deciding role, everybody who builds forms can read them.
+- Nobody decides about their own form, and one person cannot decide two steps.
+- For complaints, prayer or safety, use **Feedback and care**, not a form.
+
+## Journeys
+
+1. Press **Plan a journey** and add people, vehicles, rooms, timetable and things to prepare. It stays a draft.
+2. **Invite the people** sends the notices. Each person answers and can write what they need, for example food or health.
+3. Under **Who comes**, choose a vehicle and room for each person. CIMS stops you when a vehicle or room is full.
+
+A member sees only the own place and who shares it. Private needs are for the organisers only and are erased 30 days after the journey. CIMS does not book or pay anything.
+
+## Checklists and search
+
+- Under **Manage activities**, the button **Checklist** gives each preparation point to a person.
+- The magnifying glass at the top searches everything that your role may open.
+- Every person can download their own data on the **Security** page.
+
+## Videos
+
+See [YouTube and private videos](7-youtube-and-videos.md).
+
 ## Developer page (Admin)
 
 - **Health** shows what works and what to add in Vercel. It never shows a password or key.

@@ -15,10 +15,11 @@ from ...core.config import get_settings
 from ...core.db import get_db
 from ...core.deps import now, require
 from ...models import User
+from ...services import bucket
 
 router = APIRouter(prefix="/admin/developer", tags=["Developer"])
 CAN = require("developer.manage")
-VERSION = "6.0"
+VERSION = "7.0"
 
 
 @router.get("")
@@ -37,7 +38,7 @@ def status(request: Request, _: User = Depends(CAN), db: Session = Depends(get_d
         ("Database", True, f"{ms} ms"), ("Tables are up to date", have == newest, f"{have} / {newest}"),
         ("Email (SMTP)", c.smtp_configured, ""), ("Google sign-in", bool(c.google_client_id and c.google_client_secret), ""), ("Microsoft sign-in", bool(c.microsoft_client_id and c.microsoft_client_secret), ""),
         ("Daily run", bool(cron and cron > now() - timedelta(hours=30)), ""), ("Website and server share PROXY_SECRET", bool(c.proxy_secret) and bool(request.headers.get("x-cims-proxy")), ""),
-        ("Key for secrets (APP_ENCRYPTION_KEY)", bool(c.app_encryption_key), ""), ("AI service", bool(count(m.AIProvider, m.AIProvider.is_enabled)), ""), ("Storage for files", True, c.storage_backend)]
+        ("Key for secrets (APP_ENCRYPTION_KEY)", bool(c.app_encryption_key), ""), ("AI service", bool(count(m.AIProvider, m.AIProvider.is_enabled)), ""), ("Storage for files", True, c.storage_backend), ("Storage for private videos", bucket.ready(), ""), ("YouTube channel", bool(db.get(m.YouTubeChannel, 1)) and not db.get(m.YouTubeChannel, 1).problem, "")]
     return {"version": VERSION, "environment": c.environment, "python": sys.version.split()[0], "system": platform.system(), "fastapi": version("fastapi"), "sqlalchemy": version("sqlalchemy"), "cron_at": cron,
             "checks": [{"name": n, "ok": ok, "note": note} for n, ok, note in checks],
             "numbers": {"Size of the database in MB": round(db.scalar(text("select pg_database_size(current_database())")) / 1048576), "Emails that failed in 7 days": count(E, E.status == "failed", E.created_at > since),

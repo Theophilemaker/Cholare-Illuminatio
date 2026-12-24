@@ -13,13 +13,17 @@ export function proxy(req: NextRequest) {
   }
   const nonce = btoa(crypto.randomUUID());
   const dev = process.env.NODE_ENV === 'development';
+  // Private videos go straight from the bucket to the browser and back. Another provider can be added with STORAGE_ORIGIN.
+  const buckets = ['https://*.r2.cloudflarestorage.com', 'https://*.amazonaws.com', 'https://*.supabase.co', 'https://*.backblazeb2.com', process.env.STORAGE_ORIGIN?.trim()].filter((x) => x && /^https?:\/\/[\w.*:-]+$/.test(x)).join(' ');
+  const inside = req.nextUrl.pathname.startsWith('/dashboard') ? ` ${buckets}` : '';
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://i.ytimg.com",
     "font-src 'self'",
-    `connect-src 'self'${dev ? ' ws:' : ''}`,
+    `connect-src 'self'${dev ? ' ws:' : ''}${inside}`,
+    `media-src 'self' blob:${inside}`,
     'frame-src https://www.youtube-nocookie.com',
     "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
   ].join('; ');

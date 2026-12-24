@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ... import models as m
 from ...core.config import get_settings
 from ...core.db import get_db
-from ...core.deps import (audit, current_user, is_full_access, is_member, jsonable, member, now, permissions_of, rate_limit, require)
+from ...core.deps import (audit, current_user, is_full_access, is_leader, is_member, jsonable, member, now, permissions_of, rate_limit, require)
 from ...core.permissions import PERMISSIONS
 from ...core.security import hash_password
 from ...models import User
@@ -146,6 +146,11 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
     H = m.Handover
     d["handover"] = [{"office": h.office, "due_on": h.due_on, "write": h.outgoing_id == user.id and h.status == "writing"} for h in db.scalars(select(H).where(or_((H.outgoing_id == user.id) & (H.status == "writing"), (H.incoming_id == user.id) & (H.status == "ready"))))]
     d["is_alum"] = is_alum(user)
+    if is_member(user):
+        from .custom_forms import my_forms
+        d["forms_waiting"] = len(my_forms(user, db)["decide"]) if is_leader(user) else 0
+        W, T = m.TravelPerson, m.Travel
+        d["journeys"] = [{"title": t.title, "leaves_at": t.leaves_at, "answer": a} for t, a in db.execute(select(T, W.answer).join(W, W.travel_id == T.id).where(W.user_id == user.id, T.status == "open", T.leaves_at > now(), W.answer != "no").order_by(T.leaves_at)).all()]
     if "automation.manage" in perms:
         d["drafts_waiting"] = db.scalar(select(func.count()).select_from(m.AutomationRun).where(m.AutomationRun.status == "waiting"))
         d["automations_failed"] = db.scalar(select(func.count()).select_from(m.AutomationRun).where(m.AutomationRun.status == "failed"))
@@ -467,7 +472,7 @@ def member_events(when: str = "upcoming", user: User = Depends(member), db: Sess
     q = q.where(E.starts_at >= cut).order_by(E.starts_at) if when == "upcoming" else q.where(E.starts_at < cut).order_by(E.starts_at.desc())
     mine = {a.event_id: a.status for a in db.scalars(select(m.AttendanceRecord).where(m.AttendanceRecord.user_id == user.id))}
     reply = {r.event_id: r.answer for r in db.scalars(select(m.EventReply).where(m.EventReply.user_id == user.id))}
-    return [{**jsonable(e), "my_attendance": mine.get(e.id), "my_reply": reply.get(e.id)} for e in db.scalars(q.limit(100))]
+    return [{**jsonable(e), "my_attendance": mine.get(e.id), "my_reply": reply.get(e.id), "checklist": [x for x in e.checklist if x.get("user_id") == str(user.id)]} for e in db.scalars(q.limit(100))]
 
 
 class ReplyIn(BaseModel):
@@ -494,6 +499,61 @@ def event_people(eid: UUID, _: User = Depends(require("events.manage")), db: Ses
     return {"replies": [{"name": u.full_name, "family": u.family.name if u.family else "", "answer": r.answer, "note": r.note}
                         for r, u in db.execute(select(R, User).join(User, User.id == R.user_id).where(R.event_id == eid).order_by(R.answer.desc(), User.full_name))],
             "registrations": [{"name": g.full_name, "email": g.email, "phone": g.phone} for g in db.scalars(select(G).where(G.event_id == eid).order_by(G.created_at))]}
+
+
+class Prep(BaseModel):
+    id: str = Field(default="", max_length=12)
+    label: str = Field(min_length=1, max_length=200)
+    user_id: UUID | None = None
+    done: bool = False
+
+
+def event_checklist(db: Session, e: m.Event, user: User) -> dict:
+    names, boss = dict(db.execute(select(User.id, User.full_name)).all()), "events.manage" in permissions_of(user)
+    rows = [{**x, "name": names.get(UUID(x["user_id"]), "") if x.get("user_id") else ""} for x in e.checklist]
+    return {"title": e.title, "can_manage": boss, "items": rows if boss else [x for x in rows if x.get("user_id") == str(user.id)]}
+
+
+@router.get("/events/{eid}/checklist")
+def read_checklist(eid: UUID, user: User = Depends(member), db: Session = Depends(get_db)):
+    e = db.get(m.Event, eid)
+    if not e or e.status == "draft" and "events.manage" not in permissions_of(user):
+        raise HTTPException(404, "Activity not found.")
+    return {**event_checklist(db, e, user), "people": [{"id": u.id, "name": u.full_name} for u in sorted(active_members(db), key=lambda u: u.full_name)] if "events.manage" in permissions_of(user) else []}
+
+
+@router.put("/events/{eid}/checklist")
+def write_checklist(eid: UUID, body: list[Prep], request: Request, user: User = Depends(require("events.manage")), db: Session = Depends(get_db)):
+    e = db.scalar(select(m.Event).where(m.Event.id == eid).with_for_update())
+    if not e or len(body) > 60:
+        raise HTTPException(404, "Activity not found.")
+    before, rows, ids = {x["id"]: x.get("user_id") for x in e.checklist}, [], set()
+    for x in body:
+        i = x.id if x.id and x.id not in ids else secrets.token_hex(4)
+        ids.add(i)
+        rows.append({"id": i, "label": x.label.strip(), "user_id": str(x.user_id) if x.user_id else None, "done": x.done})
+    e.checklist = rows
+    new = {x["user_id"] for x in rows if x["user_id"] and x["user_id"] != before.get(x["id"]) and x["user_id"] != str(user.id)}
+    notify(db, [u for u in active_members(db) if str(u.id) in new], f"You help to prepare: {e.title}", "", "/dashboard/events")
+    audit(db, user, "event.checklist", "events", eid, e.title, request=request)
+    db.commit()
+    return event_checklist(db, e, user)
+
+
+class DoneIn(BaseModel):
+    done: bool
+
+
+@router.put("/events/{eid}/checklist/{item}")
+def tick(eid: UUID, item: str, body: DoneIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    """A person ticks the own points. Organisers tick every point."""
+    e = db.scalar(select(m.Event).where(m.Event.id == eid).with_for_update())
+    x = next((x for x in e.checklist if x["id"] == item), None) if e else None
+    if not x or not (x.get("user_id") == str(user.id) or "events.manage" in permissions_of(user)):
+        raise HTTPException(404, "Activity not found.")
+    e.checklist = [{**y, "done": body.done} if y["id"] == item else y for y in e.checklist]
+    db.commit()
+    return event_checklist(db, e, user)
 
 
 @router.get("/attendance/events")

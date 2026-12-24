@@ -40,13 +40,15 @@ PERMISSIONS: dict[str, str] = {
     "reports.view": "See reports and export data",
     "settings.manage": "Change security and system settings",
     "audit.view": "See the activity log and undo changes",
+    "travel.manage": "Plan journeys: people, transport, rooms and timetable",
+    "forms.manage": "Build forms and choose who decides about the answers",
     "automation.manage": "Switch automations on and off, run them and approve their drafts",
     "developer.manage": "See technical health and the API list, and change the website code style",
 }
 
 # The Admin looks after the website and the technical side. The President leads everything about the choir. Only the Super Admin has both.
 ADMIN = ["content.manage", "news.manage", "media.manage", "music.manage", "translations.manage", "submissions.manage", "members.view", "users.manage", "roles.manage",
-         "ai.use", "ai.configure", "settings.manage", "audit.view", "automation.manage", "developer.manage"]
+         "ai.use", "ai.configure", "settings.manage", "audit.view", "automation.manage", "developer.manage", "forms.manage"]
 PRESIDENT = [p for p in PERMISSIONS if p not in ("content.manage", "ai.configure", "developer.manage")]
 
 # code, name, full access, leadership, description, permissions
@@ -59,7 +61,7 @@ ROLES = [
       "families.manage", "submissions.manage", "alumni.manage", "birthdays.manage", "ai.use", "reports.view",
       "committees.manage", "tasks.manage", "meetings.manage", "finance.view", "translations.manage",
       "documents.manage", "documents.approve", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "care.welfare",
-      "history.manage", "certificates.issue", "handover.manage", "reports.annual"]),
+      "history.manage", "certificates.issue", "handover.manage", "reports.annual", "travel.manage", "forms.manage"]),
     ("maestro", "Maestro", False, True, "Leads music, rehearsals and attendance.",
      ["events.manage", "attendance.manage", "music.manage", "media.manage", "members.view", "families.manage", "ai.use",
       "reports.view", "tasks.manage", "music.teach", "documents.manage", "recognition.manage", "polls.manage", "inventory.manage"]),
@@ -67,7 +69,7 @@ ROLES = [
      ["news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
       "submissions.manage", "alumni.manage", "birthdays.manage", "ai.use", "reports.view",
       "committees.manage", "tasks.manage", "meetings.manage", "translations.manage",
-      "documents.manage", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "history.manage", "reports.annual"]),
+      "documents.manage", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "history.manage", "reports.annual", "travel.manage", "forms.manage"]),
     ("treasurer", "Treasurer", False, True, "Records income, expenses and budgets. Another leader approves.",
      ["members.view", "reports.view", "ai.use", "finance.view", "finance.manage", "inventory.manage"]),
     ("family_leader", "Choir Family Leader", False, True, "Records attendance for their own family.", []),

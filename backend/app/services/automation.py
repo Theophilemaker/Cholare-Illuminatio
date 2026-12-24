@@ -7,13 +7,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import uuid4
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .. import models as m
 from ..core.deps import now
 from ..models import User
+from . import bucket
 from .emailer import send
 from .notify import active_members, alumni_users, notify, users_with
 from .site import get_group, local_now
@@ -380,10 +381,29 @@ def report_month(db, p):
     return draft(db, "month", (first - timedelta(days=1)).replace(day=1), first, p)
 
 
-@auto("cleanup", "System", "Tidy up", "Deletes old sign-ins, old links, old closed private requests and old AI answers after their time.", need="settings.manage")
+@auto("travel_reminders", "Activities", "Journeys", "Reminds people to answer three days before a journey, and tells everyone the time and place one day before.", need="travel.manage")
+def travel_reminders(db, p):
+    tz, today, n = local_now(db).tzinfo, local_now(db).date(), 0
+    for t in db.scalars(select(m.Travel).where(m.Travel.status == "open", m.Travel.leaves_at > now(), m.Travel.leaves_at < now() + timedelta(days=4))):
+        local = t.leaves_at.astimezone(tz)
+        left, people = (local.date() - today).days, {x.user_id: db.get(User, x.user_id) for x in t.people}
+        if left <= 3:
+            n += tell_once(db, f"journey-answer:{t.id}:{local.date()}", [people[x.user_id] for x in t.people if not x.answer], f"Please answer: {t.title}", "", "/dashboard/travel")
+        if left == 1:
+            n += tell_once(db, f"journey:{t.id}:{local.date()}", [people[x.user_id] for x in t.people if x.answer == "yes"], f"Tomorrow: {t.title}", f"{local:%H:%M}. {t.meeting_point or t.destination}", "/dashboard/travel")
+    return {"notices": n}
+
+
+@auto("cleanup", "System", "Tidy up", "Deletes old sign-ins and links, closed private requests, AI answers, unfinished videos and the private needs of travellers after their time.", need="settings.manage")
 def cleanup(db, p):
     from ..api.routes.care import forget_old
     n = forget_old(db)
+    old = select(m.Travel.id).where(func.coalesce(m.Travel.returns_at, m.Travel.leaves_at) < now() - timedelta(days=30))
+    db.execute(update(m.TravelPerson).where(m.TravelPerson.travel_id.in_(old), m.TravelPerson.needs != "").values(needs=""))
+    db.execute(delete(m.YouTubeUpload).where(m.YouTubeUpload.created_at < now() - timedelta(days=7)))
+    for v in db.scalars(select(m.PrivateVideo).where(m.PrivateVideo.status == "uploading", m.PrivateVideo.created_at < now() - timedelta(days=2))):
+        bucket.remove(v.file_key)
+        db.delete(v)
     for t, col, keep in ((m.LoginSession, m.LoginSession.expires_at, 0), (m.OneTimeToken, m.OneTimeToken.expires_at, 7), (m.RateLimit, m.RateLimit.window_start, 40), (m.AIAnswer, m.AIAnswer.created_at, 90), (R, R.started_at, 400)):
         db.execute(delete(t).where(col < now() - timedelta(days=keep)))
     return {"private_requests_deleted": n}

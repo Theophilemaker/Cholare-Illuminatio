@@ -90,7 +90,7 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'good' | '
 export function Badge({ kind = 'info', children }: { kind?: 'info' | 'good' | 'bad' | 'warn'; children: ReactNode }) {
   const tx = useTx();
   const c = { info: 'text-muted border-line', good: 'text-good border-good', bad: 'text-bad border-bad', warn: 'text-warn border-warn' }[kind];
-  return <span className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${c}`}>{typeof children === 'string' ? tx(children) : children}</span>;
+  return <span className={`inline-block max-w-full rounded-full border px-2.5 py-0.5 text-xs font-semibold ${c}`}>{typeof children === 'string' ? tx(children) : children}</span>;
 }
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {

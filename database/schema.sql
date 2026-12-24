@@ -1737,5 +1737,169 @@ insert into role_permissions (role_code, permission) select code, 'automation.ma
 
 UPDATE alembic_version SET version_num='0007' WHERE alembic_version.version_num = '0006';
 
+-- Running upgrade 0007 -> 0008
+
+CREATE TABLE form_defs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    audience VARCHAR(10) DEFAULT 'members' NOT NULL, 
+    fields JSONB DEFAULT '[]' NOT NULL, 
+    steps JSONB DEFAULT '[]' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'draft' NOT NULL, 
+    closes_at TIMESTAMP WITH TIME ZONE, 
+    once BOOLEAN DEFAULT false NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_form_defs PRIMARY KEY (id), 
+    CONSTRAINT ck_form_defs_audience CHECK (audience in ('members','leaders','public')), 
+    CONSTRAINT ck_form_defs_status CHECK (status in ('draft','open','closed')), 
+    CONSTRAINT fk_form_defs_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE private_videos (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    category VARCHAR(40) DEFAULT 'rehearsal' NOT NULL, 
+    recorded_on DATE, 
+    audience VARCHAR(10) DEFAULT 'members' NOT NULL, 
+    family_id UUID, 
+    people_ids JSONB DEFAULT '[]' NOT NULL, 
+    file_key VARCHAR(200) NOT NULL, 
+    file_mime VARCHAR(60) NOT NULL, 
+    file_size BIGINT NOT NULL, 
+    status VARCHAR(10) DEFAULT 'uploading' NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_private_videos PRIMARY KEY (id), 
+    CONSTRAINT ck_private_videos_audience CHECK (audience in ('members','family','leaders','people')), 
+    CONSTRAINT ck_private_videos_status CHECK (status in ('uploading','ready')), 
+    CONSTRAINT fk_private_videos_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_private_videos_family_id FOREIGN KEY(family_id) REFERENCES choir_families (id) ON DELETE SET NULL
+);
+
+CREATE TABLE travels (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(160) NOT NULL, 
+    event_id UUID, 
+    coordinator_id UUID, 
+    destination VARCHAR(200) NOT NULL, 
+    meeting_point VARCHAR(200) DEFAULT '' NOT NULL, 
+    leaves_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    returns_at TIMESTAMP WITH TIME ZONE, 
+    status VARCHAR(10) DEFAULT 'draft' NOT NULL, 
+    advice TEXT DEFAULT '' NOT NULL, 
+    vehicles JSONB DEFAULT '[]' NOT NULL, 
+    rooms JSONB DEFAULT '[]' NOT NULL, 
+    timetable JSONB DEFAULT '[]' NOT NULL, 
+    checklist JSONB DEFAULT '[]' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_travels PRIMARY KEY (id), 
+    CONSTRAINT ck_travels_status CHECK (status in ('draft','open','done','cancelled')), 
+    CONSTRAINT ck_travels_times CHECK (returns_at is null or returns_at >= leaves_at), 
+    CONSTRAINT fk_travels_coordinator_id FOREIGN KEY(coordinator_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_travels_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_travels_leaves_at ON travels (leaves_at);
+
+CREATE TABLE youtube_channel (
+    id SERIAL NOT NULL, 
+    channel_id VARCHAR(40) NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    refresh_token_enc TEXT NOT NULL, 
+    problem VARCHAR(200) DEFAULT '' NOT NULL, 
+    connected_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_youtube_channel PRIMARY KEY (id), 
+    CONSTRAINT fk_youtube_channel_connected_by FOREIGN KEY(connected_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE youtube_uploads (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    title VARCHAR(100) NOT NULL, 
+    category VARCHAR(40) NOT NULL, 
+    recorded_on DATE, 
+    wanted VARCHAR(10) NOT NULL, 
+    session_enc TEXT NOT NULL, 
+    size BIGINT NOT NULL, 
+    sent BIGINT DEFAULT '0' NOT NULL, 
+    video_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    CONSTRAINT pk_youtube_uploads PRIMARY KEY (id), 
+    CONSTRAINT fk_youtube_uploads_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_youtube_uploads_video_id FOREIGN KEY(video_id) REFERENCES videos (id) ON DELETE SET NULL
+);
+
+CREATE TABLE form_entries (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    reference VARCHAR(20) NOT NULL, 
+    form_id UUID NOT NULL, 
+    user_id UUID, 
+    name VARCHAR(120) NOT NULL, 
+    email VARCHAR(254) DEFAULT '' NOT NULL, 
+    fields JSONB NOT NULL, 
+    answers JSONB NOT NULL, 
+    steps JSONB DEFAULT '[]' NOT NULL, 
+    step INTEGER DEFAULT '0' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'waiting' NOT NULL, 
+    history JSONB DEFAULT '[]' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_form_entries PRIMARY KEY (id), 
+    CONSTRAINT ck_form_entries_status CHECK (status in ('waiting','returned','approved','rejected','received','withdrawn')), 
+    CONSTRAINT fk_form_entries_form_id FOREIGN KEY(form_id) REFERENCES form_defs (id) ON DELETE RESTRICT, 
+    CONSTRAINT fk_form_entries_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_form_entries_reference UNIQUE (reference)
+);
+
+CREATE INDEX ix_form_entries_form_id ON form_entries (form_id);
+
+CREATE INDEX ix_form_entries_status ON form_entries (status);
+
+CREATE INDEX ix_form_entries_user_id ON form_entries (user_id);
+
+CREATE TABLE travel_people (
+    travel_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    answer VARCHAR(10) DEFAULT '' NOT NULL, 
+    needs VARCHAR(500) DEFAULT '' NOT NULL, 
+    vehicle VARCHAR(12) DEFAULT '' NOT NULL, 
+    room VARCHAR(12) DEFAULT '' NOT NULL, 
+    CONSTRAINT pk_travel_people PRIMARY KEY (travel_id, user_id), 
+    CONSTRAINT ck_travel_people_answer CHECK (answer in ('','yes','no')), 
+    CONSTRAINT fk_travel_people_travel_id FOREIGN KEY(travel_id) REFERENCES travels (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_travel_people_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_travel_people_user_id ON travel_people (user_id);
+
+ALTER TABLE events ADD COLUMN checklist JSONB DEFAULT '[]' NOT NULL;
+
+ALTER TABLE videos ADD COLUMN youtube_privacy VARCHAR(10) DEFAULT '' NOT NULL;
+
+insert into role_permissions (role_code, permission) select code, 'forms.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'travel.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'forms.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'travel.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'forms.manage' from roles where code = 'vice_president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'travel.manage' from roles where code = 'secretary' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'forms.manage' from roles where code = 'secretary' on conflict do nothing;
+
+UPDATE alembic_version SET version_num='0008' WHERE alembic_version.version_num = '0007';
+
 COMMIT;
 

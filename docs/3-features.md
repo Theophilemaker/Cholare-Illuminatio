@@ -50,17 +50,23 @@
 | Leadership handover; open work moves to the new leader | 5 | Tested | |
 | Annual, activity and committee reports for printing | 5 | Tested | Texts written by leaders |
 | AI services in the dashboard, website assistant, 19 assistants, limits, own saved answers | 6 | Implemented; tested with simulated answers | API key |
-| Automation Centre: 20 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
+| Automation Centre: 21 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
 | Developer page: health, own style, API list | 6 | Tested | |
 | Each person chooses which notices to receive | 6 | Tested | |
+| Upload to YouTube in parts, continue after a broken connection | 8 | Tested with a stand-in for Google, not yet with a real channel | Google project; YouTube check for public uploads |
+| Private videos for members, a family, leaders or chosen people | 8 | Tested with a stand-in for the storage, not yet with a real bucket | Cloudflare R2 or another S3 bucket |
+| Journeys: people, vehicles, rooms, timetable, checklist, reminders | 8 | Tested | |
+| Form builder with up to three deciding roles, also for visitors | 8 | Tested | |
+| Checklist for each activity | 8 | Tested | |
+| One search for the dashboard; download of the own data | 8 | Tested | |
 
 ## Planned, not in this version
 
 - **Phase 6:** AI answers from the content of documents
 - **Phase 7:** new workflows built by leaders themselves
-- **Phase 8:** YouTube upload from CIMS, private videos, travel planning, livestream
+- **Phase 8:** livestream page, voting for elections (the choir must first approve the rules)
 
-Private videos are not available. An unlisted YouTube link is not private.
+An unlisted YouTube link is not private.
 
 ## Choices made where the two documents differ
 
