@@ -71,7 +71,7 @@ html[data-colour='grey'] { filter: grayscale(1); }
   .prose ul { @apply list-disc pl-6; } .prose ol { @apply list-decimal pl-6; } .prose li { @apply mb-1.5; }
 }
 /* The name of the choir in the top line stays small enough for a phone, also with large text. */
-@media (max-width: 639px) { [data-font='readable'] .top-logo { zoom: .85; } [data-text='112'] .top-logo { zoom: .9; } [data-text='125'] .top-logo { zoom: .8; } [data-text='150'] .top-logo { zoom: .67; } [data-font='readable']:is([data-text='125'], [data-text='150']) .top-logo { zoom: .56; } }
+@media (max-width: 639px) { [data-font='readable'] .top-logo { zoom: .85; } [data-text='112'] .top-logo { zoom: .9; } [data-text='125'] .top-logo { zoom: .8; } [data-text='150'] .top-logo { zoom: .56; } [data-font='readable']:is([data-text='125'], [data-text='150']) .top-logo { zoom: .56; } }
 /* menus, dialogs and drawers */
 @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.97); } }
@@ -110,11 +110,26 @@ dialog[open].from-left { animation-name: slide-in; } dialog[open].from-right { a
 .foot-link { color: rgb(255 255 255 / .88); text-decoration: none; transition: color .18s var(--ease), translate .18s var(--ease); }
 a.foot-link { display: inline-block; }
 .foot-link:hover, .foot-link:focus-visible { color: var(--hover, #ffd15c); translate: 4px 0; }
-.foot-dot { display: grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .6); color: #fff; font-size: .8125rem; font-weight: 700; line-height: 1; text-decoration: none; transition: background-color .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease), translate .18s var(--ease), scale .18s var(--ease); }
-.foot-dot:hover, .foot-dot:focus-visible { background: var(--hover); border-color: var(--hover); color: var(--on); translate: 0 -3px; scale: 1.08; }
+.foot-dot { position: relative; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--hover); color: var(--on); box-shadow: 0 0 0 1px rgb(255 255 255 / .28), 0 2px 6px rgb(0 0 0 / .3); font-size: .75rem; font-weight: 700; line-height: 1; letter-spacing: -.01em; text-decoration: none; transition: background-color .18s var(--ease), color .18s var(--ease), box-shadow .18s var(--ease), translate .18s var(--ease); }
+.foot-dot:hover, .foot-dot:focus-visible { background: #fff; color: #071c46; box-shadow: 0 0 0 2.5px var(--hover), 0 6px 14px rgb(0 0 0 / .35); translate: 0 -3px; }
+.foot-dot::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); left: 50%; z-index: 5; translate: -50% 3px; padding: .3rem .55rem; border-radius: .4rem; background: #fff; color: #071c46; font-size: .75rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s, translate .15s; }
+.foot-dot:hover::after, .foot-dot:focus-visible::after { opacity: 1; translate: -50% 0; }
 @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
   .foot-in { animation: foot-in linear both; animation-timeline: view(); animation-range: entry calc(var(--i, 0) * 3%) entry calc(35% + var(--i, 0) * 6%); }
 } }
 @keyframes foot-in { from { translate: 0 34px; } }
 [data-motion=reduced] .foot-in { animation: none; } [data-motion=reduced] .foot-link:hover, [data-motion=reduced] .foot-dot:hover { translate: none; scale: none; }
 [data-links=marked] a.foot-link { text-decoration: underline; }
+
+.site-foot { overflow-x: clip; }
+
+/* The running notice. */
+.notice-run { animation: notice var(--time) linear infinite; }
+.notice[data-run='false'] .notice-run, .notice:hover .notice-run, .notice:focus-within:has(a:focus-visible) .notice-run { animation-play-state: paused; }
+@keyframes notice { to { transform: translateX(-25%); } }
+.notice-link { text-decoration: none; transition: color .15s; } .notice-link:hover, .notice-link:focus-visible { color: #1d3fbf; }
+@media (prefers-reduced-motion: reduce) { .notice-run { animation: none; width: auto; justify-content: center; } .notice-run > :nth-child(n+2), .notice-stop { display: none; } }
+[data-motion='reduced'] .notice-run { width: auto; justify-content: center; } [data-motion='reduced'] .notice-run > :nth-child(n+2), [data-motion='reduced'] .notice-stop { display: none; }
+/* Tiles in a grid: the last one fills the row, so no empty grey field stays. */
+@media (min-width: 640px) { .tiles > :last-child:nth-child(2n+1) { grid-column: span 2; } }
+@media (min-width: 1024px) { .tiles > :last-child { grid-column: auto !important; } .tiles > :last-child:nth-child(3n+1) { grid-column: span 3 !important; } .tiles > :last-child:nth-child(3n+2) { grid-column: span 2 !important; } }

@@ -13,7 +13,8 @@ export function Hero({ slides }: { slides: Slide[] }) { const tx = useTx();
   const [hold, setHold] = useState(false);
   const n = slides.length;
   useEffect(() => { if (still()) setPlay(false); }, []); useEffect(() => setJ(0), [i]);
-  const pics = slides[i] ? all(slides[i].image, slides[i].images).length : 1; const moves = n > 1 || pics > 1;
+  const shots = (s: Slide) => all(s.image, s.images.filter((m) => m.category !== 'logo' || m.id === s.image?.id)); // a logo is not a banner picture
+  const pics = slides[i] ? shots(slides[i]).length : 1; const moves = n > 1 || pics > 1;
   useEffect(() => {
     if (!play || hold || !moves) return;
     const t = setTimeout(() => (j + 1 < pics ? setJ(j + 1) : n > 1 ? setI((i + 1) % n) : setJ(0)), slide_seconds * 1000);
@@ -22,16 +23,16 @@ export function Hero({ slides }: { slides: Slide[] }) { const tx = useTx();
   if (!n) return null;
   const go = (d: number) => setI((i + d + n) % n);
   return (
-    <section aria-roledescription="carousel" aria-label={tx('Welcome')} className={`hero-${transition} relative isolate overflow-hidden bg-navy text-white`} onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+    <section aria-roledescription="carousel" aria-label={tx('Welcome')} className={`hero-${transition} relative isolate overflow-hidden bg-navy text-white`} onFocus={(e) => setHold(e.target.matches(':focus-visible'))} onBlur={() => setHold(false)}>
       <div className="relative h-[660px] md:h-[clamp(480px,42vw,680px)]">
         {slides.map((s, k) => (
           <div key={s.id} className="slide" data-on={k === i} aria-hidden={k !== i} inert={k !== i} role="group" aria-roledescription="slide" aria-label={tx('{0} of {1}', k + 1, n)}>
             <div className="absolute inset-x-0 top-0 h-[300px] overflow-hidden md:inset-y-0 md:left-[38%] md:h-auto">
-              <div className="hero-mask absolute inset-0"><Layers images={all(s.image, s.images)} fallback={s.fallback_image || '/brand/login.webp'} at={k === i ? j : 0} x={s.focal_x} y={s.focal_y} eager={k === 0} sizes="(min-width:768px) 66vw, 100vw" className="hero-photo" /></div>
+              <div className="hero-mask absolute inset-0"><Layers images={shots(s)} fallback={s.fallback_image || '/brand/login.webp'} at={k === i ? j : 0} x={s.focal_x} y={s.focal_y} eager={k === 0} sizes="(min-width:768px) 66vw, 100vw" className="hero-photo" /></div>
               <div className="absolute inset-0 hidden md:block" style={{ background: `linear-gradient(to right, color-mix(in srgb, var(--navy) ${s.overlay}%, transparent), transparent 55%)` }} />
             </div>
             <div className="wrap relative flex h-full items-end pb-28 md:items-center md:pb-10">
-              <div className="w-full text-center md:w-[46%] md:text-left">
+              <div className="w-full text-center md:w-[46%] md:text-left" onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)}>
                 {s.eyebrow && <p className="font-serif text-2xl md:text-[clamp(1.6rem,2.6vw,2.6rem)] md:leading-tight">{s.eyebrow}</p>}
                 <h1 className="font-serif text-[clamp(2.4rem,4.7vw,4.6rem)] leading-[1.04] text-gold">{s.title}</h1>
                 {s.subtitle && <p className="mt-2 font-serif text-xl italic md:text-[clamp(1.2rem,1.9vw,1.9rem)]">{s.subtitle}</p>}

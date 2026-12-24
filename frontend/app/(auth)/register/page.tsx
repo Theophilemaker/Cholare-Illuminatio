@@ -1,11 +1,17 @@
 'use client';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpenText, CalendarDays, HeartHandshake, LockKeyhole, Mail, Mic, Phone, Sprout, UserPlus, UserRound } from 'lucide-react';
 import { AuthShell, AuthTitle, SocialButtons } from '@/components/auth';
 import { Check, Field, Notice, PasswordInput, useSite, useT, useTx, WithIcon } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 
+/** Only somebody who may change the settings sees this. */
+function Reopen() {
+  const tx = useTx(); const [boss, setBoss] = useState(false); const [err, setErr] = useState(''); useEffect(() => { api('/auth/me').then((d) => { if (d.user) api('/admin/settings/system').then(() => setBoss(true)).catch(() => {}); }).catch(() => {}); }, []);
+  if (!boss) return null;
+  return <div className="mt-6 rounded-xl bg-tint p-4 text-center"><p>{tx('You may change this. New people can register again when you open the registration.')}</p><button type="button" className="btn-gold mt-3" onClick={async () => { try { const s = await api('/admin/settings/system'); await api('/admin/settings/system', 'PUT', { ...s, registration_open: true }); location.reload(); } catch (e) { setErr((e as ApiError).message); } }}>{tx('Open the registration')}</button>{err && <div className="mt-3"><Notice kind="bad">{err}</Notice></div>}</div>;
+}
 const ICONS = [Mic, Sprout, BookOpenText, CalendarDays, HeartHandshake];
 export default function Register() { const tx = useTx();
   const { site, lang } = useSite();
@@ -29,7 +35,7 @@ export default function Register() { const tx = useTx();
   const left = <div><h2 className="text-3xl text-white">{p.headline}</h2><p className="mt-2 max-w-md leading-relaxed">{p.text}</p><ul className="mt-3 space-y-1.5">{p.benefits.map((b, i) => { const I = ICONS[i % ICONS.length]; return <li key={b} className="flex items-center gap-3"><I size={20} className="shrink-0 text-gold" aria-hidden />{b}</li>; })}</ul></div>;
   return (
     <AuthShell look={p} fallback="/brand/register.webp" left={left} wide>
-      {!site.registration_open ? <><AuthTitle title={tx('Registration is closed')} /><p className="text-center">{tx('We are not taking new requests at the moment. Please')}{' '}<Link href="/contact" className="link">{tx('contact us')}</Link> {tx('for more information.')}</p></>
+      {!site.registration_open ? <><AuthTitle title={tx('Registration is closed')} /><p className="text-center">{tx('We are not taking new requests at the moment. Please')}{' '}<Link href="/contact" className="link">{tx('contact us')}</Link> {tx('for more information.')}</p><Reopen /></>
         : done !== null ? <><AuthTitle title={tx('Your account is created')} />{done === 'accepted' ? <Notice kind="good">{tx('We sent a link to your email address. Open it to confirm your account.')}</Notice> : <Notice kind="warn">{tx('Your account is saved, but our email service could not send the link. Please contact the choir so a leader can confirm your address.')}</Notice>}
           <ol className="prose mt-5 list-decimal pl-6"><li>{tx('Confirm your email address.')}</li><li>{tx('Sign in and complete your profile.')}</li><li>{tx('A choir leader reviews your request and you receive the decision.')}</li></ol><Link href="/login" className="btn-gold mt-4 w-full rounded-lg">{t('signIn')}</Link></>
           : <><AuthTitle title={p.title} sub={p.subtitle} />

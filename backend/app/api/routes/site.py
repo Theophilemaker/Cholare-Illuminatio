@@ -32,6 +32,11 @@ def public_settings(db: Session) -> dict:
     for g in ("login_page", "register_page"):
         s[g]["image"] = media_by_id(db, s[g]["image_id"])
         s[g]["images"] = pictures(db, s[g]["image_id"], s[g]["image_ids"])
+    # Without own pictures, the sign-in and registration pages show the pictures of the banner, and never a logo.
+    own = {}
+    for h in db.scalars(select(m.HeroSlide).where(m.HeroSlide.is_active).order_by(m.HeroSlide.position)):
+        own |= {p["id"]: p for p in pictures(db, h.image_id, h.image_ids) if p["category"] != "logo"}
+    s["banner_pictures"] = list(own.values())[:8]
     s["contact"]["image"] = media_by_id(db, s["contact"]["image_id"])
     s["live_now"] = any(x["state"] == "live" for x in streams(db, False))
     T = m.Theme

@@ -83,8 +83,8 @@ export function Header() { const tx = useTx();
         <div className="wrap flex min-h-12 items-center gap-5 whitespace-nowrap text-sm">
           {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-2 hover:underline"><Mail size={17} className="text-gold" aria-hidden />{c.email}</a>}
           {c.phone && <a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`} className="flex items-center gap-2 hover:underline big:hidden"><Phone size={17} className="text-gold" aria-hidden />{c.phone}</a>}
-          {c.location && <span className="hidden items-center gap-2 min-[1480px]:flex big:hidden"><MapPin size={17} className="text-gold" aria-hidden />{c.location}</span>}
-          <div className="ml-auto flex items-center gap-5">{site.live_now && <Link href="/live" className="flex items-center gap-2 rounded-full bg-[#b3261e] px-3 py-1 font-bold"><Radio size={15} aria-hidden />{tx('Live now')}</Link>}<LangSelect /><ThemeSelect /><Access /><SearchBox className="w-40 big:hidden min-[1400px]:w-48" />
+          {c.location && <span className="hidden min-w-0 items-center gap-2 min-[1480px]:flex big:hidden"><MapPin size={17} className="shrink-0 text-gold" aria-hidden /><span className="truncate" title={c.location}>{c.location}</span></span>}
+          <div className="ml-auto flex shrink-0 items-center gap-5">{site.live_now && <Link href="/live" className="flex items-center gap-2 rounded-full bg-[#b3261e] px-3 py-1 font-bold"><Radio size={15} aria-hidden />{tx('Live now')}</Link>}<LangSelect /><ThemeSelect /><Access /><SearchBox className="w-40 big:hidden min-[1400px]:w-48" />
             <Link href={signedIn ? '/dashboard' : '/login'} className="btn-gold btn-sm"><UserRound size={17} aria-hidden />{t(signedIn ? 'dashboard' : 'login')}</Link></div>
         </div>
       </div>

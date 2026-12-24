@@ -2,6 +2,7 @@
 import re
 from datetime import date, datetime
 from typing import Annotated, Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -14,7 +15,30 @@ def _safe_url(v: str) -> str:
     return v
 
 
+TRACK = re.compile(r"^(utm_.+|fbclid|gclid|igsh(id)?|avpt|is_from_webapp|sender_device|si|feature|ref_src)$")
+
+
+def _clean_url(v: str) -> str:
+    """A link that somebody copied from YouTube or Google goes through their page and stops working later. The real address is inside it."""
+    v = v.strip()
+    for _ in range(2):
+        u = urlsplit(v)
+        if (u.hostname or "").removeprefix("www.") in ("youtube.com", "google.com", "l.facebook.com", "l.instagram.com") and u.path in ("/redirect", "/url", "/l.php", "/"):
+            inner = next((x for k, x in parse_qsl(u.query) if k in ("q", "url", "u") and x.startswith(("https://", "http://"))), "")
+            if inner:
+                v = inner
+                continue
+        break
+    u = urlsplit(v)
+    if u.scheme in ("http", "https") and u.query:
+        keep = [(k, x) for k, x in parse_qsl(u.query, keep_blank_values=True) if not TRACK.match(k)]
+        if len(keep) != len(parse_qsl(u.query, keep_blank_values=True)):
+            v = urlunsplit(u._replace(query=urlencode(keep)))
+    return v
+
+
 Url = Annotated[str, Field(max_length=300), AfterValidator(_safe_url)]
+Network = Annotated[str, Field(max_length=1500), AfterValidator(_safe_url), AfterValidator(_clean_url)]  # a long copied address is made short
 PicId = Annotated[str, Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
 Pictures = Annotated[list[PicId], Field(max_length=12)]
 Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
@@ -120,7 +144,7 @@ class Home(In):
 
 class SocialLink(In):
     title: S(30, True)
-    url: Annotated[str, Field(min_length=9, max_length=300, pattern=r"^https://"), AfterValidator(_safe_url)]
+    url: Annotated[str, Field(min_length=9, max_length=1500, pattern=r"^https://"), AfterValidator(_safe_url), AfterValidator(_clean_url)]
 
 
 class Contact(In):
@@ -130,13 +154,13 @@ class Contact(In):
     map_url: Url = ""
     rehearsal_place: S(160) = ""  # where the choir rehearses
     rehearsal_map_url: Url = ""
-    facebook: Url = ""
-    youtube: Url = ""
-    x: Url = ""
-    instagram: Url = ""
-    linkedin: Url = ""
-    tiktok: Url = ""
-    whatsapp: Url = ""
+    facebook: Network = ""
+    youtube: Network = ""
+    x: Network = ""
+    instagram: Network = ""
+    linkedin: Network = ""
+    tiktok: Network = ""
+    whatsapp: Network = ""
     more_social: list[SocialLink] = Field(default=[], max_length=15)  # any other network
     office_name: S(120) = ""
     office_hours: S(300) = ""  # one line for each day or period

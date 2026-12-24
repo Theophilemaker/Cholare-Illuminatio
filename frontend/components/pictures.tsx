@@ -6,13 +6,15 @@ import { Pic, useTx } from './ui';
 
 /** The built-in picture stays the first one until the Admin chooses another. */
 export const all = (first: Media | null, more: Media[]): (Media | null)[] => (first ? more : [null, ...more]);
+/** A picture from the library, or the address of a built-in one. */
+export type Shot = Media | string | null;
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced';
 
 /** Several pictures on the same place. One fades softly into the next. Only the picture on show and the next one are loaded. */
-export function Layers({ images, fallback, at, x, y, sizes, eager, className = '' }: { images: (Media | null)[]; fallback: string; at: number; x: number; y: number; sizes?: string; eager?: boolean; className?: string }) {
+export function Layers({ images, fallback, at, x, y, sizes, eager, className = '' }: { images: Shot[]; fallback: string; at: number; x: number; y: number; sizes?: string; eager?: boolean; className?: string }) {
   const n = images.length; const [seen, setSeen] = useState(0); useEffect(() => setSeen((s) => Math.max(s, at + 1)), [at]);
-  if (n < 2) return <Pic media={images[0]} fallback={fallback} alt="" eager={eager} x={x} y={y} sizes={sizes} className={`size-full object-cover ${className}`} />;
-  return <>{images.map((m, k) => (k <= seen || k === at) && <div key={m?.id ?? 'first'} aria-hidden={k !== at} className="absolute inset-0 transition-opacity duration-[1400ms] ease-in-out" style={{ opacity: k === at ? 1 : 0 }}><Pic media={m} fallback={fallback} alt="" eager={eager && k === 0} x={x} y={y} sizes={sizes} className={`size-full object-cover ${k === at ? className : ''}`} /></div>)}</>;
+  if (n < 2) return <Pic media={typeof images[0] === 'string' ? null : images[0]} fallback={typeof images[0] === 'string' ? images[0] : fallback} alt="" eager={eager} x={x} y={y} sizes={sizes} className={`size-full object-cover ${className}`} />;
+  return <>{images.map((m, k) => (k <= seen || k === at) && <div key={typeof m === 'string' ? m : `${m?.id ?? 'first'}-${k}`} aria-hidden={k !== at} className="absolute inset-0 transition-opacity duration-[1400ms] ease-in-out" style={{ opacity: k === at ? 1 : 0 }}><Pic media={typeof m === 'string' ? null : m} fallback={typeof m === 'string' ? m : fallback} alt="" eager={eager && k === 0} x={x} y={y} sizes={sizes} className={`size-full object-cover ${k === at ? className : ''}`} /></div>)}</>;
 }
 
 /** The changing pictures behind the sign-in and registration forms. Everybody can stop them. */

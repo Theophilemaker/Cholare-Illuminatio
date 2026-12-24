@@ -438,6 +438,12 @@ Open the meeting. Press **Show a code** and turn the screen to the people, or pr
 
 Alumni choose their topics, skills and number of places in their alumni details. When you press **Choose a mentor**, CIMS shows good matches and says why. You decide.
 
+## Pictures, notice and registration
+
+**Changing pictures:** the homepage, sign-in and registration pages change their pictures by themselves. The sign-in and registration pages use your banner pictures until you choose their own under **Design and banner**. Set the seconds per picture under the homepage settings; 5 to 7 works well.
+
+**Open or close registration:** sign in as Admin and open the registration page. Press **Open the registration**. You can close it again in the system settings.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

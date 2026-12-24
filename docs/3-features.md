@@ -126,6 +126,7 @@
 | Journeys with purpose, budget, money from Finance, files and emergency contacts | 16 | Tested | The treasurer chooses the journey in the finance record |
 | Check-in at meetings with a changing code or the member card | 16 | Tested. The camera was not tested on a real phone | |
 | Mentors choose topics, skills and places; good matches with reasons | 16 | Tested | Mentors fill in their alumni details |
+| Running notice bar, round social media icons, changing pictures on the homepage, sign-in and registration pages | 16.1 | Tested | |
 
 ## Not in this version
 
