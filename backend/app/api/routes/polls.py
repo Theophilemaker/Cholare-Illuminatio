@@ -1,5 +1,5 @@
 """Polls and surveys. One answer for each member. Answers of an anonymous poll are saved without any name.
-This is not made for official elections: the choir must first agree on rules for those."""
+Official elections have their own page."""
 from datetime import datetime
 from typing import Literal
 from uuid import UUID

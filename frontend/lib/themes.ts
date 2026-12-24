@@ -10,22 +10,23 @@ export type Mode = (typeof MODES)[number][0];
 export const SIZES = [90, 100, 112, 125, 150] as const;
 
 /** Everything that one person can choose. */
-export type Look = { theme: string; mode: Mode; contrast: 'normal' | 'high'; text: number; density: 'comfortable' | 'compact'; sidebar: 'open' | 'closed'; motion: 'full' | 'reduced' };
+export type Look = { theme: string; mode: Mode; contrast: 'normal' | 'high'; text: number; density: 'comfortable' | 'compact'; sidebar: 'open' | 'closed'; motion: 'full' | 'reduced'; font: 'normal' | 'readable'; gap: 'normal' | 'wide'; links: 'normal' | 'marked'; cursor: 'normal' | 'large'; guide: 'off' | 'on'; colour: 'normal' | 'grey' };
 type Standard = { default_theme: string; default_mode: string; navy: string; gold: string };
-export const standardLook = (i: Standard): Look => ({ theme: i.default_theme, mode: i.default_mode as Mode, contrast: 'normal', text: 100, density: 'comfortable', sidebar: 'open', motion: 'full' });
+export const standardLook = (i: Standard): Look => ({ theme: i.default_theme, mode: i.default_mode as Mode, contrast: 'normal', text: 100, density: 'comfortable', sidebar: 'open', motion: 'full', font: 'normal', gap: 'normal', links: 'normal', cursor: 'normal', guide: 'off', colour: 'normal' });
 
 /* ---------- the copy in this browser: a cookie, so that the server already sends the right colours ---------- */
 export const COOKIE = 'cims_look';
-const ORDER = ['theme', 'mode', 'contrast', 'text', 'density', 'sidebar', 'motion'] as const;
+const ORDER = ['theme', 'mode', 'contrast', 'text', 'density', 'sidebar', 'motion', 'font', 'gap', 'links', 'cursor', 'guide', 'colour'] as const;
 export const writeLook = (l: Look) => ORDER.map((k) => l[k]).join('.');
 export function readLook(cookie: string | undefined, std: Look, old: { theme?: string; text?: string } = {}): Look {
   const oneOf = <T extends string>(v: string | undefined, a: readonly T[], d: T) => (a.includes(v as T) ? (v as T) : d);
   const size = (v?: string) => (SIZES.some((s) => String(s) === v) ? Number(v) : 100);
   if (!cookie) // a choice from before version 8
     return { ...std, text: size(old.text), ...(({ light: { mode: 'light' }, dark: { mode: 'dark' }, auto: { mode: 'system' }, candle: { theme: 'elegant-ivory', mode: 'light' }, contrast: { mode: 'dark', contrast: 'high' } } as Record<string, Partial<Look>>)[old.theme ?? ''] ?? {}) };
-  const [theme, mode, contrast, text, density, sidebar, motion] = cookie.split('.');
+  const [theme, mode, contrast, text, density, sidebar, motion, font, gap, links, cursor, guide, colour] = cookie.split('.');
   return { theme: /^[a-z0-9-]{1,40}$/.test(theme) ? theme : std.theme, mode: oneOf(mode, ['light', 'dark', 'system'], std.mode), contrast: oneOf(contrast, ['normal', 'high'], 'normal'), text: size(text),
-    density: oneOf(density, ['comfortable', 'compact'], 'comfortable'), sidebar: oneOf(sidebar, ['open', 'closed'], 'open'), motion: oneOf(motion, ['full', 'reduced'], 'full') };
+    density: oneOf(density, ['comfortable', 'compact'], 'comfortable'), sidebar: oneOf(sidebar, ['open', 'closed'], 'open'), motion: oneOf(motion, ['full', 'reduced'], 'full'),
+    font: oneOf(font, ['normal', 'readable'], 'normal'), gap: oneOf(gap, ['normal', 'wide'], 'normal'), links: oneOf(links, ['normal', 'marked'], 'normal'), cursor: oneOf(cursor, ['normal', 'large'], 'normal'), guide: oneOf(guide, ['off', 'on'], 'off'), colour: oneOf(colour, ['normal', 'grey'], 'normal') };
 }
 
 /* ---------- theme -> CSS variables ---------- */
@@ -50,7 +51,7 @@ export function themeCss(all: Theme[], look: Pick<Look, 'theme' | 'mode'>, brand
   return look.mode === 'dark' ? `:root{${d}}` : look.mode === 'light' ? `:root{${l}}` : `:root{${l}}@media(prefers-color-scheme:dark){:root{${d}}}`;
 }
 /** The attributes on <html> that the style sheet reads. */
-export const htmlData = (l: Look) => ({ 'data-text': String(l.text), 'data-size': l.text > 100 ? 'big' : 'normal', 'data-contrast': l.contrast, 'data-density': l.density, 'data-motion': l.motion });
+export const htmlData = (l: Look) => ({ 'data-text': String(l.text), 'data-size': l.text > 100 ? 'big' : 'normal', 'data-contrast': l.contrast, 'data-density': l.density, 'data-motion': l.motion, 'data-font': l.font, 'data-gap': l.gap, 'data-links': l.links, 'data-cursor': l.cursor, 'data-colour': l.colour });
 
 /** Brand colours for the seasons of the Church year. Every pair is a dark colour with a bright one, so texts stay readable. */
 export const SEASONS: [name: string, dark: string, bright: string][] = [

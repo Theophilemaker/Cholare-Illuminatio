@@ -16,7 +16,7 @@ export const HUBS: Hub[] = [
     p('My voice', 'my-voice', Mic2, 'Leader, members and announcements of your voice.', member), p('My family', 'my-family', House, 'Your mixed family, its leader and its activities.', member),
     p('Member card', 'card', IdCard, 'Your QR code for the check-in at rehearsals.', member),
     p('Birthdays', 'birthdays', Cake, 'Who celebrates soon.', member), p('Recognition', 'recognition', Star, 'Thank you to those who serve.', member), p('Committees', 'committees', Network, 'The teams of the choir and their members.', member),
-    p('Polls and surveys', 'polls', Vote, 'Give your opinion.', member), p('Feedback and care', 'care', HeartHandshake, 'Suggestions, prayer and support, in private.', member)] },
+    p('Elections and leadership', 'elections', Landmark, 'Candidates, the secret vote and the leaders.', (w) => w.user.is_member || w.can('elections.manage')), p('Polls and surveys', 'polls', Vote, 'Give your opinion.', member), p('Feedback and care', 'care', HeartHandshake, 'Suggestions, prayer and support, in private.', member)] },
   { id: 'activities', label: 'Activities', about: 'What happens, when, and what you prepare.', icon: CalendarDays, group: 'mine', pages: [
     p('Events and rehearsals', 'events', CalendarDays, 'Dates, places, your answer and your attendance.', member), p('Tasks', 'tasks', ListChecks, 'What you do for the choir.', member), p('Meetings', 'meetings', MessagesSquare, 'Agendas, minutes and decisions.', member),
     p('Journeys', 'travel', Plane, 'Transport, rooms and timetable.', member), p('Forms', 'forms', ClipboardList, 'Ask, report or register.', member)] },

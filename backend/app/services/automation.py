@@ -292,6 +292,22 @@ def task_reminders(db, p):
     return {"notices": n}
 
 
+@auto("election_reminder", "Work", "Elections", "Opens and closes votes on time, and reminds members of the last day for candidates and for the vote. It tells the committee when a result waits.", need="elections.manage")
+def election_reminder(db, p):
+    from .elections import closed_people, late_voters, sync_all
+    sync_all(db)
+    n, soon = 0, now() + timedelta(hours=26)
+    for e in db.scalars(select(m.Election).where(m.Election.status.in_(["scheduled", "open", "closed"]))).all():
+        if e.status == "scheduled" and e.nominate_until and now() < e.nominate_until <= soon:
+            n += tell_once(db, f"election_names:{e.id}", active_members(db), "Last day to name candidates", e.title, "/dashboard/elections")
+        if e.status == "scheduled" and e.opens_at <= soon and e.nominate_until:
+            people = [db.get(User, i) for i in closed_people(db, e)]
+            n += tell_once(db, f"election_campaign:{e.id}", people, "The campaign ends when the vote opens", e.title, "/dashboard/elections")
+        if e.status == "open" and e.ends_at <= soon:
+            n += tell_once(db, f"election_end:{e.id}", late_voters(db, e), "The vote ends soon", e.title, "/dashboard/elections")
+    return {"notices": n}
+
+
 @auto("overdue_tasks", "Work", "Overdue work of the week", "Tells the leaders once a week how many tasks are late.", "weekly", "tasks.manage", [WEEKDAY])
 def overdue_tasks(db, p):
     today = local_now(db).date()
@@ -509,8 +525,13 @@ def cleanup(db, p):
         bucket.remove(v.file_key)
         db.delete(v)
     used = {x for e in db.scalars(select(m.FormEntry.answers)) for x in e.values() if isinstance(x, str)}
+    in_election = {str(x) for c in db.scalars(select(m.ElectionCandidate)) for x in (c.photo_id, *c.document_ids) if x}
     for f in db.scalars(select(m.PrivateFile).where(m.PrivateFile.created_at < now() - timedelta(days=2))).all():
-        if str(f.id) not in used if f.kind == "form" else not db.scalar(select(m.FinanceEntry.id).where(m.FinanceEntry.receipt_file_id == f.id)):
+        if f.kind == "election":
+            gone = str(f.id) not in in_election
+        else:
+            gone = str(f.id) not in used if f.kind == "form" else not db.scalar(select(m.FinanceEntry.id).where(m.FinanceEntry.receipt_file_id == f.id))
+        if gone:
             key = (f.file_backend, f.file_key)
             db.delete(f)
             db.flush()

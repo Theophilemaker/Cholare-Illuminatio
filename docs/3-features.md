@@ -57,7 +57,7 @@
 | Leadership handover; open work moves to the new leader | 5 | Tested | |
 | Annual, activity and committee reports for printing | 5 | Tested | Texts written by leaders |
 | AI services in the dashboard, website assistant, 19 assistants, limits, own saved answers | 6 | Implemented; tested with simulated answers | API key |
-| Automation Centre: 29 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
+| Automation Centre: 30 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
 | Developer page: health, own style, API list | 6 | Tested | |
 | Each person chooses which notices to receive | 6 | Tested | |
 | Upload to YouTube in parts, continue after a broken connection | 8 | Tested with a stand-in for Google, not yet with a real channel | Google project; YouTube check for public uploads |
@@ -97,10 +97,14 @@
 | Backup of the records, for the Admin | 12 | Tested | |
 | Drafts for the report of the day and of the year | 12 | Tested | CRON_SECRET. The report of the day starts turned off |
 | Videos in groups, with Special Events in the menu | 12 | Tested | |
+| Elections: offices, dates, committee, candidates, campaign, secret vote, check, result, second vote | 13 | Tested, also many votes at the same time | A second leader must record that the choir approved the rules |
+| Leaders of today and earlier teams, letter of appointment | 13 | Tested | |
+| Accessibility icon: size, movement, contrast, letters, space, links, pointer, reading line, no colours, reading aloud | 13 | Tested. Reading aloud was not heard in the test | A voice for the language on the phone or computer |
+| Test email and the list "Before the opening" | 13 | Tested without a real mail server | SMTP |
 
-## Planned, not in this version
+## Not in this version
 
-- Voting for elections (the choir must first approve the rules)
+- Voice or pitch analysis
 
 An unlisted YouTube link is not private.
 

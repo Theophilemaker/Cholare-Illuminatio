@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Mail, MapPin, Menu, Phone, Radio, Search, UserRound, Users, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { menuOf, type NavItem } from '@/lib/nav';
-import { LangSelect, TextSize, ThemeSelect } from './controls';
+import { Access } from './access';
+import { LangSelect, ThemeSelect } from './controls';
 import { Logo, useSite, useT, useTx } from './ui';
 
 const isIn = (item: NavItem, path: string) => item.href === path || (item.href !== '/' && path.startsWith('/' + item.href.split('/')[1])) && !(item.key === 'media' && path.startsWith('/activities'));
@@ -51,7 +52,7 @@ function Drawer({ open, onClose, signedIn }: { open: boolean; onClose: () => voi
   return (
     <dialog ref={ref} aria-label={t('menu')} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} className="from-right m-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-navy p-0 text-white">
       <div className="flex min-h-full flex-col gap-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><LangSelect /><ThemeSelect /><TextSize /><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-white/12"><X /></button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><LangSelect /><ThemeSelect /><Access /><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-white/12"><X /></button></div>
         <SearchBox />
         <nav aria-label={t('menu')}><ul>
           {nav.map((n) => <li key={n.key + n.href} className="border-b border-white/15">{n.children ? (
@@ -83,7 +84,7 @@ export function Header() { const tx = useTx();
           {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-2 hover:underline"><Mail size={17} className="text-gold" aria-hidden />{c.email}</a>}
           {c.phone && <a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`} className="flex items-center gap-2 hover:underline big:hidden"><Phone size={17} className="text-gold" aria-hidden />{c.phone}</a>}
           {c.location && <span className="hidden items-center gap-2 min-[1480px]:flex big:hidden"><MapPin size={17} className="text-gold" aria-hidden />{c.location}</span>}
-          <div className="ml-auto flex items-center gap-5">{site.live_now && <Link href="/live" className="flex items-center gap-2 rounded-full bg-[#b3261e] px-3 py-1 font-bold"><Radio size={15} aria-hidden />{tx('Live now')}</Link>}<LangSelect /><ThemeSelect /><TextSize /><SearchBox className="w-40 big:hidden min-[1400px]:w-48" />
+          <div className="ml-auto flex items-center gap-5">{site.live_now && <Link href="/live" className="flex items-center gap-2 rounded-full bg-[#b3261e] px-3 py-1 font-bold"><Radio size={15} aria-hidden />{tx('Live now')}</Link>}<LangSelect /><ThemeSelect /><Access /><SearchBox className="w-40 big:hidden min-[1400px]:w-48" />
             <Link href={signedIn ? '/dashboard' : '/login'} className="btn-gold btn-sm"><UserRound size={17} aria-hidden />{t(signedIn ? 'dashboard' : 'login')}</Link></div>
         </div>
       </div>
@@ -94,6 +95,7 @@ export function Header() { const tx = useTx();
             {nav.map((n) => n.children ? <Drop key={n.key} item={n} active={isIn(n, path)} /> : <li key={n.key + n.href}><Link href={n.href} aria-current={path === n.href ? 'page' : undefined} className="flex h-11 items-center whitespace-nowrap border-b-[3px] border-transparent px-2 text-[.90625rem] font-semibold text-heading aria-[current]:border-gold">{n.label ?? t(n.key)}</Link></li>)}
           </ul></nav>
           <Link href="/register" className={`btn-gold hidden big:ml-auto whitespace-nowrap px-4 text-[.9375rem] ${long ? 'min-[1840px]:inline-flex' : 'min-[1420px]:inline-flex'}`}><Users size={19} aria-hidden />{t('join')}</Link>
+          <span className={`ml-auto big:block! ${long ? 'min-[1640px]:hidden' : 'xl:hidden'}`}><Access dark={false} /></span>
           <button type="button" onClick={() => setMenu(true)} aria-label={t('menu')} aria-haspopup="dialog" className={`grid size-12 place-items-center rounded-full text-heading hover:bg-tint big:grid! ${long ? 'min-[1640px]:hidden' : 'xl:hidden'}`}><Menu size={28} /></button>
         </div>
       </header>

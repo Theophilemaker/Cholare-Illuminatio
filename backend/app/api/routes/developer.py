@@ -23,10 +23,13 @@ from ...core.deps import audit, is_full_access, now, rate_limit, require
 from ...core.security import verify_password
 from ...models import Base, User
 from ...services import bucket
+from ...services.emailer import send
+from ...services.notify import full_ids
+from ...services.site import get_group
 
 router = APIRouter(prefix="/admin/developer", tags=["Developer"])
 CAN = require("developer.manage")
-VERSION = "12.0"
+VERSION = "13.0"
 
 
 @router.get("")
@@ -63,12 +66,44 @@ def api_list(request: Request, _: User = Depends(CAN)):
     return [{"group": g, "items": v} for g, v in sorted(out.items())]
 
 
+# ---------------------------------------------------------------- before the opening
+@router.post("/test-email")
+def test_email(request: Request, user: User = Depends(CAN), db: Session = Depends(get_db)):
+    """Sends one email to the person who presses the button."""
+    rate_limit(db, f"testmail:{user.id}", 5, 3600)
+    status = send(db, user.email, "test", "CIMS: test email", ["This is a test. Email works."])
+    audit(db, user, "system.test_email", "system", "email", status, request=request)
+    db.commit()
+    return {"status": status, "to": user.email}
+
+
+@router.get("/opening")
+def opening(_: User = Depends(CAN), db: Session = Depends(get_db)):
+    """What is still missing before real members use CIMS. Counted from the records."""
+    n = lambda model, *w: db.scalar(select(func.count()).select_from(model).where(*w))  # noqa: E731
+    c, contact, U = get_settings(), get_group(db, "contact"), User
+    active = [u for u in db.scalars(select(U).where(U.account_status == "active"))]
+    leaders = [u for u in active if any(r.role.is_leadership for r in u.roles)]
+    first = [u.full_name for u in leaders if u.must_change_password]
+    admins = [u for u in active if is_full_access(u)]
+    rows = [("Email works", c.smtp_configured and bool(n(m.EmailLog, m.EmailLog.status == "accepted")), "", "/dashboard/admin/developer"),
+            ("Every leader has chosen an own password", not first, ", ".join(first[:12]), "/dashboard/admin/users"),
+            ("The Admin uses two-step sign-in", bool(admins) and all(u.totp_enabled for u in admins), "", "/dashboard/security"),
+            ("Contact details and map link", bool(contact.email and contact.phone and contact.map_url), "", "/dashboard/admin/design"),
+            ("Vocal sections have leaders", not n(m.VocalSection, m.VocalSection.leader_id.is_(None)), "", "/dashboard/admin/sections"),
+            ("Choir families exist", bool(n(m.ChoirFamily)), "", "/dashboard/admin/families"),
+            ("At least five pictures in the gallery", n(m.MediaAsset, m.MediaAsset.in_gallery, m.MediaAsset.is_public) >= 5, "", "/dashboard/admin/media"),
+            ("At least one activity is published", bool(n(m.Event, m.Event.status == "published")), "", "/dashboard/admin/events"),
+            ("At least five approved members", n(U, U.membership_status == "approved", U.id.not_in(full_ids())) >= 5, "", "/dashboard/admin/members")]
+    return [{"name": a, "ok": bool(b), "note": x, "href": h} for a, b, x, h in rows]
+
+
 # ---------------------------------------------------------------- backup
 class BackupIn(BaseModel):
     password: str = Field(max_length=200)
 
 
-SKIP = {"login_sessions", "one_time_tokens", "rate_limits", "stored_files", "server_secrets", "push_subscriptions", "oauth_identities", "document_texts", "care_requests", "care_notes", "care_views", "poll_voters", "event_ratings"}
+SKIP = {"login_sessions", "one_time_tokens", "rate_limits", "stored_files", "server_secrets", "push_subscriptions", "oauth_identities", "document_texts", "care_requests", "care_notes", "care_views", "poll_voters", "election_voters", "election_ballots", "election_posts", "event_ratings"}
 
 
 @router.post("/backup")

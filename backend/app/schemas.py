@@ -222,6 +222,7 @@ class System(In):
     timezone: S(60, True) = "Africa/Kigali"
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] = "RWF"
     leap_day_policy: Literal["feb28", "mar1"] = "feb28"
+    elections_enabled: bool = True
     birthdays_enabled: bool = True
     birthday_emails: bool = True
     ai_public_assistant: bool = True
@@ -384,6 +385,19 @@ class LeaderIn(In):
     end_date: date | None = None
     position: int = Field(default=0, ge=0, le=999)
     is_published: bool = False
+
+
+class OfficeIn(In):
+    name: S(80, True)
+    description: S(1000) = ""
+    responsibilities: S(4000) = ""
+    requirements: S(2000) = ""
+    rules: S(2000) = ""
+    seats: int = Field(default=1, ge=1, le=20)
+    term_months: int = Field(default=24, ge=1, le=120)
+    min_months: int = Field(default=0, ge=0, le=120)
+    position: int = Field(default=0, ge=0, le=999)
+    is_active: bool = True
 
 
 class HistoryIn(In):

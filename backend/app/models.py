@@ -398,6 +398,9 @@ class Leader(Base, Stamped):
     end_date: Mapped[date | None] = mapped_column(Date)
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    user_id: Mapped[uuid.UUID | None] = fk("users.id")  # filled when the office comes from an election
+    office_id: Mapped[uuid.UUID | None] = fk("leadership_offices.id")
+    election_id: Mapped[uuid.UUID | None] = fk("elections.id")
 
 
 # ---------------------------------------------------------------- activities
@@ -1608,7 +1611,7 @@ class PrivateFile(Base):
     file_size: Mapped[int] = mapped_column(Integer)
     created_by: Mapped[uuid.UUID | None] = fk("users.id", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    __table_args__ = (CheckConstraint("kind in ('form','receipt')", name="ck_private_files_kind"),)
+    __table_args__ = (CheckConstraint("kind in ('form','receipt','election')", name="ck_private_files_kind"),)
 
 
 class EventRating(Base):
@@ -1619,3 +1622,138 @@ class EventRating(Base):
     stars: Mapped[int] = mapped_column(Integer)
     comment: Mapped[str] = mapped_column(String(600), default="", server_default="")
     __table_args__ = (CheckConstraint("stars between 1 and 5", name="ck_event_ratings_stars"),)
+
+
+
+# ---------------------------------------------------------------- version 13: elections and leadership
+class LeadershipOffice(Base, Stamped):
+    """The offices of the choir. An election copies them, so a later change never touches an old election."""
+    __tablename__ = "leadership_offices"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(80), unique=True)
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    responsibilities: Mapped[str] = mapped_column(Text, default="", server_default="")
+    requirements: Mapped[str] = mapped_column(Text, default="", server_default="")
+    rules: Mapped[str] = mapped_column(Text, default="", server_default="")
+    seats: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    term_months: Mapped[int] = mapped_column(Integer, default=24, server_default="24")
+    min_months: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # how long a candidate must have been a member
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+
+
+class Election(Base, Stamped):
+    __tablename__ = "elections"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    rules: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12), default="draft", server_default="draft", index=True)
+    method: Mapped[str] = mapped_column(String(10), default="single", server_default="single")  # single | seats
+    min_months: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    min_attendance: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # percent of the last year
+    quorum: Mapped[int] = mapped_column(Integer, default=50, server_default="50")
+    majority: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    self_nomination: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    others_nominate: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    documents_needed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    check_posts: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    nominate_from: Mapped[datetime | None] = ts()
+    nominate_until: Mapped[datetime | None] = ts()
+    opens_at: Mapped[datetime | None] = ts()
+    ends_at: Mapped[datetime | None] = ts()
+    excluded: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{user_id, reason}]
+    submitted_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_by: Mapped[uuid.UUID | None] = fk("users.id")
+    rules_approved_on: Mapped[date | None] = mapped_column(Date)
+    rules_reference: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    seal: Mapped[str] = mapped_column(String(64), default="", server_default="")  # made when the vote closes
+    result: Mapped[dict | None] = mapped_column(JSONB)
+    published_at: Mapped[datetime | None] = ts()
+    parent_id: Mapped[uuid.UUID | None] = fk("elections.id")  # a runoff knows its first election
+    __table_args__ = (CheckConstraint("status in ('draft','pending','scheduled','open','closed','verifying','published','cancelled')", name="ck_elections_status"), CheckConstraint("method in ('single','seats')", name="ck_elections_method"),
+                      CheckConstraint("quorum between 0 and 100 and min_attendance between 0 and 100", name="ck_elections_percent"))
+
+
+class ElectionCommittee(Base):
+    __tablename__ = "election_committee"
+    election_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("elections.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    decision: Mapped[str] = mapped_column(String(10), default="", server_default="")  # about the result: empty | yes | no
+    note: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    decided_at: Mapped[datetime | None] = ts()
+
+
+class ElectionPosition(Base):
+    __tablename__ = "election_positions"
+    id: Mapped[uuid.UUID] = pk()
+    election_id: Mapped[uuid.UUID] = fk("elections.id", "CASCADE", False, index=True)
+    office_id: Mapped[uuid.UUID | None] = fk("leadership_offices.id")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    title: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    responsibilities: Mapped[str] = mapped_column(Text, default="", server_default="")
+    requirements: Mapped[str] = mapped_column(Text, default="", server_default="")
+    rules: Mapped[str] = mapped_column(Text, default="", server_default="")
+    seats: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    term_months: Mapped[int] = mapped_column(Integer, default=24, server_default="24")
+    min_months: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class ElectionCandidate(Base):
+    """The name is kept, so the result stays readable when an account is deleted."""
+    __tablename__ = "election_candidates"
+    id: Mapped[uuid.UUID] = pk()
+    position_id: Mapped[uuid.UUID] = fk("election_positions.id", "CASCADE", False, index=True)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id")
+    nominated_by: Mapped[uuid.UUID | None] = fk("users.id")
+    name: Mapped[str] = mapped_column(String(160))
+    profile: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # the texts of the candidate
+    photo_id: Mapped[uuid.UUID | None] = fk("private_files.id")
+    document_ids: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    status: Mapped[str] = mapped_column(String(10), default="asked", server_default="asked")
+    reason: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    __table_args__ = (UniqueConstraint("position_id", "user_id", name="uq_election_candidates_person"), CheckConstraint("status in ('asked','submitted','reviewing','info','approved','rejected','withdrawn')", name="ck_election_candidates_status"))
+
+
+class ElectionPost(Base):
+    """A campaign message of a candidate."""
+    __tablename__ = "election_posts"
+    id: Mapped[uuid.UUID] = pk()
+    candidate_id: Mapped[uuid.UUID] = fk("election_candidates.id", "CASCADE", False, index=True)
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting")
+    reason: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    reports: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("status in ('waiting','published','removed')", name="ck_election_posts_status"),)
+
+
+class ElectionVoter(Base):
+    """The list of voters, fixed when the vote opens. It says who has voted, without a time, and never for whom."""
+    __tablename__ = "election_voters"
+    id: Mapped[uuid.UUID] = pk()
+    election_id: Mapped[uuid.UUID] = fk("elections.id", "CASCADE", False)
+    user_id: Mapped[uuid.UUID | None] = fk("users.id")
+    voted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    __table_args__ = (UniqueConstraint("election_id", "user_id", name="uq_election_voters_person"),)
+
+
+class ElectionBallot(Base):
+    """An encrypted ballot. No person, no time and no order. The number was shown only to the voter."""
+    __tablename__ = "election_ballots"
+    ref: Mapped[str] = mapped_column(String(14), primary_key=True)
+    election_id: Mapped[uuid.UUID] = fk("elections.id", "CASCADE", False, index=True)
+    sealed: Mapped[str] = mapped_column(Text)
+
+
+class ElectionLog(Base):
+    """Official record. Each line carries a signature over itself and the line before, so a later change can be seen."""
+    __tablename__ = "election_log"
+    election_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("elections.id", ondelete="CASCADE"), primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    action: Mapped[str] = mapped_column(String(40))
+    detail: Mapped[str] = mapped_column(Text, default="", server_default="")
+    by_name: Mapped[str] = mapped_column(String(160))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    signature: Mapped[str] = mapped_column(String(64))

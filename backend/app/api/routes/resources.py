@@ -37,6 +37,7 @@ RESOURCES: dict[str, Resource] = {
     "news": Resource(m.NewsPost, sc.NewsIn, "news.manage", "title", [m.NewsPost.created_at.desc()], [m.NewsPost.title]),
     "faqs": Resource(m.Faq, sc.FaqIn, "news.manage", "question", [m.Faq.position], [m.Faq.question]),
     "leaders": Resource(m.Leader, sc.LeaderIn, "news.manage", "name", [m.Leader.position], [m.Leader.name]),
+    "offices": Resource(m.LeadershipOffice, sc.OfficeIn, "elections.manage", "name", [m.LeadershipOffice.position, m.LeadershipOffice.name], [m.LeadershipOffice.name]),
     "history": Resource(m.HistoryEntry, sc.HistoryIn, "history.manage", "title", [m.HistoryEntry.happened_on.desc()], [m.HistoryEntry.title, m.HistoryEntry.body]),
     "certificate_templates": Resource(m.CertificateTemplate, sc.CertificateTemplateIn, "certificates.issue", "name", [m.CertificateTemplate.name], [m.CertificateTemplate.name]),
     "songs": Resource(m.Song, sc.SongIn, "music.manage", "title", [m.Song.title], [m.Song.title, m.Song.composer]),

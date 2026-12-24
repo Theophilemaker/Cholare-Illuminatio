@@ -1,10 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Globe, Moon, Palette, Settings2, Sun, SunMoon } from 'lucide-react';
 import { LANGS } from '@/lib/i18n';
-import { MODES, SIZES, type Mode } from '@/lib/themes';
+import { MODES, type Mode } from '@/lib/themes';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './shadcn/dropdown-menu';
 import { swatch, useLook } from './theme';
 import { useSite, useTx } from './ui';
@@ -32,12 +31,4 @@ export function ThemeSelect({ more }: { more?: boolean }) {
       <DropdownMenuLabel>{tx('Brightness')}</DropdownMenuLabel><DropdownMenuRadioGroup value={look.mode} onValueChange={(m) => set({ mode: m as Mode })}>{MODES.map(([k, l]) => { const I = ICON[k]; return <DropdownMenuRadioItem key={k} value={k} onSelect={(e) => e.preventDefault()}><I size={17} aria-hidden />{tx(l)}</DropdownMenuRadioItem>; })}</DropdownMenuRadioGroup>
       <DropdownMenuSeparator /><DropdownMenuLabel>{tx('Theme')}</DropdownMenuLabel><DropdownMenuRadioGroup value={look.theme} onValueChange={(t) => set({ theme: t })}>{themes.map((t) => <DropdownMenuRadioItem key={t.code} value={t.code} onSelect={(e) => e.preventDefault()}><Dots style={swatch(t, false, site.identity)} />{tx(t.name)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>
       {more && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link href="/dashboard/appearance"><Settings2 size={17} aria-hidden />{tx('Appearance and themes')}</Link></DropdownMenuItem></>}</DropdownMenuContent></DropdownMenu>;
-}
-
-/** Smaller and larger text for the whole of CIMS. */
-export function TextSize({ dark = true }: { dark?: boolean }) {
-  const tx = useTx(); const { look, set } = useLook(); const [said, setSaid] = useState(''); const size = look.text;
-  const go = (step: number) => { const i = Math.min(SIZES.length - 1, Math.max(0, SIZES.indexOf(size as (typeof SIZES)[number]) + step)); const s = step ? SIZES[i] : 100; set({ text: s }); setSaid(tx('Text size {0}%', s)); };
-  const b = `grid h-9 min-w-9 place-items-center rounded px-1.5 font-semibold disabled:opacity-50 ${dark ? 'text-white hover:bg-white/15' : 'text-ink hover:bg-tint'}`;
-  return <span role="group" aria-label={tx('Text size')} className="flex items-center"><button type="button" className={`${b} text-xs`} disabled={size === SIZES[0]} onClick={() => go(-1)} aria-label={tx('Smaller text')} title={tx('Smaller text')}>A−</button><button type="button" className={`${b} text-sm`} onClick={() => go(0)} aria-label={tx('Normal text size')} title={tx('Normal text size')}>A</button><button type="button" className={`${b} text-lg`} disabled={size === SIZES[SIZES.length - 1]} onClick={() => go(1)} aria-label={tx('Larger text')} title={tx('Larger text')}>A+</button><span aria-live="polite" className="sr-only">{said}</span></span>;
 }

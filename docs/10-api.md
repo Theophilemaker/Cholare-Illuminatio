@@ -1,6 +1,6 @@
 # API list
 
-370 addresses of version 12, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+407 addresses of version 13, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. There are no API keys for outsiders.
@@ -168,6 +168,8 @@
 | --- | --- | --- |
 | GET | `/api/admin/developer` | Status |
 | GET | `/api/admin/developer/api` | Read from the running code, so it is always right. |
+| POST | `/api/admin/developer/test-email` | Sends one email to the person who presses the button. |
+| GET | `/api/admin/developer/opening` | What is still missing before real members use CIMS. Counted from the records. |
 | POST | `/api/admin/developer/backup` | The records as one zip file, for the Admin only. Passwords, keys, files and private requests stay out. Neon keeps the complete backup. |
 
 ## Documents
@@ -185,6 +187,46 @@
 | POST | `/api/documents/{did}/archive` | Archive |
 | POST | `/api/documents/{did}/summary` | AI writes a draft. Readers see it only after a leader has checked it. |
 | PUT | `/api/documents/{did}/summary` | Check Summary |
+
+## Elections and leadership
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/elections` | Elections |
+| POST | `/api/elections` | Create |
+| GET | `/api/elections/options` | Offices and people to choose from. |
+| GET | `/api/elections/leadership` | The leaders now and the teams of earlier years. |
+| GET | `/api/elections/leadership/{lid}` | The facts for an appointment letter. Only for the leader and for people who manage elections. |
+| POST | `/api/elections/files` | A photo or a document of a candidate. Without a candidate it is deleted after two days. |
+| GET | `/api/elections/files/{fid}` | Open File |
+| GET | `/api/elections/{eid}` | Election |
+| PUT | `/api/elections/{eid}` | Change |
+| POST | `/api/elections/{eid}/submit` | Submit |
+| POST | `/api/elections/{eid}/approve` | A second leader confirms the dates, and records when and where the choir approved these rules. |
+| POST | `/api/elections/{eid}/return` | Give Back |
+| POST | `/api/elections/{eid}/cancel` | A draft disappears. Everything later stays as cancelled with its reason. After the end of the vote nobody can cancel it. |
+| GET | `/api/elections/{eid}/voters` | Before the vote: who may take part and why not. Later: the fixed list. Who has voted is shown only after the end, so nobody can be pushed. |
+| POST | `/api/elections/{eid}/voters` | The committee takes a person off the list with a reason, or puts the person back. |
+| GET | `/api/elections/{eid}/people` | Names of the members who may be proposed. |
+| POST | `/api/elections/{eid}/propose` | A member proposes somebody. The person sees it and says yes or no; before that nobody else is told. |
+| POST | `/api/elections/{eid}/stand` | A person stands for an office, says yes to a proposal, or corrects what the committee asked for. |
+| POST | `/api/elections/{eid}/candidates/{cid}/withdraw` | The person says no to a proposal or does not want to stand any more. |
+| POST | `/api/elections/{eid}/candidates/{cid}/decide` | Decide |
+| GET | `/api/elections/{eid}/posts` | Posts |
+| POST | `/api/elections/{eid}/posts` | The campaign ends when the vote opens. |
+| POST | `/api/elections/{eid}/posts/{wid}/decide` | Decide Post |
+| POST | `/api/elections/{eid}/posts/{wid}/report` | A member tells the committee about a bad message. The name is not kept. |
+| POST | `/api/elections/{eid}/open` | Only needed when the opening time has passed but something was missing. |
+| POST | `/api/elections/{eid}/vote` | Everything is saved together or not at all. No log says anything about the choices. The number is shown only once. |
+| POST | `/api/elections/{eid}/close` | Before the planned end only when everybody has voted. |
+| POST | `/api/elections/{eid}/extend` | A later end, or a new opening before the ballots are counted. Always with a reason that everybody can read. |
+| GET | `/api/elections/{eid}/check` | The state of the election for the committee: numbers, checks and the official record. Never a choice of a person. |
+| POST | `/api/elections/{eid}/count` | The first count, or a recount. A recount clears the decisions of the committee. |
+| POST | `/api/elections/{eid}/judge` | Each person of the committee approves the result or objects. |
+| POST | `/api/elections/{eid}/publish` | More than half of the committee must approve and nobody may object. The result must be the same in a new count. |
+| POST | `/api/elections/{eid}/runoff` | A second vote between the people with the same number of votes. Rules, voters and committee stay the same. |
+| POST | `/api/elections/{eid}/terms` | Writes the elected people into the leadership of the choir. It gives nobody a right in CIMS: a leader does that on purpose under Staff accounts. |
+| GET | `/api/elections/{eid}/report.csv` | For the committee and the people who manage elections. A result only after its publication. |
 
 ## Feedback and care
 

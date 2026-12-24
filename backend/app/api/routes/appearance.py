@@ -27,6 +27,12 @@ class Look(BaseModel):
     density: Literal["comfortable", "compact"] = "comfortable"
     sidebar: Literal["open", "closed"] = "open"
     motion: Literal["full", "reduced"] = "full"
+    font: Literal["normal", "readable"] = "normal"
+    gap: Literal["normal", "wide"] = "normal"
+    links: Literal["normal", "marked"] = "normal"
+    cursor: Literal["normal", "large"] = "normal"
+    guide: Literal["off", "on"] = "off"
+    colour: Literal["normal", "grey"] = "normal"
 
 
 @router.put("/me/look")

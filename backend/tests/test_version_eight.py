@@ -109,7 +109,7 @@ def test_themes_and_the_personal_look():
     a, b, p = staff("tech"), staff("bass"), staff("president")
     site = b.get("/api/site").json()
     assert len(site["themes"]) == 10 and site["identity"]["default_theme"] == "navy-gold"
-    look = {"theme": "ocean-breeze", "mode": "system", "contrast": "normal", "text": 112, "density": "compact", "sidebar": "closed", "motion": "reduced"}
+    look = {"theme": "ocean-breeze", "mode": "system", "contrast": "normal", "text": 112, "density": "compact", "sidebar": "closed", "motion": "reduced", "font": "readable", "gap": "wide", "links": "marked", "cursor": "large", "guide": "on", "colour": "grey"}
     assert b.get("/api/auth/me").json()["look"] is None and b.put("/api/me/look", json=look).status_code == 200 and staff("bass").get("/api/auth/me").json()["look"] == look
     assert b.put("/api/me/look", json={**look, "theme": "nothing"}).status_code == 422 and client().put("/api/me/look", json=look).status_code == 401
     assert b.get("/api/admin/themes").status_code == p.get("/api/admin/themes").status_code == 403

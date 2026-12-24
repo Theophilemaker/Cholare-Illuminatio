@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Music } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Media } from '@/lib/types';
-import { LangSelect, TextSize, ThemeSelect } from './controls';
+import { Access } from './access';
+import { LangSelect, ThemeSelect } from './controls';
 import { all, Layers, Turns, useTurns } from './pictures';
 import { Logo, useSite, useT, useTx } from './ui';
 
@@ -18,7 +19,7 @@ export function AuthShell({ look, fallback, left, children, wide }: { look: { im
         <div className="absolute inset-0 lg:hidden" style={{ background: `linear-gradient(to bottom, color-mix(in srgb, var(--navy) 88%, transparent), color-mix(in srgb, var(--navy) 45%, transparent) 55%, var(--navy))` }} />
         <div className="absolute inset-0 hidden lg:block" style={{ background: `linear-gradient(to bottom, var(--navy), transparent 20%), linear-gradient(to top, var(--navy) ${wide ? '3%' : '5%'}, color-mix(in srgb, var(--navy) 55%, transparent) ${wide ? '22%' : '24%'}, transparent ${wide ? '44%' : '46%'}), linear-gradient(to left, var(--navy), transparent 30%), color-mix(in srgb, var(--navy) ${Math.round(look.overlay / 5)}%, transparent)` }} />
       </div>
-      <div className="wrap flex flex-wrap items-center justify-end gap-x-4 gap-y-1 pt-3"><div className="mr-auto"><Turns n={n} {...turns} /></div><LangSelect /><ThemeSelect /><TextSize /></div>
+      <div className="wrap flex flex-wrap items-center justify-end gap-x-4 gap-y-1 pt-3"><div className="mr-auto"><Turns n={n} {...turns} /></div><LangSelect /><ThemeSelect /><Access /></div>
       <div className={`wrap grid flex-1 items-center gap-6 pb-24 pt-1 ${wide ? 'lg:grid-cols-[1fr_minmax(0,41rem)]' : 'lg:grid-cols-[1fr_minmax(0,34rem)]'}`}>
         <div className="flex flex-col justify-between gap-6 lg:self-stretch lg:pb-3"><Link href="/" aria-label={tx('{0}, homepage', site.identity.name)} className="self-center lg:self-start"><Logo onDark big /></Link><div className="hidden lg:block">{left}</div></div>
         <main className="mx-auto w-full max-w-[41rem] rounded-2xl border-t-4 border-gold bg-card p-5 text-ink shadow-[0_24px_60px_rgb(3_10_26/.45)] sm:px-8 sm:py-6">{children}</main>

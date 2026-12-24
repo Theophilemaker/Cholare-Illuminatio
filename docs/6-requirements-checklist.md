@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 12. The new complete SRS (43 parts) is compared in its own table at the end.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 13. The new complete SRS (43 parts) is compared in its own table at the end.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -41,7 +41,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 32 Search and reports | Done | Website search, one search for the dashboard, filters and reports work. The report builder and Excel files work. Each person arranges the dashboard |
 | 33 AI services | Done | Keys, models, fallback, limits, usage and estimated cost |
 | 34 AI assistants | Done | All 20: one on the website and 19 in the dashboard. They read counts and published texts, never names or money. Quality depends on the AI service that you choose |
-| 35 Automation Centre | Done | 29 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Leaders build own automations on the screen. Summaries of documents and the report of the day are off until the Admin turns them on. Runs once a day |
+| 35 Automation Centre | Done | 30 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Leaders build own automations on the screen. Summaries of documents and the report of the day are off until the Admin turns them on. Runs once a day |
 | 36 Notifications and email | Partly | In-app notices, read status, personal choice of topics, the most important emails, email to registered guests. The Admin changes the email texts; daily news by email; notices on the phone. Not yet tested with a real mail server or phone |
 | 37 Four languages | Done | Needs review by fluent speakers. A new text written by a leader stays in English until somebody translates it under **Languages** |
 | 38 Security and privacy | Done | Deletion rules, own data as a file, two-step sign-in, activity log, backup of the records for the Admin |
@@ -53,7 +53,6 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 - Super Admin and Admin are one role.
 - Families are mixed and separate from the four voices.
 - The footer is compact, and the motto stands beside the logo.
-- Elections wait until the choir approves the voting rules.
 - Certificates are signed by hand after printing.
 
 ## Extra points of the SRS
@@ -72,13 +71,12 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | Rename and order video categories | Done |
 | Polls, surveys, guestbook, prayer requests, safeguarding | Done |
 | Livestream page | Done with YouTube; not yet tested with a real livestream |
-| Elections and voting | Not started; the choir must first approve the rules |
+| Elections and voting | Done. An election opens only after a second leader has recorded that the choir approved the rules |
 | Member-to-member messages | Not built, because the Version 5.0 prompt forbids it |
 
 ## Order of the next versions
 
 1. The final test with real email, phones, accounts and photos
-2. Elections, after the choir approves the rules
 
 ## The complete SRS with 43 parts
 
@@ -100,7 +98,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 18 Alumni, 19 Finance, 20 Inventory, 21 Transport | Done | Finance can be compared with the bank statement |
 | 22 Documents and knowledge | Done | Answers from the content of documents. A scanned PDF has no text to read |
 | 23 Media, 24 Certificates | Done | Certificates are printed to PDF by the browser. QR code and public check work |
-| 25–26 AI and automation | Done | 20 assistants, 29 automations, own automations made on the screen. They run once a day |
+| 25–26 AI and automation | Done | 20 assistants, 30 automations, own automations made on the screen. They run once a day |
 | 27, 33 Notifications and email | Partly | Notices on the phone and editable email texts work, but are not yet tested with a real phone and mail server. SMTP is set on the server, not on a screen, so the password stays outside the database |
 | 28 Administration | Done | Maintenance mode and a backup of the records. Neon keeps the complete backup |
 | 29 Roles | Done | As you asked, Super Admin and Admin are one role, Admin, with everything. The SRS keeps them apart and keeps finance and care away from technical staff |
@@ -112,3 +110,22 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 36 Reports | Done | Report builder, Excel, CSV and print to PDF |
 | 37 Help centre | Done | 14 step-by-step guides with a search, questions and answers, contact and assistant |
 | 42 Tests | Done | Server tests and browser walkthroughs. Real Google, Microsoft, email, YouTube and storage accounts can be tested only by you |
+
+## Digital election and leadership module (12 phases)
+
+| Phase | Status | What exists, and what is different |
+| --- | --- | --- |
+| 1 Foundation | Done | Draft, waits for approval, planned, open, closed, being checked, published, cancelled. Numbers, calendar, rules, committee. One switch for the whole module |
+| 2 Offices | Done | Ten offices to start, all can be changed, sorted and switched off |
+| 3 Candidates | Done | Stand or propose, texts, photo, documents, reasons, more information, withdraw. The server checks who may stand |
+| 4 Profiles and campaign | Done | Side by side comparison, messages with check by the committee and reports by members |
+| 5 Vote | Done | One office on each step, last look, confirmation, number of the ballot. One name or as many as seats. Second vote |
+| 6 Committee | Done | Participation by voice, checks, official record, reports |
+| 7 Results | Done | Seal at the end of the vote, count, recount, approval by more than half of the committee, equal votes |
+| 8 Notifications | Done | In CIMS and on the phone. By email they come with the daily news email, not one email for each |
+| 9 Leadership | Done | Terms, history, letter of appointment, link to roles and handover. Nobody gets a right by winning |
+| 10 Reports | Done | Excel, CSV, and print to PDF |
+| 11 Security | Done | Encrypted ballots without person, time or order; signed record; one ballot after the other |
+| 12 Screens | Done | Countdown, steps, charts, phone, four languages, accessibility |
+
+**What secrecy can and cannot do.** Nobody can see a vote in CIMS, also not the Admin. A person who has the database, its old copies in Neon **and** the key of the server at the same time could compare two moments. So during a vote, give the Neon and Vercel accounts to as few people as possible, and let two people know about it.

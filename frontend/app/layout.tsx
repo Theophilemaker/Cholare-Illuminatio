@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { PwaBoot } from '@/components/pwa';
+import { ReadingLine } from '@/components/access';
 import { ThemeProvider } from '@/components/theme';
 import { SiteProvider } from '@/components/ui';
 import { COOKIE, htmlData, palette, pickTheme, readLook, standardLook, themeCss } from '@/lib/themes';
@@ -32,7 +33,7 @@ export default async function Root({ children }: { children: ReactNode }) {
     <html lang={lang} {...htmlData(look)} style={{ fontSize: `${look.text}%` }} suppressHydrationWarning>
       {/* The colours come with the first bytes of the page, so a wrong theme never flashes. */}
       <head><style id="cims-theme" dangerouslySetInnerHTML={{ __html: themeCss(site.themes, look, site.identity) }} suppressHydrationWarning /></head>
-      <body><SiteProvider site={site} lang={lang} words={words}><ThemeProvider start={look}><PwaBoot />{children}</ThemeProvider></SiteProvider></body>
+      <body><SiteProvider site={site} lang={lang} words={words}><ThemeProvider start={look}><PwaBoot />{children}<ReadingLine /></ThemeProvider></SiteProvider></body>
     </html>
   );
 }

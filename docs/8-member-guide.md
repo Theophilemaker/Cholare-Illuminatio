@@ -27,6 +27,8 @@ The same help is inside CIMS under **Help**, in English, French, Kinyarwanda and
 | Read how to prepare a song | Music, open the plan of the rehearsal |
 | Read documents of the choir | Documents and tools > Documents |
 | Ask a question about the rules | Documents and tools > Ask the documents |
+| Vote, or stand for an office | My choir > Elections and leadership |
+| Make everything larger, or stop movement | The accessibility icon at the top |
 | Show my member card | My choir |
 | Ask for prayer or help in private | My choir > Feedback and care |
 | Change language, colours, text size or notices | My settings |

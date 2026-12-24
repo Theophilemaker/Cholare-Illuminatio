@@ -15,6 +15,15 @@
 [data-contrast='high'] :is(a, button):not(.btn-gold) { text-decoration-thickness: 2px; }
 /* Interface density: every distance follows --spacing. */
 [data-density='compact'] { --spacing: .215rem; }
+/* The accessibility panel. */
+[data-font='readable'] :is(*):not(code, pre) { font-family: Verdana, Tahoma, 'DejaVu Sans', sans-serif !important; font-style: normal !important; }
+[data-gap='wide'] :is(p, li, dd, dt, label, td, th, blockquote, .prose, textarea) { line-height: 1.95 !important; letter-spacing: .05em !important; word-spacing: .14em !important; }
+[data-links='marked'] a:not([class*='btn']) { text-decoration: underline !important; text-decoration-thickness: 2px !important; text-underline-offset: 3px !important; }
+[data-links='marked'] :is(a, button, input, select, textarea, summary, [role='tab']):not([class*='btn-gold']) { box-shadow: 0 0 0 1.5px var(--link); border-radius: .4rem; }
+[data-cursor='large'], [data-cursor='large'] * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 24 24'%3E%3Cpath d='M4 2v17l4.6-4.3L11.6 22l3.2-1.4-3-7H18z' fill='%23000' stroke='%23fff' stroke-width='1.4'/%3E%3C/svg%3E") 7 4, auto !important; }
+[data-cursor='large'] :is(a, button, summary, label, select, [role='button'], [role='tab'], [role='radio']) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 24 24'%3E%3Cpath d='M4 2v17l4.6-4.3L11.6 22l3.2-1.4-3-7H18z' fill='%23ffd23f' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E") 7 4, pointer !important; }
+html[data-colour='grey'] { filter: grayscale(1); }
+.lighter::backdrop { background: rgb(3 10 26 / .25); }
 /* Colours change softly when somebody chooses another theme. */
 .theme-fade, .theme-fade * { transition: background-color .3s ease, border-color .3s ease, color .2s ease !important; }
 @theme inline {
@@ -62,7 +71,7 @@
   .prose ul { @apply list-disc pl-6; } .prose ol { @apply list-decimal pl-6; } .prose li { @apply mb-1.5; }
 }
 /* The name of the choir in the top line stays small enough for a phone, also with large text. */
-@media (max-width: 639px) { [data-text='112'] .top-logo { zoom: .9; } [data-text='125'] .top-logo { zoom: .8; } [data-text='150'] .top-logo { zoom: .67; } }
+@media (max-width: 639px) { [data-font='readable'] .top-logo { zoom: .85; } [data-text='112'] .top-logo { zoom: .9; } [data-text='125'] .top-logo { zoom: .8; } [data-text='150'] .top-logo { zoom: .67; } [data-font='readable']:is([data-text='125'], [data-text='150']) .top-logo { zoom: .56; } }
 /* menus, dialogs and drawers */
 @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.97); } }

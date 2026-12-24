@@ -2608,5 +2608,207 @@ ALTER TABLE tasks ADD COLUMN category VARCHAR(20) DEFAULT '' NOT NULL;
 
 UPDATE alembic_version SET version_num='0015' WHERE alembic_version.version_num = '0014';
 
+-- Running upgrade 0015 -> 0016
+
+CREATE TABLE leadership_offices (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(80) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    responsibilities TEXT DEFAULT '' NOT NULL, 
+    requirements TEXT DEFAULT '' NOT NULL, 
+    rules TEXT DEFAULT '' NOT NULL, 
+    seats INTEGER DEFAULT '1' NOT NULL, 
+    term_months INTEGER DEFAULT '24' NOT NULL, 
+    min_months INTEGER DEFAULT '0' NOT NULL, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_leadership_offices PRIMARY KEY (id), 
+    CONSTRAINT uq_leadership_offices_name UNIQUE (name)
+);
+
+CREATE TABLE elections (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    rules TEXT NOT NULL, 
+    status VARCHAR(12) DEFAULT 'draft' NOT NULL, 
+    method VARCHAR(10) DEFAULT 'single' NOT NULL, 
+    min_months INTEGER DEFAULT '0' NOT NULL, 
+    min_attendance INTEGER DEFAULT '0' NOT NULL, 
+    quorum INTEGER DEFAULT '50' NOT NULL, 
+    majority BOOLEAN DEFAULT false NOT NULL, 
+    self_nomination BOOLEAN DEFAULT true NOT NULL, 
+    others_nominate BOOLEAN DEFAULT true NOT NULL, 
+    documents_needed BOOLEAN DEFAULT false NOT NULL, 
+    check_posts BOOLEAN DEFAULT true NOT NULL, 
+    nominate_from TIMESTAMP WITH TIME ZONE, 
+    nominate_until TIMESTAMP WITH TIME ZONE, 
+    opens_at TIMESTAMP WITH TIME ZONE, 
+    ends_at TIMESTAMP WITH TIME ZONE, 
+    excluded JSONB DEFAULT '[]' NOT NULL, 
+    submitted_by UUID, 
+    approved_by UUID, 
+    rules_approved_on DATE, 
+    rules_reference VARCHAR(300) DEFAULT '' NOT NULL, 
+    seal VARCHAR(64) DEFAULT '' NOT NULL, 
+    result JSONB, 
+    published_at TIMESTAMP WITH TIME ZONE, 
+    parent_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_elections PRIMARY KEY (id), 
+    CONSTRAINT ck_elections_method CHECK (method in ('single','seats')), 
+    CONSTRAINT ck_elections_status CHECK (status in ('draft','pending','scheduled','open','closed','verifying','published','cancelled')), 
+    CONSTRAINT ck_elections_percent CHECK (quorum between 0 and 100 and min_attendance between 0 and 100), 
+    CONSTRAINT fk_elections_approved_by FOREIGN KEY(approved_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_elections_parent_id FOREIGN KEY(parent_id) REFERENCES elections (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_elections_submitted_by FOREIGN KEY(submitted_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_elections_status ON elections (status);
+
+CREATE TABLE election_ballots (
+    ref VARCHAR(14) NOT NULL, 
+    election_id UUID NOT NULL, 
+    sealed TEXT NOT NULL, 
+    CONSTRAINT pk_election_ballots PRIMARY KEY (ref), 
+    CONSTRAINT fk_election_ballots_election_id FOREIGN KEY(election_id) REFERENCES elections (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_election_ballots_election_id ON election_ballots (election_id);
+
+CREATE TABLE election_committee (
+    election_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    decision VARCHAR(10) DEFAULT '' NOT NULL, 
+    note VARCHAR(1000) DEFAULT '' NOT NULL, 
+    decided_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_election_committee PRIMARY KEY (election_id, user_id), 
+    CONSTRAINT fk_election_committee_election_id FOREIGN KEY(election_id) REFERENCES elections (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_election_committee_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE election_log (
+    election_id UUID NOT NULL, 
+    number INTEGER NOT NULL, 
+    action VARCHAR(40) NOT NULL, 
+    detail TEXT DEFAULT '' NOT NULL, 
+    by_name VARCHAR(160) NOT NULL, 
+    at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    signature VARCHAR(64) NOT NULL, 
+    CONSTRAINT pk_election_log PRIMARY KEY (election_id, number), 
+    CONSTRAINT fk_election_log_election_id FOREIGN KEY(election_id) REFERENCES elections (id) ON DELETE CASCADE
+);
+
+CREATE TABLE election_positions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    election_id UUID NOT NULL, 
+    office_id UUID, 
+    position INTEGER DEFAULT '0' NOT NULL, 
+    title VARCHAR(80) NOT NULL, 
+    description TEXT DEFAULT '' NOT NULL, 
+    responsibilities TEXT DEFAULT '' NOT NULL, 
+    requirements TEXT DEFAULT '' NOT NULL, 
+    rules TEXT DEFAULT '' NOT NULL, 
+    seats INTEGER DEFAULT '1' NOT NULL, 
+    term_months INTEGER DEFAULT '24' NOT NULL, 
+    min_months INTEGER DEFAULT '0' NOT NULL, 
+    CONSTRAINT pk_election_positions PRIMARY KEY (id), 
+    CONSTRAINT fk_election_positions_election_id FOREIGN KEY(election_id) REFERENCES elections (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_election_positions_office_id FOREIGN KEY(office_id) REFERENCES leadership_offices (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_election_positions_election_id ON election_positions (election_id);
+
+CREATE TABLE election_voters (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    election_id UUID NOT NULL, 
+    user_id UUID, 
+    voted BOOLEAN DEFAULT false NOT NULL, 
+    CONSTRAINT pk_election_voters PRIMARY KEY (id), 
+    CONSTRAINT fk_election_voters_election_id FOREIGN KEY(election_id) REFERENCES elections (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_election_voters_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_election_voters_person UNIQUE (election_id, user_id)
+);
+
+CREATE TABLE election_candidates (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    position_id UUID NOT NULL, 
+    user_id UUID, 
+    nominated_by UUID, 
+    name VARCHAR(160) NOT NULL, 
+    profile JSONB DEFAULT '{}' NOT NULL, 
+    photo_id UUID, 
+    document_ids JSONB DEFAULT '[]' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'asked' NOT NULL, 
+    reason VARCHAR(1000) DEFAULT '' NOT NULL, 
+    CONSTRAINT pk_election_candidates PRIMARY KEY (id), 
+    CONSTRAINT ck_election_candidates_status CHECK (status in ('asked','submitted','reviewing','info','approved','rejected','withdrawn')), 
+    CONSTRAINT fk_election_candidates_nominated_by FOREIGN KEY(nominated_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_election_candidates_photo_id FOREIGN KEY(photo_id) REFERENCES private_files (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_election_candidates_position_id FOREIGN KEY(position_id) REFERENCES election_positions (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_election_candidates_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_election_candidates_person UNIQUE (position_id, user_id)
+);
+
+CREATE INDEX ix_election_candidates_position_id ON election_candidates (position_id);
+
+CREATE TABLE election_posts (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    candidate_id UUID NOT NULL, 
+    body TEXT NOT NULL, 
+    status VARCHAR(10) DEFAULT 'waiting' NOT NULL, 
+    reason VARCHAR(500) DEFAULT '' NOT NULL, 
+    reports INTEGER DEFAULT '0' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_election_posts PRIMARY KEY (id), 
+    CONSTRAINT ck_election_posts_status CHECK (status in ('waiting','published','removed')), 
+    CONSTRAINT fk_election_posts_candidate_id FOREIGN KEY(candidate_id) REFERENCES election_candidates (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_election_posts_candidate_id ON election_posts (candidate_id);
+
+ALTER TABLE leaders ADD COLUMN user_id UUID;
+
+ALTER TABLE leaders ADD COLUMN office_id UUID;
+
+ALTER TABLE leaders ADD COLUMN election_id UUID;
+
+ALTER TABLE leaders ADD CONSTRAINT fk_leaders_election_id FOREIGN KEY(election_id) REFERENCES elections (id) ON DELETE SET NULL;
+
+ALTER TABLE leaders ADD CONSTRAINT fk_leaders_office_id FOREIGN KEY(office_id) REFERENCES leadership_offices (id) ON DELETE SET NULL;
+
+ALTER TABLE leaders ADD CONSTRAINT fk_leaders_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL;
+
+ALTER TABLE private_files DROP CONSTRAINT ck_private_files_kind;
+
+ALTER TABLE private_files ADD CONSTRAINT ck_private_files_kind CHECK (kind in ('form','receipt','election'));
+
+insert into role_permissions (role_code, permission) select code, 'elections.manage' from roles where code in ('president', 'vice_president', 'secretary') on conflict do nothing;
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Chairperson', 'Leads the choir and speaks for it.', 12, 0);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Vice Chairperson', 'Helps the Chairperson and stands in when the Chairperson is absent.', 12, 1);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Secretary', 'Keeps the records and writes the minutes.', 6, 2);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Vice Secretary', 'Helps the Secretary.', 6, 3);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Treasurer', 'Keeps the money and reports about it.', 12, 4);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Vice Treasurer', 'Helps the Treasurer.', 6, 5);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Music Director', 'Leads the singing and the rehearsals.', 12, 6);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Assistant Music Director', 'Helps the Music Director.', 6, 7);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Head of Discipline', 'Takes care of attendance and good order.', 6, 8);
+
+insert into leadership_offices (name, responsibilities, min_months, position) values ('Head of Public Relations', 'Speaks with partners, guests and the media.', 6, 9);
+
+UPDATE alembic_version SET version_num='0016' WHERE alembic_version.version_num = '0015';
+
 COMMIT;
 

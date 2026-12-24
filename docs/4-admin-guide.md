@@ -347,6 +347,35 @@ Under **System > AI settings**, open a service and write the price for a million
 
 **System > Developer > Backup** gives the Admin one zip file. Your password is asked again. It has no passwords, keys, pictures, files or private requests. It is for reading and for safety; only a Neon backup can bring the whole system back.
 
+## Elections
+
+**My choir > Elections and leadership.** Three groups share the work, so that nobody can decide alone:
+
+| Who | Does |
+| --- | --- |
+| President, Vice President, Secretary | Prepare an election. A second one of them approves it |
+| The election committee (two people or more) | Checks candidates and messages, counts, approves and publishes the result |
+| Members | Name candidates, stand, vote |
+
+1. Look at **Offices**: seats, length of a term, how long a candidate must be in the choir.
+2. **New election**: offices, dates, committee, rules. Then **Send for approval**.
+3. Another leader presses **Approve** and writes when and where the choir approved the rules. After that they cannot change.
+4. Members name candidates. The committee accepts them, asks for more, or says no with a reason.
+5. The vote opens and closes by itself. The committee sees how many people voted, never for whom.
+6. The committee presses **Count the ballots**. More than half of it must approve. Then **Publish the result**.
+7. With equal votes: **Plan a second vote**. Otherwise: **Record the new leaders**.
+8. Give each new leader the right role under **Staff accounts**, and start the **handover**. CIMS never does this by itself.
+
+A candidate can do nothing official in the same election. A vote can open again only before the count, with a reason that everybody reads.
+
+## Accessibility
+
+The icon at the top of every page opens one panel: size of the content, brightness, stop movement, high contrast, simple letters, more space, marked links, large pointer, reading line, no colours, and reading aloud. The choice follows the account.
+
+## Before the opening
+
+**System > Developer > Before the opening** shows what is still missing, and sends you a test email.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.
