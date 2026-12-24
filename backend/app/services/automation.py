@@ -279,6 +279,16 @@ def applications_waiting(db, p):
     return {"waiting": old, "notices": n}
 
 
+@auto("follow_up_reminders", "Members", "Follow-up of members", "Reminds the person who planned to contact a member again, on the chosen day.", need="members.follow")
+def follow_up_reminders(db, p):
+    today, n, F = local_now(db).date(), 0, m.FollowUp
+    for x in db.scalars(select(F).where(~F.is_done, F.next_on <= today, F.by_id.is_not(None))):
+        by = db.get(User, x.by_id)
+        if by.account_status == "active":
+            n += tell_once(db, f"followup:{x.id}:{x.next_on}", [by], f"Contact again: {db.get(User, x.user_id).full_name}", "", "/dashboard/admin/followup")
+    return {"notices": n}
+
+
 @auto("reunion_reminders", "Alumni", "Reunions", "Reminds the alumni some days before a reunion.", need="alumni.manage", params=[DAYS("Days before", 7, 30)])
 def reunion_reminders(db, p):
     tz, today, n = local_now(db).tzinfo, local_now(db).date(), 0
@@ -398,6 +408,7 @@ def travel_reminders(db, p):
 def cleanup(db, p):
     from ..api.routes.care import forget_old
     n = forget_old(db)
+    db.execute(delete(m.FollowUp).where(m.FollowUp.created_at < now() - timedelta(days=365), m.FollowUp.is_done | m.FollowUp.next_on.is_(None)))
     old = select(m.Travel.id).where(func.coalesce(m.Travel.returns_at, m.Travel.leaves_at) < now() - timedelta(days=30))
     db.execute(update(m.TravelPerson).where(m.TravelPerson.travel_id.in_(old), m.TravelPerson.needs != "").values(needs=""))
     db.execute(delete(m.YouTubeUpload).where(m.YouTubeUpload.created_at < now() - timedelta(days=7)))

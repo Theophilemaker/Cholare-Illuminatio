@@ -1901,5 +1901,36 @@ insert into role_permissions (role_code, permission) select code, 'forms.manage'
 
 UPDATE alembic_version SET version_num='0008' WHERE alembic_version.version_num = '0007';
 
+-- Running upgrade 0008 -> 0009
+
+CREATE TABLE follow_ups (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    by_id UUID, 
+    kind VARCHAR(10) NOT NULL, 
+    note VARCHAR(1000) DEFAULT '' NOT NULL, 
+    next_on DATE, 
+    is_done BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_follow_ups PRIMARY KEY (id), 
+    CONSTRAINT ck_follow_ups_kind CHECK (kind in ('call','visit','message','talk')), 
+    CONSTRAINT fk_follow_ups_by_id FOREIGN KEY(by_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_follow_ups_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_follow_ups_next_on ON follow_ups (next_on);
+
+CREATE INDEX ix_follow_ups_user_id ON follow_ups (user_id);
+
+insert into role_permissions (role_code, permission) select code, 'members.follow' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'members.follow' from roles where code = 'vice_president' on conflict do nothing;
+
+update roles set name = 'Director of Music' where code = 'maestro' and name = 'Maestro';
+
+update roles set position = position + 1 where code in ('family_leader', 'member', 'alumni');
+
+UPDATE alembic_version SET version_num='0009' WHERE alembic_version.version_num = '0008';
+
 COMMIT;
 

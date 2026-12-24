@@ -10,6 +10,7 @@ STAFF = [  # name shown, sign-in email, roles, family that they lead
     ("Maestro", "maestro" + D, ["maestro"], None),
     ("Secretary", "secretary" + D, ["secretary"], None),
     ("Treasurer", "treasurer" + D, ["treasurer"], None),
+    ("Member Follow-up", "followup" + D, ["member_followup"], None),
     ("Soprano Family Leader", "soprano" + D, ["family_leader"], "Soprano"),
     ("Alto Family Leader", "alto" + D, ["family_leader"], "Alto"),
     ("Tenor Family Leader", "tenor" + D, ["family_leader"], "Tenor"),

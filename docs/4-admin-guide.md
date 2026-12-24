@@ -19,6 +19,22 @@
 - **Keep the Super Admin password safe.** Use this account only for emergencies. If it is lost, run `python -m app.cli reset EMAIL` in the backend folder.
 - A safety report about the President reaches only the Super Admin.
 
+## The offices of the choir
+
+| Office | What the person can do |
+| --- | --- |
+| President | Everything about the choir |
+| Vice President | Members, activities, documents, care, reports. Sees finance but does not approve it |
+| Secretary | Members, news, meetings and minutes, documents, journeys, forms |
+| Treasurer | Records income, expenses and budgets. The President approves |
+| Member Follow-up (Suivi des membres) | Attendance, absences, contacts, birthdays, care, recognition |
+| Director of Music (Maestro) | Songs, lessons, rehearsals, videos, attendance |
+| Choir Family Leaders | Attendance of their own family |
+
+Another office, for example Protocol, Logistics or Vice Secretary: open **Staff accounts and roles > What each role can do** and press **Add an office**. Start with the permissions of a similar office, then change them. After that, give the office to a person under **Accounts**.
+
+**Follow-up of members** shows who was absent two times in a row or at half of the last activities. An excused absence does not count. Notes are short and respectful, because the member can read them, and they are deleted after a year.
+
 ## Where to find it
 
 | I want to | Open |

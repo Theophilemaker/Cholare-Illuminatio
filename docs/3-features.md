@@ -50,11 +50,13 @@
 | Leadership handover; open work moves to the new leader | 5 | Tested | |
 | Annual, activity and committee reports for printing | 5 | Tested | Texts written by leaders |
 | AI services in the dashboard, website assistant, 19 assistants, limits, own saved answers | 6 | Implemented; tested with simulated answers | API key |
-| Automation Centre: 21 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
+| Automation Centre: 22 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
 | Developer page: health, own style, API list | 6 | Tested | |
 | Each person chooses which notices to receive | 6 | Tested | |
 | Upload to YouTube in parts, continue after a broken connection | 8 | Tested with a stand-in for Google, not yet with a real channel | Google project; YouTube check for public uploads |
 | Private videos for members, a family, leaders or chosen people | 8 | Tested with a stand-in for the storage, not yet with a real bucket | Cloudflare R2 or another S3 bucket |
+| Offices of the choir, also own offices with their own permissions | 7 | Tested | |
+| Follow-up of members: absences, contacts, reminders | 7 | Tested | |
 | Journeys: people, vehicles, rooms, timetable, checklist, reminders | 8 | Tested | |
 | Form builder with up to three deciding roles, also for visitors | 8 | Tested | |
 | Checklist for each activity | 8 | Tested | |

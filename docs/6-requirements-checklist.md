@@ -41,7 +41,7 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 32 Search and reports | Partly | Website search, one search for the dashboard, filters and reports work. Missing: report builder, arranging the dashboard |
 | 33 AI services | Done | Keys, models, fallback, limits, usage count |
 | 34 AI assistants | Done | All 20: one on the website and 19 in the dashboard. They read counts and published texts, never names or money. Quality depends on the AI service that you choose |
-| 35 Automation Centre | Partly | 21 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Missing: building new workflows on the screen, automatic summaries of documents. Runs once a day |
+| 35 Automation Centre | Partly | 22 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Missing: building new workflows on the screen, automatic summaries of documents. Runs once a day |
 | 36 Notifications and email | Partly | In-app notices, read status, personal choice of topics, the most important emails, email to registered guests. Missing: emails for each new activity, editable email texts |
 | 37 Four languages | Done | Needs review by fluent speakers. A new text written by a leader stays in English until somebody translates it under **Languages** |
 | 38 Security and privacy | Done | Deletion rules, own data as a file, two-step sign-in, activity log |

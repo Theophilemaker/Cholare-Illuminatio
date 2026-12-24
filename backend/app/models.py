@@ -36,7 +36,7 @@ class Role(Base):
     code: Mapped[str] = mapped_column(String(40), primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
-    # Super Admin, Admin and President are all full-access: identical control, never editable apart.
+    # Only the Super Admin has full access.
     is_full_access: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     is_leadership: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     position: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
@@ -572,6 +572,20 @@ class FormEntry(Base, Stamped):
     status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting", index=True)
     history: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{what, by, note, at}]
     __table_args__ = (CheckConstraint("status in ('waiting','returned','approved','rejected','received','withdrawn')", name="ck_form_entries_status"),)
+
+
+class FollowUp(Base):
+    """A contact with a member who was absent or needs attention. It is part of the member's own data and erased after a year."""
+    __tablename__ = "follow_ups"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    by_id: Mapped[uuid.UUID | None] = fk("users.id")
+    kind: Mapped[str] = mapped_column(String(10))
+    note: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    next_on: Mapped[date | None] = mapped_column(Date, index=True)
+    is_done: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("kind in ('call','visit','message','talk')", name="ck_follow_ups_kind"),)
 
 
 class Automation(Base, Stamped):

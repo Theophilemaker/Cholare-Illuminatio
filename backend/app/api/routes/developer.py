@@ -19,7 +19,7 @@ from ...services import bucket
 
 router = APIRouter(prefix="/admin/developer", tags=["Developer"])
 CAN = require("developer.manage")
-VERSION = "7.0"
+VERSION = "7.1"
 
 
 @router.get("")

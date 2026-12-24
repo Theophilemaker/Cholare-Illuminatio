@@ -6,6 +6,7 @@ import { AlumniAdmin } from '@/components/alumni';
 import { AutomationCentre } from '@/components/admin/automation';
 import { Developer } from '@/components/admin/developer';
 import { FormBuilder } from '@/components/custom-forms';
+import { FollowUp } from '@/components/followup';
 import { GuestbookAdmin } from '@/components/guestbook';
 import { Languages } from '@/components/admin/languages';
 import { Members, Staff } from '@/components/admin/people';
@@ -16,7 +17,7 @@ import { Notice, useTx } from '@/components/ui';
 
 const PAGES: Record<string, [string, ComponentType]> = {
   design: ['content.manage', Design], media: ['media.manage', MediaLibrary], members: ['members.view', Members], users: ['users.manage', Staff], messages: ['submissions.manage', Messages], reports: ['reports.view', Reports],
-  events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings], alumni: ['alumni.manage', AlumniAdmin], automation: ['automation.manage', AutomationCentre], developer: ['developer.manage', Developer], 'form-builder': ['forms.manage', FormBuilder],
+  events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings], alumni: ['alumni.manage', AlumniAdmin], automation: ['automation.manage', AutomationCentre], developer: ['developer.manage', Developer], followup: ['members.follow', FollowUp], 'form-builder': ['forms.manage', FormBuilder],
 };
 const NEED: Record<string, string> = { pages: 'content.manage', news: 'news.manage', faqs: 'news.manage', leaders: 'news.manage', songs: 'music.manage', videos: 'music.manage', families: 'families.manage', history: 'history.manage' };
 

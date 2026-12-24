@@ -421,9 +421,47 @@ def admin_reset(uid: UUID, request: Request, actor: User = Depends(require("user
 @router.get("/admin/roles")
 def roles(_: User = Depends(require("members.view")), db: Session = Depends(get_db)):
     return {"permissions": [{"code": k, "label": v} for k, v in PERMISSIONS.items()],
-            "roles": [{"code": r.code, "name": r.name, "description": r.description, "is_full_access": r.is_full_access,
+            "roles": [{"code": r.code, "name": r.name, "description": r.description, "is_full_access": r.is_full_access, "own": r.code.startswith("office_"),
                        "permissions": list(PERMISSIONS) if r.is_full_access else sorted(p.permission for p in r.permissions)}
                       for r in db.scalars(select(m.Role).order_by(m.Role.position))]}
+
+
+class NewRole(BaseModel):
+    name: str = Field(min_length=3, max_length=60, pattern=r"^[^<>]+$")
+    description: str = Field(default="", max_length=300)
+    copy_from: str = ""
+
+
+@router.post("/admin/roles", status_code=201)
+def add_role(body: NewRole, request: Request, actor: User = Depends(require("roles.manage")), db: Session = Depends(get_db)):
+    """An office that this choir has, for example Protocol or Logistics. It never starts with more than its maker has."""
+    name = " ".join(body.name.split())
+    if db.scalar(select(m.Role.code).where(func.lower(m.Role.name) == name.lower())):
+        raise HTTPException(409, {"field": "name", "message": "A role with this name already exists."})
+    src = db.get(m.Role, body.copy_from) if body.copy_from else None
+    start = {p.permission for p in src.permissions} & permissions_of(actor) if src and not src.is_full_access else set()
+    r = m.Role(code="office_" + secrets.token_hex(5), name=name, description=body.description.strip(), is_leadership=True, position=60, permissions=[m.RolePermission(permission=p) for p in sorted(start)])
+    db.add(r)
+    audit(db, actor, "role.created", "role", r.code, name, after={"permissions": sorted(start)}, request=request)
+    db.commit()
+    return {"code": r.code}
+
+
+@router.delete("/admin/roles/{code}")
+def remove_role(code: str, request: Request, actor: User = Depends(require("roles.manage")), db: Session = Depends(get_db)):
+    r = db.get(m.Role, code)
+    if not r or not code.startswith("office_"):
+        raise HTTPException(409, "Only a role that you added yourself can be deleted.")
+    if not {p.permission for p in r.permissions} <= permissions_of(actor):
+        raise HTTPException(403, "You can only switch permissions that you have yourself.")
+    if db.scalar(select(m.UserRole.user_id).where(m.UserRole.role_code == code).limit(1)):
+        raise HTTPException(409, "Somebody still has this role. Take it away from the person first.")
+    if any(code in f.steps for f in db.scalars(select(m.FormDef))) or any(code in e.steps for e in db.scalars(select(m.FormEntry).where(m.FormEntry.status == "waiting"))):
+        raise HTTPException(409, "A form still uses this role. Change the form first.")
+    audit(db, actor, "role.deleted", "role", code, r.name, request=request)
+    db.delete(r)
+    db.commit()
+    return {"ok": True}
 
 
 class RoleIn(BaseModel):
