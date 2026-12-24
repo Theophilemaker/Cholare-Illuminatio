@@ -227,6 +227,27 @@ def download(rid: UUID, request: Request, user: User = Depends(member), db: Sess
 
 
 # ---------------------------------------------------------------- my learning page
+def recommend(db: Session, user: User, songs: dict, secs: dict, use: dict) -> list[dict]:
+    """Up to four things that fit this person, each with its reason. Simple rules, no AI: songs of the next rehearsals, weak quizzes, own goals, own voice."""
+    A, E = m.QuizAttempt, m.Event
+    soon = set(db.scalars(select(m.RehearsalItem.song_id).join(E, E.id == m.RehearsalItem.event_id).where(E.status == "published", E.starts_at > now(), E.starts_at < now() + timedelta(days=30), m.RehearsalItem.song_id.is_not(None),
+                                                                                                    or_(m.RehearsalItem.section_id.is_(None), m.RehearsalItem.section_id == user.section_id))))
+    last: dict = {}
+    for cat, score, total in db.execute(select(Q.category, A.score, A.total).join(Q, Q.id == A.quiz_id).where(A.user_id == user.id).order_by(A.created_at)):
+        last[cat] = score / total if total else 1
+    weak = {c for c, r in last.items() if r < 0.7}
+    words = {w for g in db.scalars(select(m.PracticeGoal.title).where(m.PracticeGoal.user_id == user.id, m.PracticeGoal.progress < 100)) for w in g.lower().split() if len(w) > 3}
+    rows = []
+    for r in db.scalars(select(R).where(R.is_published, ~R.is_assigned, or_(R.section_id.is_(None), R.section_id == user.section_id)).order_by(R.created_at.desc()).limit(400)):
+        if use.get(r.id) and use[r.id].done_at:
+            continue
+        why = ("For a song of the next rehearsals", 4) if r.song_id in soon else ("Your last quiz on this topic was difficult", 3) if r.topic in weak else ("Fits one of your goals", 2) if words & set(r.title.lower().split()) \
+            else ("For your voice", 1) if r.section_id and r.section_id == user.section_id else None
+        if why:
+            rows.append((-why[1], {"easy": 0, "medium": 1}.get(r.level, 2), {**out(r, songs, secs, use.get(r.id)), "why": why[0]}))
+    return [x for *_, x in sorted(rows, key=lambda x: x[:2])[:4]]
+
+
 @router.get("/overview")
 def overview(user: User = Depends(member), db: Session = Depends(get_db)):
     songs, secs = lookups(db)
@@ -239,7 +260,7 @@ def overview(user: User = Depends(member), db: Session = Depends(get_db)):
         a = monday - timedelta(weeks=i)
         weeks.append({"from": a, "minutes": db.scalar(select(func.coalesce(func.sum(S.minutes), 0)).where(S.user_id == user.id, S.practised_on >= a, S.practised_on < a + timedelta(days=7)))})
     names = dict(db.execute(select(User.id, User.full_name)).all())
-    return {"section": {"id": user.section_id, "name": secs.get(user.section_id)} if user.section_id else None,
+    return {"recommended": recommend(db, user, songs, secs, use), "section": {"id": user.section_id, "name": secs.get(user.section_id)} if user.section_id else None,
             "lessons": [{**out(r, songs, secs, use.get(r.id)), "late": bool(r.due_on and r.due_on < today and not (use.get(r.id) and use[r.id].done_at))} for r in lessons],
             "goals": [jsonable(g) for g in db.scalars(select(m.PracticeGoal).where(m.PracticeGoal.user_id == user.id).order_by(m.PracticeGoal.progress == 100, m.PracticeGoal.target_on.nulls_last()))],
             "slots": [jsonable(x) for x in db.scalars(select(m.PracticeSlot).where(m.PracticeSlot.user_id == user.id).order_by(m.PracticeSlot.weekday))],

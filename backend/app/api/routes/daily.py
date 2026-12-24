@@ -1,0 +1,184 @@
+"""Files of activities, meetings and tasks; changes of official details; the member card and the check-in."""
+import re
+import secrets
+from datetime import timedelta
+from typing import Literal
+from uuid import UUID
+
+import segno
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ... import models as m
+from ...core.db import get_db
+from ...core.deps import audit, current_user, is_member, member, now, permissions_of, rate_limit, require
+from ...models import User
+from ...services import files
+from ...services.groups import leads
+from ...services.notify import full_ids, notify, reaches
+from ...services.site import get_group
+from .documents import WRONG_FILE
+from .people import attendance_scope, attendance_sheet
+from .work import can_run, get_meeting, get_task, manages
+
+router = APIRouter(tags=["Daily life"])
+A, Q = m.Attachment, m.ChangeRequest
+Kind = Literal["event", "meeting", "task"]
+
+
+# ---------------------------------------------------------------- files
+def rights(db: Session, kind: Kind, tid: UUID, user: User) -> tuple[bool, bool]:
+    """(may add, may delete everything). It raises when the person may not even open the thing itself."""
+    if kind == "meeting":
+        x = get_meeting(db, tid, user)
+        boss = can_run(db, user, x)
+        return boss, boss
+    if kind == "task":  # the person who does the task adds the proof
+        t = get_task(db, tid, user)
+        boss = manages(db, user, "tasks.manage", t.committee_id)
+        return boss or any(a.user_id == user.id for a in t.assignees), boss
+    e, can = db.get(m.Event, tid), permissions_of(user)
+    boss = bool(e) and ("events.manage" in can and e.status != "private" or e.category != "" and ("social.manage" in can or user.id in (e.coordinator_id, e.proposed_by) or e.family_id in {f.id for f in leads(db, user)["family"]} and e.status != "private"))
+    if not e or not boss and not (is_member(user) and e.status in ("published", "cancelled", "archived") and reaches(e, user)):
+        raise HTTPException(404, "Activity not found.")
+    return boss, boss
+
+
+@router.get("/files/{kind}/{tid}")
+def list_files(kind: Kind, tid: UUID, user: User = Depends(member), db: Session = Depends(get_db)):
+    add, boss = rights(db, kind, tid, user)
+    names = dict(db.execute(select(User.id, User.full_name)).all())
+    return {"can_add": add, "items": [{"id": a.id, "name": a.file_name, "size": a.file_size, "by": names.get(a.created_by, ""), "at": a.created_at, "can_delete": boss or a.created_by == user.id}
+                                      for a in db.scalars(select(A).where(A.kind == kind, A.target_id == tid).order_by(A.created_at))]}
+
+
+@router.post("/files/{kind}/{tid}", status_code=201)
+def add_file(kind: Kind, tid: UUID, request: Request, file: UploadFile = File(), user: User = Depends(member), db: Session = Depends(get_db)):
+    if not rights(db, kind, tid, user)[0]:
+        raise HTTPException(403, "Your role does not allow this action.")
+    rate_limit(db, f"files:{user.id}", 30, 3600)
+    if db.scalar(select(func.count()).select_from(A).where(A.kind == kind, A.target_id == tid)) >= 15:
+        raise HTTPException(409, "There can be up to 15 files here. Delete one first.")
+    db.add(A(kind=kind, target_id=tid, created_by=user.id, **files.store(file, "attachments", files.sniff_document, WRONG_FILE)))
+    audit(db, user, "file.added", kind, tid, "", request=request)
+    db.commit()
+    return list_files(kind, tid, user, db)
+
+
+@router.get("/attachments/{aid}")
+def open_file(aid: UUID, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    a = db.get(A, aid)
+    if not a:
+        raise HTTPException(404, "There is no file here.")
+    rights(db, a.kind, a.target_id, user)
+    return files.send_file(a, request)
+
+
+@router.delete("/attachments/{aid}")
+def delete_file(aid: UUID, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    a = db.get(A, aid)
+    if not a:
+        raise HTTPException(404, "There is no file here.")
+    if not rights(db, a.kind, a.target_id, user)[1] and a.created_by != user.id:
+        raise HTTPException(403, "Your role does not allow this action.")
+    kind, tid, where = a.kind, a.target_id, (a.file_backend, a.file_key)
+    db.delete(a)
+    audit(db, user, "file.deleted", kind, tid, "", request=request)
+    db.commit()
+    files.discard(*where)
+    return list_files(kind, tid, user, db)
+
+
+def drop_files(db: Session, kind: str, tid: UUID) -> None:
+    """When the activity itself is deleted."""
+    for a in db.scalars(select(A).where(A.kind == kind, A.target_id == tid)).all():
+        files.discard(a.file_backend, a.file_key)
+        db.delete(a)
+
+
+# ---------------------------------------------------------------- official details
+CAN = require("members.manage")
+
+
+@router.get("/admin/changes")
+def changes(user: User = Depends(CAN), db: Session = Depends(get_db)):
+    names = dict(db.execute(select(User.id, User.full_name)).all())
+    return [{"id": q.id, "name": names.get(q.user_id, ""), "field": q.field, "old": q.old, "new": q.new, "at": q.created_at} for q in db.scalars(select(Q).where(Q.status == "waiting", Q.user_id != user.id).order_by(Q.created_at))]
+
+
+class DecideIn(BaseModel):
+    accept: bool
+    note: str = Field(default="", max_length=300)
+
+
+@router.post("/admin/changes/{qid}")
+def decide(qid: UUID, body: DecideIn, request: Request, user: User = Depends(CAN), db: Session = Depends(get_db)):
+    q = db.scalar(select(Q).where(Q.id == qid, Q.status == "waiting").with_for_update())
+    if not q or q.user_id == user.id:
+        raise HTTPException(404, "Somebody has already decided about this.")
+    u = db.get(User, q.user_id)
+    q.status, q.note, q.decided_by = "accepted" if body.accept else "declined", body.note.strip(), user.id
+    if body.accept:
+        u.full_name = q.new
+    notify(db, [u], f"{'Accepted' if body.accept else 'Not accepted'}: Full name", q.note, "/dashboard/profile")
+    audit(db, user, "member.change_accepted" if body.accept else "member.change_declined", "user", u.id, f"{q.old} > {q.new}", request=request)
+    db.commit()
+    return changes(user, db)
+
+
+# ---------------------------------------------------------------- the member card
+def new_code() -> str:
+    return secrets.token_urlsafe(18)
+
+
+@router.get("/card")
+def card(user: User = Depends(member), db: Session = Depends(get_db)):
+    if not user.card_code:
+        user.card_code = new_code()
+        db.commit()
+    i = get_group(db, "identity")
+    return {"name": user.full_name, "number": user.membership_number, "photo_id": user.photo_id, "section": user.section.name if user.section else "", "family": user.family.name if user.family else "", "joined_on": user.joined_on, "choir": i.name,
+            "qr": segno.make("CIMS:" + user.card_code, error="m").svg_data_uri(scale=6, dark="#071C46", light="#fff", border=2)}
+
+
+@router.post("/card/renew")
+def renew(user: User = Depends(member), db: Session = Depends(get_db)):
+    """After a lost phone or a shared picture: the old code stops working at once."""
+    rate_limit(db, f"card:{user.id}", 5, 86400)
+    user.card_code = new_code()
+    db.commit()
+    return card(user, db)
+
+
+class CheckIn(BaseModel):
+    code: str = Field(min_length=3, max_length=80)
+
+
+@router.post("/checkin/{eid}")
+def check_in(eid: UUID, body: CheckIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """A leader scans the card, or types the member number. Fifteen minutes after the start it counts as late."""
+    attendance_scope(db, user)
+    e = db.get(m.Event, eid)
+    if not e or e.status != "published" or not e.starts_at - timedelta(hours=3) <= now() <= (e.ends_at or e.starts_at + timedelta(hours=6)) + timedelta(hours=2):
+        raise HTTPException(409, "Check-in is open from three hours before an activity until two hours after it.")
+    code = body.code.strip()
+    where = User.card_code == code[5:] if code.startswith("CIMS:") else User.membership_number == re.sub(r"\s", "", code).upper()
+    u = db.scalar(select(User).where(where, User.id.not_in(full_ids())))
+    if not u or u.id not in {p["id"] for p in attendance_sheet(eid, user, db)["people"]}:
+        raise HTTPException(404, "This card does not belong to a member on this sheet.")
+    R = m.AttendanceRecord
+    a = db.scalar(select(R).where(R.event_id == eid, R.user_id == u.id).with_for_update())
+    again = bool(a and a.status in ("present", "late"))
+    status = a.status if again else "late" if now() > e.starts_at + timedelta(minutes=15) else "present"
+    if not again:
+        old = a.status if a else None
+        if a:
+            a.status, a.recorded_by = status, user.id
+        else:
+            db.add(R(event_id=eid, user_id=u.id, status=status, recorded_by=user.id))
+        audit(db, user, "attendance.checked_in", "attendance", eid, f"{e.title}: {u.full_name}", before={str(u.id): old}, after={str(u.id): status}, request=request)
+        db.commit()
+    came = db.scalar(select(func.count()).select_from(R).where(R.event_id == eid, R.status.in_(["present", "late"])))
+    return {"name": u.full_name, "photo_id": u.photo_id, "section": u.section.name if u.section else "", "status": status, "again": again, "came": came}

@@ -36,7 +36,7 @@ export default async function HomePage() { const tx = await getTx();
       {h.values.length > 0 && <ul className="border-l-4 border-gold pl-7 font-serif text-2xl leading-relaxed text-heading">{h.values.map((v) => <li key={v}>{v}</li>)}</ul>}</div></section>}
     {h.show_families && d.sections.length > 0 && <section className="wrap py-16"><Head title={t('voices')} href="/our-choir/voices" /><Families items={d.sections} /></section>}
     {h.show_families && d.families.length > 0 && <section className="wrap pb-16"><Head title={t('families')} href="/our-choir/families" /><Families items={d.families} /></section>}
-    {h.show_leadership && d.leaders.length > 0 && <section className="wrap pb-16"><Head title={t('leadership')} href="/our-choir/leadership" /><Leaders items={d.leaders.slice(0, 4)} /></section>}
+    {h.show_leadership && d.leaders.length > 0 && <section className="wrap pb-16"><Head title={t('leadership')} href="/our-choir/leadership" /><Leaders items={d.leaders.slice(0, 5)} /></section>}
     {h.show_gallery && d.gallery.length > 0 && <section className="wrap pb-16"><Head title={t('gallery')} href="/media/gallery" /><Gallery items={d.gallery} /></section>}
     {h.show_videos && d.videos.length > 0 && <section className="wrap pb-16"><Head title={t('videos')} href="/media/videos" /><Videos items={d.videos} /></section>}
     <section className="bg-tint"><div className={`wrap grid gap-10 py-14 ${h.show_alumni ? 'lg:grid-cols-2 lg:gap-16' : ''}`}>

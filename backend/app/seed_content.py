@@ -10,6 +10,7 @@ STAFF = [  # name shown, sign-in email, roles, voice that they lead
     ("Secretary", "secretary" + D, ["secretary"], None),
     ("Treasurer", "treasurer" + D, ["treasurer"], None),
     ("Member Follow-up", "followup" + D, ["member_followup"], None),
+    ("Alumni Coordinator", "alumni" + D, ["alumni_coordinator"], None),
     ("Soprano Vocal Leader", "soprano" + D, ["vocal_leader"], "Soprano"),
     ("Alto Vocal Leader", "alto" + D, ["vocal_leader"], "Alto"),
     ("Tenor Vocal Leader", "tenor" + D, ["vocal_leader"], "Tenor"),

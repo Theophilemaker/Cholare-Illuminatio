@@ -23,7 +23,8 @@ from ...services.accounts import end_sessions, full_access_count, give_role, sen
 from ...services.emailer import send
 from ...services.texts import say
 from ...services.groups import leads, may_place, place
-from ...services.notify import TOPICS, active_members, for_person, is_alum, notify, reaches, users_with
+from ...services.notify import TOPICS, active_members, for_person, full_ids, is_alum, notify, reaches, users_with
+from ...services.leaders import is_public_leader
 from ...services.site import local_now
 from .site import read_upload, store
 
@@ -37,6 +38,10 @@ class ProfileIn(BaseModel):
     phone: str = Field(default="", max_length=30, pattern=r"^(|\+?[0-9 ()\-]{7,30})$")
     email_updates: bool = False
     language: Literal["en", "rw", "fr", "sw"] = "en"
+    public_text: str = Field(default="", max_length=400)
+    public_photo: bool = True
+    wedding_on: date | None = None
+    wedding_greeting: Literal["no", "me", "choir"] = "no"
     preferred_name: str = Field(default="", max_length=80)
     date_of_birth: date | None = None
     birthday_visibility: Literal["choir", "leadership", "private"] = "private"
@@ -76,7 +81,8 @@ class ProfileIn(BaseModel):
         return self
 
 
-USER_FIELDS = ("full_name", "phone", "email_updates", "language")
+USER_FIELDS = ("full_name", "phone", "email_updates", "language", "public_text", "public_photo")
+OFFICIAL = ("full_name",)  # of an approved member: a leader accepts a change. A birthday stays private, so nobody checks it
 
 
 def completion(u: User) -> dict:
@@ -91,18 +97,42 @@ def completion(u: User) -> dict:
 
 
 @router.get("/profile")
-def my_profile(user: User = Depends(current_user)):
+def my_profile(user: User = Depends(current_user), db: Session = Depends(get_db)):
     d = jsonable(user.profile, hide=("created_at", "updated_at", "user_id")) if user.profile else {}
-    return {**{k: getattr(user, k) for k in USER_FIELDS}, **d, "photo_id": user.photo_id, "completion": completion(user)}
+    return {**{k: getattr(user, k) for k in USER_FIELDS}, **d, "photo_id": user.photo_id, "completion": completion(user), "is_public": is_public_leader(user),
+            "changes": {q.field: q.new for q in db.scalars(select(m.ChangeRequest).where(m.ChangeRequest.user_id == user.id, m.ChangeRequest.status == "waiting"))}}
+
+
+def ask_changes(db: Session, user: User, values: dict) -> list[str]:
+    """Takes the official details out of `values` and sends them to a leader instead."""
+    Q, asked = m.ChangeRequest, []
+    for k in OFFICIAL:
+        old = getattr(user if k in USER_FIELDS else user.profile, k)
+        new = values[k]
+        waiting = db.scalar(select(Q).where(Q.user_id == user.id, Q.field == k, Q.status == "waiting"))
+        if new == old:
+            if waiting:
+                db.delete(waiting)
+            continue
+        values[k] = old
+        asked.append(k)
+        if waiting:
+            waiting.new = str(new)
+        else:
+            db.add(Q(user_id=user.id, field=k, old=str(old), new=str(new)))
+            notify(db, [u for u in users_with(db, "members.manage") if u.id != user.id], f"Change to approve: {user.full_name}", "", "/dashboard/admin/members")
+    return asked
 
 
 @router.put("/profile")
 def save_profile(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     user.profile = user.profile or m.MemberProfile()
-    for k, v in body.model_dump().items():
+    values = body.model_dump()
+    asked = ask_changes(db, user, values) if is_member(user) and not is_full_access(user) else []
+    for k, v in values.items():
         setattr(user if k in USER_FIELDS else user.profile, k, v)
     db.commit()
-    return {"completion": completion(user)}
+    return {"completion": completion(user), "asked": asked, **{k: getattr(user if k in USER_FIELDS else user.profile, k) for k in OFFICIAL}}
 
 
 @router.post("/profile/photo")
@@ -158,6 +188,8 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
     if "alumni.manage" in perms:
         d["mentorship_waiting"] = db.scalar(select(func.count()).select_from(m.Mentorship).where(m.Mentorship.status == "requested"))
         d["opportunities_waiting"] = db.scalar(select(func.count()).select_from(m.Opportunity).where(m.Opportunity.status == "pending"))
+    if "members.manage" in perms:
+        d["changes_waiting"] = db.scalar(select(func.count()).select_from(m.ChangeRequest).where(m.ChangeRequest.status == "waiting", m.ChangeRequest.user_id != user.id))
     if "social.manage" in perms:
         d["social_waiting"] = db.scalar(select(func.count()).select_from(m.Event).where(m.Event.status == "proposed"))
     if "families.manage" in perms and is_member(user):
@@ -235,6 +267,8 @@ def find(db: Session, uid: UUID) -> User:
 def members(q: str = "", status: str = "", family: str = "", section: str = "", role: str = "", page: int = 1,
             actor: User = Depends(require("members.view")), db: Session = Depends(get_db)):
     s = select(User)
+    if not is_full_access(actor):
+        s = s.where(User.id.not_in(full_ids()))
     if q:
         s = s.where(or_(User.full_name.icontains(q, autoescape=True), User.email.icontains(q, autoescape=True), User.membership_number.icontains(q, autoescape=True)))
     if status in ("pending", "info_requested", "approved", "rejected"):
@@ -260,6 +294,8 @@ def members(q: str = "", status: str = "", family: str = "", section: str = "", 
 @router.get("/admin/members/{uid}")
 def member_detail(uid: UUID, actor: User = Depends(require("members.manage")), db: Session = Depends(get_db)):
     u = find(db, uid)
+    if is_full_access(u) and not is_full_access(actor):
+        raise HTTPException(404, "Account not found.")
     p = jsonable(u.profile, hide=("user_id", "created_at", "updated_at")) if u.profile else {}
     if p.get("birthday_visibility") == "private":
         p["date_of_birth"] = None
@@ -383,6 +419,7 @@ class StaffIn(BaseModel):
     email: EmailStr
     phone: str = Field(default="", max_length=30, pattern=r"^(|\+?[0-9 ()\-]{7,30})$")
     roles: list[str] = Field(max_length=10)
+    public_leader: Literal["auto", "yes", "no"] = "auto"  # on the public Leadership page
 
 
 @router.post("/admin/users", status_code=201)
@@ -393,6 +430,7 @@ def create_staff(body: StaffIn, request: Request, actor: User = Depends(require(
     pw = temporary_password()
     u = User(email=email, full_name=body.full_name, phone=body.phone, password_hash=hash_password(pw), must_change_password=True,
              email_verified_at=now(), membership_status="approved", joined_on=local_now(db).date(), profile=m.MemberProfile())
+    u.public_leader = body.public_leader
     db.add(u)
     db.flush()
     set_roles(db, actor, u, list({*body.roles, "member"}))
@@ -411,7 +449,7 @@ def edit_staff(uid: UUID, body: StaffIn, request: Request, actor: User = Depends
     before = {"email": u.email, "full_name": u.full_name, "roles": [r.role_code for r in u.roles]}
     if email != u.email:
         end_sessions(db, u.id) if u.id != actor.id else None
-    u.email, u.full_name, u.phone = email, body.full_name, body.phone
+    u.email, u.full_name, u.phone, u.public_leader = email, body.full_name, body.phone, body.public_leader
     set_roles(db, actor, u, body.roles)
     audit(db, actor, "account.updated", "user", u.id, u.full_name, before=before,
           after={"email": u.email, "full_name": u.full_name, "roles": body.roles}, request=request)
@@ -435,11 +473,11 @@ def admin_reset(uid: UUID, request: Request, actor: User = Depends(require("user
 
 
 @router.get("/admin/roles")
-def roles(_: User = Depends(require("members.view")), db: Session = Depends(get_db)):
+def roles(actor: User = Depends(require("members.view")), db: Session = Depends(get_db)):
     return {"permissions": [{"code": k, "label": v} for k, v in PERMISSIONS.items()],
             "roles": [{"code": r.code, "name": r.name, "description": r.description, "is_full_access": r.is_full_access, "own": r.code.startswith("office_"),
                        "permissions": list(PERMISSIONS) if r.is_full_access else sorted(p.permission for p in r.permissions)}
-                      for r in db.scalars(select(m.Role).order_by(m.Role.position))]}
+                      for r in db.scalars(select(m.Role).order_by(m.Role.position)) if not r.is_full_access or is_full_access(actor)]}
 
 
 class NewRole(BaseModel):
@@ -770,7 +808,7 @@ def stats(_: User = Depends(require("reports.view")), db: Session = Depends(get_
 def reports(days: int = 90, _: User = Depends(require("reports.view")), db: Session = Depends(get_db)):
     A = m.AttendanceRecord
     since = now() - timedelta(days=min(max(days, 1), 1100))
-    live = (User.membership_status == "approved", User.account_status == "active", User.id.in_(select(m.UserRole.user_id).where(m.UserRole.role_code != "alumni")))
+    live = (User.membership_status == "approved", User.account_status == "active", User.id.in_(select(m.UserRole.user_id).where(m.UserRole.role_code != "alumni")), User.id.not_in(full_ids()))
 
     def came(G, column, none):
         d: dict = {}
@@ -795,7 +833,7 @@ def export(name: Literal["members", "attendance", "registrations"], request: Req
     if name == "members":
         head = ["Number", "Name", "Email", "Phone", "Voice", "Family", "Membership", "Account", "Joined"]
         rows = [[u.membership_number, u.full_name, u.email, u.phone, u.section.name if u.section else "", u.family.name if u.family else "", u.membership_status, u.account_status, u.joined_on]
-                for u in db.scalars(select(User).order_by(User.full_name))]
+                for u in db.scalars(select(User).where(User.id.not_in(full_ids())).order_by(User.full_name))]
     elif name == "attendance":
         head = ["Date", "Activity", "Name", "Status", "Note"]
         tz = local_now(db).tzinfo

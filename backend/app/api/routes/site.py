@@ -14,6 +14,7 @@ from ...schemas import SETTING_GROUPS
 from ...services import images
 from ...services.localize import LocalizedRoute
 from ...services.notify import is_alum
+from ...services.leaders import public_leaders, public_photo
 from ...services.site import get_group, local_now, media_by_id, media_out
 from ...services.storage import get_storage
 from .resources import RESOURCES, out, parse, save
@@ -159,7 +160,9 @@ def families(db: Session, F=m.ChoirFamily):
 @router.get("/site/leaders")
 def leaders(db: Session = Depends(get_db)):
     L, today = m.Leader, local_now(db).date()
-    return [out(db, x) for x in db.scalars(select(L).where(L.is_published, or_(L.end_date.is_(None), L.end_date >= today)).order_by(L.position))]
+    own = [out(db, x) for x in db.scalars(select(L).where(L.is_published, or_(L.end_date.is_(None), L.end_date >= today)).order_by(L.position))]
+    written = {x["name"].strip().lower() for x in own}  # a text that a leader wrote by hand goes before the account
+    return [x for x in public_leaders(db) if x["name"].strip().lower() not in written] + own
 
 
 @router.get("/site/history")
@@ -268,14 +271,14 @@ def read_upload(file: UploadFile) -> bytes:
 @router.get("/media/{media_id}/{width}")
 def serve(media_id: UUID, width: int, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     a = db.get(m.MediaAsset, media_id)
-    hidden = not a or a.deleted_at or (not a.is_public and not user)
+    hidden = not a or a.deleted_at or (not a.is_public and not user and not (a.category == "profile" and public_photo(db, a.id)))
     if hidden or (a.category == "receipt" and "finance.view" not in permissions_of(user)):
         raise HTTPException(404, "Picture not found.")
     w = next((x for x in a.widths if x >= width), a.widths[-1])
     data = get_storage(a.storage_backend).get(f"{a.storage_key}/{w}.webp")
     if data is None:
         raise HTTPException(404, "Picture not found.")
-    cache = "public, max-age=86400, s-maxage=2592000" if a.is_public else "private, max-age=3600"
+    cache = "public, max-age=86400, s-maxage=2592000" if a.is_public else "private, max-age=3600" if user else "private, max-age=300"
     return Response(data, media_type="image/webp", headers={"Cache-Control": cache, "Content-Disposition": "inline"})
 
 

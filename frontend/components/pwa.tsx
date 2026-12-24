@@ -44,11 +44,9 @@ export function InstallCard() { const tx = useTx();
     saved = null; tell();
   };
   return (
-    <section aria-label={footer.install_title} className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-2xl border border-gold/70 px-5 py-4">
-      <h2 className="flex items-center gap-2 font-sans text-base font-bold text-gold"><Download size={20} className="shrink-0" aria-hidden />{footer.install_title}</h2>
-      {inApp || justInstalled ? <p className="flex flex-1 items-center gap-2 text-sm"><CircleCheck size={18} aria-hidden />{inApp ? tx('You are using the CIMS app.') : tx('CIMS is installed. Open it from your home screen or apps list.')}</p> : <>
-        <p className="min-w-[min(14rem,100%)] flex-1 text-[.9375rem] text-white/85">{footer.install_text}</p>
-        <button type="button" onClick={install} className="btn-gold"><Download size={19} aria-hidden />{t('install')}</button></>}
+    <>
+      {!inApp && !justInstalled && <button type="button" onClick={install} title={footer.install_text} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-gold px-3 text-xs font-bold text-navy transition-opacity hover:opacity-90"><Download size={14} aria-hidden />{t('install')}</button>}
+      {!inApp && justInstalled && <p role="status" className="flex items-center gap-1.5 text-xs"><CircleCheck size={15} aria-hidden />{tx('CIMS is installed. Open it from your home screen or apps list.')}</p>}
       <Modal open={help} onClose={() => setHelp(false)} title={t('install')}>
         <div className="prose text-left">
           {ios ? <ol><li>{tx('Open this website in')}{' '}<strong>{tx('Safari')}</strong>.</li><li>{tx('Tap the')}{' '}<strong>{tx('Share')}</strong>.</li><li>{tx('Choose')}{' '}<strong>{tx('Add to Home Screen')}</strong>, {tx('then')}{' '}<strong>{tx('Add')}</strong>.</li></ol> : <>
@@ -57,6 +55,6 @@ export function InstallCard() { const tx = useTx();
             <p>{tx('If CIMS is already installed, open it from your apps list.')}</p></>}
         </div>
       </Modal>
-    </section>
+    </>
   );
 }

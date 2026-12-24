@@ -86,8 +86,8 @@ export function NewsletterForm() { const tx = useTx();
   if (f.done) return <p role="status" className="text-sm font-semibold text-gold">{tx('Thank you. You are on the list.')}</p>;
   return (
     <form onSubmit={f.submit} className="relative"><Trap />
-      <div className="flex"><input name="email" type="email" required autoComplete="email" aria-label={t('yourEmail')} placeholder={t('yourEmail')} className="h-11 w-full min-w-0 rounded-l-lg bg-white px-3 text-sm text-[#0b1b3f] placeholder:text-[#52607f]" />
-        <button disabled={f.busy} className="h-11 shrink-0 rounded-r-lg bg-gold px-3 text-sm font-bold text-navy">{t('subscribe')}</button></div>
+      <div className="flex"><input name="email" type="email" required autoComplete="email" aria-label={t('yourEmail')} placeholder={t('yourEmail')} className="h-9 w-full min-w-0 rounded-l-lg bg-white px-3 text-sm text-[#0b1b3f] placeholder:text-[#52607f]" />
+        <button disabled={f.busy} className="h-9 shrink-0 rounded-r-lg bg-gold px-3 text-sm font-bold text-navy">{t('subscribe')}</button></div>
       {f.err && <p role="alert" className="mt-1.5 text-sm text-gold">{f.general}</p>}</form>
   );
 }

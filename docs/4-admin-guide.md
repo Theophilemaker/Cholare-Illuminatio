@@ -31,6 +31,7 @@
 | Treasurer | Records income, expenses and budgets. The President approves |
 | Member Follow-up (Suivi des membres) | Applications, **mixed families**, social activities, attendance, absences, contacts, birthdays, care |
 | Director of Music (Maestro) | **The four voices and their leaders**, songs, lessons, rehearsals, videos, attendance |
+| Alumni Coordinator | Alumni records, reunions, mentorship, news and activities |
 | Vocal Section Leaders (Soprano, Alto, Tenor, Bass) | Their own voice: attendance, progress in music, announcements |
 | Choir Family Leaders | Their own mixed family: activities, attendance of these activities, announcements |
 
@@ -53,6 +54,36 @@ How to start, as **Suivi des membres** or **President**:
 A family leader can write announcements, propose an activity and ask for a follow-up of a member. **Social activities** shows the proposals to accept or refuse. Use **Private** for a hospital visit or a loss: only this office and the coordinator see it.
 
 A member who thinks that the attendance is wrong opens **Events and rehearsals > Past** and presses **Explain or correct my attendance**. The leader of the voice, or of the family for a family activity, decides under **Attendance**.
+
+## The public Leadership page
+
+- The President, Vice President, Directors of Music (there can be two or more), Secretary and Treasurer appear **by themselves** under **Our Choir > Choir Leadership**: photo, name, office, voice and own words. Email and phone never appear.
+- A person appears only after somebody writes the **real name** in **Staff accounts and roles**. An account that is still called "President" or "Secretary" stays hidden.
+- Each leader adds the photo and a few words in **My profile**, and can hide the photo.
+- Another leader: the Admin or the President opens **Staff accounts and roles > Edit** and chooses **On the public Leadership page: Yes, always**. **No** hides a person.
+- Leaders of earlier years, or people without an account, are added under **Website > Leadership page**.
+
+## Footer
+
+The Admin opens **Design and banner > Contact and social links**. Links to Facebook, YouTube, Instagram, TikTok, WhatsApp, X and LinkedIn appear under the logo. An empty link stays hidden. **Place of rehearsal** and its **map link** appear under Stay Connected.
+
+## Admin accounts are hidden
+
+Only an Admin sees accounts with the role Admin. They are not in the lists of members, not counted, and do not get attendance or invitations. An Admin who also sings needs a second, ordinary account. The activity log still shows what an Admin changed.
+
+## Member card and check-in
+
+Every member has a card with a QR code under **My choir > Member card**. At a rehearsal, open **Attendance > Open sheet > Scan cards**, and allow the camera. Without a camera, type the member number. From 15 minutes after the start, a scan counts as late. Check-in is open from three hours before until two hours after the activity.
+
+## Birthdays, anniversaries and names
+
+- On a shared birthday, members can send one of six ready wishes. There is no own text and no answer, so it is not a chat.
+- CIMS thanks a member on the day of joining. It greets for a wedding anniversary only if the member asks for it in the profile.
+- When a member writes a new full name, a leader approves it under **Members**.
+
+## Files
+
+Meetings, activities, tasks and social activities can each have up to 15 files of up to 4 MB. Whoever can open the activity can open its files.
 
 ## Themes
 

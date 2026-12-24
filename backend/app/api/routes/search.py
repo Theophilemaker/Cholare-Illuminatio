@@ -11,7 +11,7 @@ from ... import models as m
 from ...core.db import Base, get_db
 from ...core.deps import audit, current_user, is_member, now, permissions_of, rate_limit
 from ...models import User
-from ...services.notify import for_person, is_alum
+from ...services.notify import for_person, full_ids, is_alum
 from .custom_forms import may_fill
 from .documents import may_read
 from .site import visible_news
@@ -34,7 +34,7 @@ def search(q: str, user: User = Depends(current_user), db: Session = Depends(get
             out.append({"name": name, "items": rows})
     E, D, S, T, K, V, P = m.Event, m.Document, m.Song, m.Task, m.Decision, m.Video, m.PrivateVideo
     if "members.view" in mine:
-        add("Members", [(u.full_name, ", ".join(x.name for x in (u.section, u.family) if x), "/dashboard/admin/members") for u in db.scalars(select(User).where(has(User.full_name, User.email, User.membership_number)).order_by(User.full_name).limit(8))])
+        add("Members", [(u.full_name, ", ".join(x.name for x in (u.section, u.family) if x), "/dashboard/admin/members") for u in db.scalars(select(User).where(User.id.not_in(full_ids()), has(User.full_name, User.email, User.membership_number)).order_by(User.full_name).limit(8))])
     if inside:
         s = select(E).where(has(E.title, E.venue, E.summary), E.status.in_(["published", "archived"]), or_(for_person(E, user), "events.manage" in mine))
         add("Activities", [(e.title, e.starts_at.date().isoformat(), "/dashboard/events") for e in db.scalars(s.order_by(E.starts_at.desc()).limit(8))])
@@ -65,7 +65,7 @@ SKIP = {"login_sessions", "one_time_tokens", "stored_files"}
 def my_data(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Everything that is stored under the own account, as one file. Keys and passwords stay out."""
     rate_limit(db, f"mydata:{user.id}", 5, 86400)
-    show = lambda row: {c.key: getattr(row, c.key) for c in type(row).__mapper__.column_attrs if not c.key.endswith(("_enc", "_hash")) and "password" not in c.key and c.key not in ("file_key", "code")}  # noqa: E731
+    show = lambda row: {c.key: getattr(row, c.key) for c in type(row).__mapper__.column_attrs if not c.key.endswith(("_enc", "_hash")) and "password" not in c.key and c.key not in ("file_key", "code", "card_code")}  # noqa: E731
     data = {"made_at": now(), "account": {**show(user), "roles": [r.role_code for r in user.roles]}}
     for mapper in sorted(Base.registry.mappers, key=lambda x: x.local_table.name):
         t, cls = mapper.local_table.name, mapper.class_

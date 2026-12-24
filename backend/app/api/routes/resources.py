@@ -170,6 +170,9 @@ def remove(name: str, item_id: UUID, request: Request, r: Resource = Depends(res
     if name == "families" and db.scalar(select(User.id).where(User.family_id == obj.id).limit(1)):
         raise HTTPException(409, "This family still has members. Move them to another family first.")
     before = jsonable(obj)
+    if name == "events":
+        from .daily import drop_files
+        drop_files(db, "event", obj.id)
     db.delete(obj)
     db.flush()
     follow_leaders(db, name, None, before)

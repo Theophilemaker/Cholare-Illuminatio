@@ -90,7 +90,7 @@ export type Words = Record<string, string>;
 export type Tx = ((en: string, ...values: unknown[]) => string) & { lang: Lang };
 /** Messages from the server that carry a name or a number inside. */
 const PATTERNS = ['{0} is waiting for review.', "Today is {0}'s birthday", 'Happy birthday, {0}!', 'You are responsible for decision {0}', 'You joined the committee {0}', 'Written by {0}', 'From {0}', 'Due {0}', 'The AI service is not available. {0}',
-  'This picture is too large. The longest side can be {0} pixels.', 'You cannot give the role {0}, because it can do more than you can.', '{0} sign-in is not set up yet.', '{0} waiting', 'Show: {0}', 'This can be {0} at most.', '{0} was approved', '{0} was returned', '{0} was voided', 'Too many people: {0}', 'Nobody has the role {0}, so nobody could decide.', 'YouTube answered with error {0}.']
+  'This picture is too large. The longest side can be {0} pixels.', 'You cannot give the role {0}, because it can do more than you can.', '{0} sign-in is not set up yet.', '{0} waiting', 'Show: {0}', 'This can be {0} at most.', '{0} was approved', 'Birthday wish from {0}', '{0} was returned', '{0} was voided', 'Too many people: {0}', 'Nobody has the role {0}, so nobody could decide.', 'YouTube answered with error {0}.']
   .map((en) => [en, new RegExp('^' + en.split('{0}').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+)') + '$', 's')] as const);
 
 export function makeTx(lang: Lang, words: Words): Tx {

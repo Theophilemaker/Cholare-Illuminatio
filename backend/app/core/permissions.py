@@ -75,6 +75,8 @@ ROLES = [
      ["members.view", "reports.view", "ai.use", "finance.view", "finance.manage", "inventory.manage"]),
     ("member_followup", "Member Follow-up", False, True, "Stays close to every member: applications, mixed families, celebrations, absences and care.",
      ["members.view", "members.manage", "members.follow", "families.manage", "social.manage", "attendance.manage", "care.feedback", "care.welfare", "birthdays.manage", "recognition.manage", "reports.view", "ai.use"]),
+    ("alumni_coordinator", "Alumni Coordinator", False, True, "Keeps former members close: records, reunions, mentorship and alumni news.",
+     ["alumni.manage", "news.manage", "events.manage", "ai.use"]),
     ("vocal_leader", "Vocal Section Leader", False, True, "Leads one voice: attendance, practice and announcements of the voice.", []),
     ("family_leader", "Choir Family Leader", False, True, "Leads one mixed family: its members, activities and announcements.", []),
     ("member", "Choir Member", False, False, "Approved member of the choir.", []),

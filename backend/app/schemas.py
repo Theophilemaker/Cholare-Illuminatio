@@ -117,11 +117,15 @@ class Contact(In):
     phone: S(40) = "+250 788 123 456"
     location: S(160) = "Kigali, Rwanda"
     map_url: Url = ""
+    rehearsal_place: S(160) = ""  # where the choir rehearses
+    rehearsal_map_url: Url = ""
     facebook: Url = ""
     youtube: Url = ""
     x: Url = ""
     instagram: Url = ""
     linkedin: Url = ""
+    tiktok: Url = ""
+    whatsapp: Url = ""
 
 
 class Footer(In):

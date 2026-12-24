@@ -171,6 +171,23 @@ def birthdays(db, p):
     return run_birthdays(db)
 
 
+@auto("anniversaries", "Members", "Anniversaries", "Thanks members on the day they joined the choir, and greets for a wedding anniversary if the member asked for it.")
+def anniversaries(db, p):
+    from ..api.routes.birthdays import celebrated_on
+    today, policy, n = local_now(db).date(), get_group(db, "system").leap_day_policy, 0
+    people = active_members(db)
+    for u in people:
+        years = today.year - u.joined_on.year if u.joined_on else 0
+        if years > 0 and celebrated_on(u.joined_on, today.year, policy) == today:
+            n += tell_once(db, f"joined:{u.id}:{today.year}", [u], f"Years in the choir: {years}", "Thank you for singing and serving with us!", "/dashboard/card")
+        q = u.profile
+        if q and q.wedding_on and q.wedding_greeting != "no" and today.year > q.wedding_on.year and celebrated_on(q.wedding_on, today.year, policy) == today:
+            n += tell_once(db, f"wedding:{u.id}:{today.year}", [u], "Happy wedding anniversary!", "May God keep blessing your love and your home.", "/dashboard/birthdays")
+            if q.wedding_greeting == "choir":
+                n += tell_once(db, f"wedding-choir:{u.id}:{today.year}", [x for x in people if x.id != u.id], f"Wedding anniversary today: {u.full_name}", "Celebrate with us!", "/dashboard/birthdays")
+    return {"notices": n}
+
+
 @auto("reminders", "Activities", "Activities of tomorrow", "Reminds the members, or the voice or family, one day before each published activity.")
 def reminders(db, p):
     tz, n = local_now(db).tzinfo, 0

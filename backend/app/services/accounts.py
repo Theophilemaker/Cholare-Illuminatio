@@ -24,7 +24,7 @@ def user_out(u: User) -> dict:
         "roles": [{"code": r.role_code, "name": r.role.name} for r in sorted(u.roles, key=lambda r: r.role.position)],
         "permissions": sorted(permissions_of(u)), "is_full_access": is_full_access(u), "is_leader": is_leader(u),
         "is_member": is_member(u), "is_alum": is_alum(u), "must_change_password": u.must_change_password, "totp_enabled": u.totp_enabled,
-        "has_password": bool(u.password_hash), "email_updates": u.email_updates, "language": u.language,
+        "public_leader": u.public_leader, "has_password": bool(u.password_hash), "email_updates": u.email_updates, "language": u.language,
     }
 
 

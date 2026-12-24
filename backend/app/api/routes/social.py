@@ -15,6 +15,7 @@ from ...core.deps import audit, jsonable, member, now, permissions_of
 from ...models import User
 from ...services.groups import leads
 from ...services.notify import active_members, notify, users_with
+from .daily import drop_files
 from .resources import tell_members
 
 router = APIRouter(prefix="/social", tags=["Social activities"])
@@ -177,6 +178,7 @@ def remove(eid: UUID, request: Request, x=Depends(scope), user: User = Depends(m
     if db.scalar(select(m.AttendanceRecord.id).where(m.AttendanceRecord.event_id == e.id).limit(1)):
         raise HTTPException(409, "This activity has attendance records, so it stays in the history.")
     audit(db, user, "social.deleted", "events", e.id, label(e), request=request)
+    drop_files(db, "event", e.id)
     db.delete(e)
     db.commit()
     return {"ok": True}

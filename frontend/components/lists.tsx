@@ -24,11 +24,11 @@ export const Families = ({ items }: { items: Family[] }) => (
   <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{items.map((f) => (
     <li key={f.id} className="card overflow-hidden">{f.image && <Pic media={f.image} sizes="(min-width:1024px) 25vw, 50vw" className="aspect-[4/3] w-full object-cover" />}<div className="p-6"><h3 className="font-serif text-2xl font-semibold">{f.name}</h3><p className="mt-2 text-muted">{f.description}</p></div></li>))}</ul>
 );
-export const Leaders = ({ items }: { items: LeaderItem[] }) => (
-  <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{items.map((l) => (
-    <li key={l.id}><div className="aspect-[4/5] overflow-hidden rounded-xl bg-navy">{l.image ? <Pic media={l.image} alt={l.name} sizes="(min-width:1024px) 22vw, 50vw" className="size-full object-cover" y={25} /> : <img src="/brand/logo-mark.svg" alt="" className="mx-auto h-full w-1/3" />}</div>
-      <h3 className="mt-3 font-serif text-xl font-semibold">{l.name}</h3><p className="font-semibold text-warn">{l.role_title}</p>{l.message && <p className="mt-1.5 text-[.9375rem] text-muted">{l.message}</p>}</li>))}</ul>
-);
+export const Leaders = async ({ items }: { items: LeaderItem[] }) => { const tx = await getTx();
+  return <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{items.map((l) => (
+    <li key={l.id} className="card overflow-hidden"><div className="aspect-square overflow-hidden bg-navy">{l.image ? <Pic media={l.image} alt={l.name} sizes="(min-width:1280px) 18vw, (min-width:640px) 45vw, 92vw" className="size-full object-cover" y={25} /> : <span aria-hidden className="grid size-full place-items-center font-serif text-7xl text-gold">{l.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span>}</div>
+      <div className="border-t-4 border-gold p-5"><h3 className="font-serif text-xl font-semibold">{l.name}</h3><p className="font-semibold text-link">{l.role_title.split(', ').map((r) => tx(r)).join(', ')}</p>{l.voice && <p className="text-[.9375rem] text-muted">{tx('Sings {0}', tx(l.voice))}</p>}{l.message && <p className="mt-2 text-[.9375rem]">{l.message}</p>}</div></li>))}</ul>;
+};
 export const Gallery = ({ items }: { items: Media[] }) => (
   <ul className="columns-2 gap-3 md:columns-3">{items.map((m) => (
     <li key={m.id} className="mb-3 break-inside-avoid"><figure><a href={`/api/media/${m.id}/2200`} target="_blank" rel="noopener"><Pic media={m} sizes="(min-width:768px) 33vw, 50vw" className="h-auto w-full rounded-lg" /></a>{m.caption && <figcaption className="mt-1 text-sm text-muted">{m.caption}</figcaption>}</figure></li>))}</ul>

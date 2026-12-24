@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Plus, Printer, Sparkles } from 'lucide-react';
 import { Title, useData, useUser, Wait } from '@/components/session';
 import { TaskDetail, TaskForm, TaskRow } from '@/components/tasks';
+import { Files } from '@/components/files';
 import { Badge, Empty, Field, Notice, useSite, useTx } from '@/components/ui';
 import { FormModal, PeoplePicker, Select, useOptions, type Options } from '@/components/work';
 import { api, ApiError } from '@/lib/api';
@@ -40,6 +41,7 @@ function Detail({ id, opts, back }: { id: string; opts: Options | null; back: ()
         <section><div className="mb-2 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl">{tx('Minutes')}</h2>{m.minutes_status === 'approved' && <button className="btn-soft btn-sm no-print" onClick={() => print()}><Printer size={16} aria-hidden />{tx('Print or save as PDF')}</button>}</div>{m.minutes_status === 'approved' ? <><p className="max-w-[80ch] whitespace-pre-wrap leading-relaxed">{m.minutes}</p><p className="mt-3 text-sm text-muted">{tx('Written by')}{' '}{m.minutes_author}. {tx('Approved by')}{' '}{m.approver}, {when(m.approved_at, tz)}.</p>{m.can_reopen && <Decide m={m} onDone={setData} reopen />}</> : <p className="text-muted">{tx('The minutes appear here after they are approved.')}</p>}</section></>}
       {(m.can_manage || m.decisions.length > 0) && <section><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl">{tx('Decisions')}</h2>{m.can_manage && <button className="btn-soft btn-sm no-print" onClick={() => setDec({})}>{tx('Record a decision')}</button>}</div>{m.decisions.length ? <ul className="card divide-y divide-line">{m.decisions.map((d: any) => <DecisionRow key={d.id} d={d} edit={m.can_manage ? () => setDec(d) : undefined} />)}</ul> : <p className="text-muted">{tx('No decisions recorded yet.')}</p>}</section>}
       {(m.can_manage || m.tasks.length > 0) && <section><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl">{tx('Actions')}</h2>{m.can_manage && opts?.tasks && <button className="btn-soft btn-sm no-print" onClick={() => setTask('new')}>{tx('Add an action')}</button>}</div>{m.tasks.length ? <ul className="card divide-y divide-line">{m.tasks.map((t: any) => <TaskRow key={t.id} t={t} open={() => setTask(t.id)} />)}</ul> : <p className="text-muted">{tx('No actions yet. An action is a task with a person and a date.')}</p>}</section>}</div>
+    <div className="mt-8"><Files kind="meeting" id={id} /></div>
     {edit && opts && <MeetingForm m={m} opts={opts} onClose={() => setEdit(false)} onSaved={setData} />}{task === 'new' && opts && <TaskForm opts={opts} meeting={{ id, committee_id: m.committee_id }} onClose={() => setTask(null)} onSaved={load} />}{task && task !== 'new' && <TaskDetail id={task} opts={opts} onClose={() => setTask(null)} onChange={load} />}{dec && opts && <DecisionForm d={dec.id ? dec : null} meeting={id} opts={opts} onClose={() => setDec(null)} onSaved={load} />}</>;
 }
 

@@ -25,6 +25,7 @@
 | Birthdays: privacy, card, greetings, daily job, 29 February | 1–2 | Tested | Cron online |
 | Four voices, each with a leader and an assistant | 8 | Tested | |
 | Mixed families made by Suivi des membres: leaders, placement, fair division, history of moves, announcements | 8 | Tested | |
+| Compact footer, public leaders from their accounts, member card with check-in, files, ready birthday wishes, anniversaries, approval of new names, recommended lessons | 9 | Tested; the camera with a simulated one | Try the camera on your phones |
 | Social activities: proposal by a family leader, decision, private visits, result | 8 | Tested | |
 | Activities, calendar, event registration | 2 | Tested | |
 | Attendance, corrections asked by members, reports, CSV export | 2, 8 | Tested | |

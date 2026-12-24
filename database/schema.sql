@@ -2317,5 +2317,77 @@ update users set full_name = 'Admin 2' where full_name = 'Super Admin';
 
 UPDATE alembic_version SET version_num='0011' WHERE alembic_version.version_num = '0010';
 
+-- Running upgrade 0011 -> 0012
+
+CREATE TABLE attachments (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    target_id UUID NOT NULL, 
+    file_backend VARCHAR(20) NOT NULL, 
+    file_key VARCHAR(300) NOT NULL, 
+    file_name VARCHAR(200) NOT NULL, 
+    file_mime VARCHAR(100) NOT NULL, 
+    file_size INTEGER NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_attachments PRIMARY KEY (id), 
+    CONSTRAINT ck_attachments_kind CHECK (kind in ('event','meeting','task')), 
+    CONSTRAINT fk_attachments_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_attachments_target_id ON attachments (target_id);
+
+CREATE TABLE birthday_wishes (
+    user_id UUID NOT NULL, 
+    from_id UUID NOT NULL, 
+    year INTEGER NOT NULL, 
+    wish INTEGER NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_birthday_wishes PRIMARY KEY (user_id, from_id, year), 
+    CONSTRAINT fk_birthday_wishes_from_id FOREIGN KEY(from_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_birthday_wishes_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE change_requests (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    field VARCHAR(20) NOT NULL, 
+    "old" VARCHAR(120) DEFAULT '' NOT NULL, 
+    "new" VARCHAR(120) NOT NULL, 
+    status VARCHAR(10) DEFAULT 'waiting' NOT NULL, 
+    note VARCHAR(300) DEFAULT '' NOT NULL, 
+    decided_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_change_requests PRIMARY KEY (id), 
+    CONSTRAINT ck_change_requests_field CHECK (field in ('full_name')), 
+    CONSTRAINT ck_change_requests_status CHECK (status in ('waiting','accepted','declined')), 
+    CONSTRAINT fk_change_requests_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_change_requests_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_change_requests_user_id ON change_requests (user_id);
+
+ALTER TABLE member_profiles ADD COLUMN wedding_on DATE;
+
+ALTER TABLE member_profiles ADD COLUMN wedding_greeting VARCHAR(10) DEFAULT 'no' NOT NULL;
+
+ALTER TABLE users ADD COLUMN public_leader VARCHAR(4) DEFAULT 'auto' NOT NULL;
+
+ALTER TABLE users ADD COLUMN public_text VARCHAR(400) DEFAULT '' NOT NULL;
+
+ALTER TABLE users ADD COLUMN public_photo BOOLEAN DEFAULT true NOT NULL;
+
+ALTER TABLE users ADD COLUMN card_code VARCHAR(32);
+
+ALTER TABLE users ADD CONSTRAINT uq_users_card_code UNIQUE (card_code);
+
+ALTER TABLE users ADD CONSTRAINT ck_users_public_leader CHECK (public_leader in ('auto','yes','no'));
+
+ALTER TABLE member_profiles ADD CONSTRAINT ck_profile_wedding_greeting CHECK (wedding_greeting in ('no','me','choir'));
+
+update roles set position = position + 1 where code in ('vocal_leader', 'family_leader', 'member', 'alumni');
+
+UPDATE alembic_version SET version_num='0012' WHERE alembic_version.version_num = '0011';
+
 COMMIT;
 

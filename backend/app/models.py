@@ -109,6 +109,11 @@ class User(Base, Stamped):
     language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")  # for emails: en, rw, fr, sw
     email_updates: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     terms_accepted_at: Mapped[datetime | None] = ts()
+    # The public Leadership page. auto = shown while the person has one of the five main offices.
+    public_leader: Mapped[str] = mapped_column(String(4), default="auto", server_default="auto")
+    public_text: Mapped[str] = mapped_column(String(400), default="", server_default="")
+    public_photo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    card_code: Mapped[str | None] = mapped_column(String(32), unique=True)  # the QR code of the member card
     roles: Mapped[list[UserRole]] = relationship(cascade="all, delete-orphan", lazy="selectin")
     profile: Mapped[MemberProfile | None] = relationship(cascade="all, delete-orphan", lazy="selectin", uselist=False)
     section: Mapped[VocalSection | None] = relationship(foreign_keys=[section_id], lazy="selectin")
@@ -117,6 +122,7 @@ class User(Base, Stamped):
         CheckConstraint("account_status in ('active','suspended','deactivated')", name="ck_users_account_status"),
         CheckConstraint("membership_status in ('pending','info_requested','approved','rejected')", name="ck_users_membership_status"),
         CheckConstraint("email = lower(email)", name="ck_users_email_lower"),
+        CheckConstraint("public_leader in ('auto','yes','no')", name="ck_users_public_leader"),
     )
 
 
@@ -127,6 +133,8 @@ class MemberProfile(Base, Stamped):
     date_of_birth: Mapped[date | None] = mapped_column(Date)
     birthday_visibility: Mapped[str] = mapped_column(String(20), default="private", server_default="private")
     show_birth_year: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    wedding_on: Mapped[date | None] = mapped_column(Date)
+    wedding_greeting: Mapped[str] = mapped_column(String(10), default="no", server_default="no")  # no | me | choir
     applicant_category: Mapped[str] = mapped_column(String(20), default="", server_default="")
     institution: Mapped[str] = mapped_column(String(160), default="", server_default="")
     college: Mapped[str] = mapped_column(String(160), default="", server_default="")
@@ -143,6 +151,7 @@ class MemberProfile(Base, Stamped):
     biography: Mapped[str] = mapped_column(Text, default="", server_default="")
     __table_args__ = (
         CheckConstraint("birthday_visibility in ('choir','leadership','private')", name="ck_profile_birthday_visibility"),
+        CheckConstraint("wedding_greeting in ('no','me','choir')", name="ck_profile_wedding_greeting"),
         CheckConstraint("applicant_category in ('','student','graduate','other')", name="ck_profile_category"),
     )
 
@@ -1410,3 +1419,45 @@ class UserPreference(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     look: Mapped[dict] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+# ---------------------------------------------------------------- daily life of the choir
+class BirthdayWish(Base):
+    """One of the ready wishes, chosen by a member. There is no own text and no answer, so it never becomes a chat."""
+    __tablename__ = "birthday_wishes"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    from_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    wish: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Attachment(Base):
+    """A file that belongs to an activity, a meeting or a task."""
+    __tablename__ = "attachments"
+    id: Mapped[uuid.UUID] = pk()
+    kind: Mapped[str] = mapped_column(String(10))
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    file_backend: Mapped[str] = mapped_column(String(20))
+    file_key: Mapped[str] = mapped_column(String(300))
+    file_name: Mapped[str] = mapped_column(String(200))
+    file_mime: Mapped[str] = mapped_column(String(100))
+    file_size: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("kind in ('event','meeting','task')", name="ck_attachments_kind"),)
+
+
+class ChangeRequest(Base):
+    """An approved member wants to change an official detail. The old value stays until a leader accepts."""
+    __tablename__ = "change_requests"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    field: Mapped[str] = mapped_column(String(20))
+    old: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    new: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(10), default="waiting", server_default="waiting")
+    note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("field in ('full_name')", name="ck_change_requests_field"), CheckConstraint("status in ('waiting','accepted','declined')", name="ck_change_requests_status"))

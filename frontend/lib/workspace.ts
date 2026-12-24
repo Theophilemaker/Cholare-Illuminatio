@@ -1,4 +1,4 @@
-import { Award, BarChart3, Bell, BookOpen, Bot, BriefcaseBusiness, Cake, CalendarDays, ClipboardCheck, ClipboardList, Code2, FileText, Files, FolderOpen, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandHeart, HeartHandshake, Hourglass, House, Images, KeyRound, Landmark, Languages, LayoutDashboard, LayoutGrid, ListChecks, ListMusic, Mail, MessageCircleQuestion, MessagesSquare, Mic2, MonitorPlay, Music, Network, Newspaper, Package, Palette, PartyPopper, Plane, Printer, ScrollText, ServerCog, Settings, ShieldCheck, Sparkles, Star, UserCog, UserRound, UserRoundSearch, Users, UsersRound, Vote, Wallet, Workflow, type LucideIcon } from 'lucide-react';
+import { Award, BarChart3, Bell, BookOpen, Bot, BriefcaseBusiness, Cake, CalendarDays, ClipboardCheck, ClipboardList, Code2, FileText, Files, FolderOpen, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandHeart, HeartHandshake, Hourglass, House, IdCard, Images, KeyRound, Landmark, Languages, LayoutDashboard, LayoutGrid, ListChecks, ListMusic, Mail, MessageCircleQuestion, MessagesSquare, Mic2, MonitorPlay, Music, Network, Newspaper, Package, Palette, PartyPopper, Plane, Printer, ScrollText, ServerCog, Settings, ShieldCheck, Sparkles, Star, UserCog, UserRound, UserRoundSearch, Users, UsersRound, Vote, Wallet, Workflow, type LucideIcon } from 'lucide-react';
 import type { User } from './types';
 
 export type Who = { user: User; can: (p: string) => boolean };
@@ -14,6 +14,7 @@ const p = (label: string, href: string, icon: LucideIcon, about: string, need?: 
 export const HUBS: Hub[] = [
   { id: 'choir', label: 'My choir', about: 'Your voice, your family and the life of the choir.', icon: UsersRound, group: 'mine', pages: [
     p('My voice', 'my-voice', Mic2, 'Leader, members and announcements of your voice.', member), p('My family', 'my-family', House, 'Your mixed family, its leader and its activities.', member),
+    p('Member card', 'card', IdCard, 'Your QR code for the check-in at rehearsals.', member),
     p('Birthdays', 'birthdays', Cake, 'Who celebrates soon.', member), p('Recognition', 'recognition', Star, 'Thank you to those who serve.', member), p('Committees', 'committees', Network, 'The teams of the choir and their members.', member),
     p('Polls and surveys', 'polls', Vote, 'Give your opinion.', member), p('Feedback and care', 'care', HeartHandshake, 'Suggestions, prayer and support, in private.', member)] },
   { id: 'activities', label: 'Activities', about: 'What happens, when, and what you prepare.', icon: CalendarDays, group: 'mine', pages: [

@@ -2,9 +2,11 @@
 import calendar
 import hmac
 import random
-from datetime import date
+from datetime import date, timedelta
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -46,7 +48,7 @@ def birthdays_for(db: Session, viewer: User, days: int) -> list[dict]:
             continue
         d = next_birthday(p.date_of_birth, today, cfg.leap_day_policy)
         if (d - today).days <= days:
-            out.append({"name": u.full_name, "photo_id": u.photo_id, "date": d, "days": (d - today).days, "me": u.id == viewer.id,
+            out.append({"id": u.id, "name": u.full_name, "photo_id": u.photo_id, "date": d, "days": (d - today).days, "me": u.id == viewer.id,
                         "turns": d.year - p.date_of_birth.year if p.show_birth_year else None, "visibility": p.birthday_visibility})
     return sorted(out, key=lambda x: (x["days"], x["name"]))
 
@@ -122,4 +124,30 @@ def birthdays(user: User = Depends(member), db: Session = Depends(get_db)):
     mine = db.scalar(select(m.BirthdayCelebration).where(m.BirthdayCelebration.user_id == user.id, m.BirthdayCelebration.year == local_now(db).year))
     p = user.profile
     is_today = bool(p and p.date_of_birth and next_birthday(p.date_of_birth, local_now(db).date(), get_group(db, "system").leap_day_policy) == local_now(db).date())
-    return {"items": birthdays_for(db, user, 366), "my_card": {"name": p.preferred_name or user.full_name, "greeting": mine.greeting} if mine and is_today else None}
+    W, year = m.BirthdayWish, local_now(db).year
+    sent = set(db.scalars(select(W.user_id).where(W.from_id == user.id, W.year == year)))
+    got = db.execute(select(W.wish, User.full_name).join(User, User.id == W.from_id).where(W.user_id == user.id, W.created_at > now() - timedelta(days=30)).order_by(W.created_at)).all()
+    return {"items": [{**x, "can_wish": x["days"] == 0 and not x["me"] and x["visibility"] == "choir", "wished": x["id"] in sent} for x in birthdays_for(db, user, 366)], "wishes": WISHES, "received": [{"text": WISHES[w], "by": n} for w, n in got if w < len(WISHES)], "my_card": {"name": p.preferred_name or user.full_name, "greeting": mine.greeting} if mine and is_today else None}
+
+
+# New wishes go at the end: the number of each one is stored.
+WISHES = ["Happy birthday! May God bless you today and always.", "Happy birthday! Your voice makes our choir richer.", "Congratulations! May this new year of life bring you joy and peace.",
+          "Happy birthday! Thank you for your service in the choir.", "We thank God for your life. Have a beautiful day!", "Happy birthday! Keep singing to the Lord."]
+
+
+class WishIn(BaseModel):
+    wish: int = Field(ge=0, lt=len(WISHES))
+
+
+@router.post("/birthdays/{uid}/wish", status_code=201)
+def wish(uid: UUID, body: WishIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    """Only today, only for a birthday that the whole choir may see, and once."""
+    b = next((x for x in birthdays_for(db, user, 0) if x["id"] == uid), None)
+    if not b or b["me"] or b["visibility"] != "choir":
+        raise HTTPException(404, "You can send a wish only on the day of a shared birthday.")
+    new = db.execute(insert(m.BirthdayWish).values(user_id=uid, from_id=user.id, year=b["date"].year, wish=body.wish).on_conflict_do_nothing().returning(m.BirthdayWish.wish)).scalar()
+    if new is None:
+        raise HTTPException(409, "You have already sent a wish.")
+    notify(db, [db.get(User, uid)], f"Birthday wish from {user.full_name}", WISHES[body.wish], "/dashboard/birthdays")
+    db.commit()
+    return {"ok": True}
