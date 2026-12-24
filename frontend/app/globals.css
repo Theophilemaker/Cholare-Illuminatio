@@ -83,11 +83,19 @@ dialog[open] { animation: rise .26s var(--ease); }
 dialog[open]::backdrop { animation: shade .26s ease; }
 dialog[open].from-left { animation-name: slide-in; } dialog[open].from-right { animation-name: slide-in-right; }
 /* banner */
-.slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 1.1s ease, transform 1.1s ease, visibility 0s 1.1s; }
-.slide[data-on='true'] { opacity: 1; visibility: visible; transition: opacity 1.1s ease, transform 1.1s ease; }
-.hero-slide .slide { transform: translateX(6%); } .hero-slide .slide[data-on='true'] { transform: none; }
-.hero-zoom .slide[data-on='true'] .hero-photo { animation: drift 14s ease-out both; }
 @keyframes drift { from { transform: scale(1.08); } to { transform: scale(1); } }
+/* Changing background pictures: each one moves inside its frame, and comes in with a fade or as a ring on water. */
+.bg-layer { position: absolute; inset: 0; overflow: hidden; }
+.bg-move-0, .bg-move-1, .bg-move-2, .bg-move-3 { animation: move-0 7s linear both; will-change: transform; } .bg-move-1 { animation-name: move-1; } .bg-move-2 { animation-name: move-2; } .bg-move-3 { animation-name: move-3; }
+@keyframes move-0 { from { transform: scale(1.02); } to { transform: scale(1.18); } }
+@keyframes move-1 { from { transform: scale(1.16) translateX(4%); } to { transform: scale(1.16) translateX(-4%); } }
+@keyframes move-2 { from { transform: scale(1.2); } to { transform: scale(1.03); } }
+@keyframes move-3 { from { transform: scale(1.16) translate(-3.5%, 3%); } to { transform: scale(1.16) translate(3.5%, -3%); } }
+[data-motion=reduced] [class*=bg-move-] { animation: none; } [data-motion=reduced] .bg-ripple { animation-name: bg-fade; } [data-motion=reduced] .bg-ripple::before, [data-motion=reduced] .bg-ripple::after { display: none; }
+.bg-fade { animation: bg-fade 1.3s ease-in-out both; } @keyframes bg-fade { from { opacity: 0; } }
+.bg-ripple { animation: bg-ripple 1.5s cubic-bezier(.4,.1,.3,1) both; } @keyframes bg-ripple { from { clip-path: circle(0 at var(--rx) var(--ry)); } to { clip-path: circle(150% at var(--rx) var(--ry)); } }
+.bg-ripple::before, .bg-ripple::after { content: ''; position: absolute; z-index: 1; left: var(--rx); top: var(--ry); width: 90rem; aspect-ratio: 1; border-radius: 50%; border: 5px solid rgb(255 255 255 / .55); translate: -50% -50%; scale: 0; opacity: 0; pointer-events: none; animation: bg-ring 1.7s ease-out; } .bg-ripple::after { animation-delay: .28s; border-width: 3px; }
+@keyframes bg-ring { from { scale: 0; opacity: .9; } to { scale: 1; opacity: 0; } }
 .hero-mask { mask-image: linear-gradient(to right, transparent, #000 38%); }
 @media (max-width: 767px) { .hero-mask { mask-image: linear-gradient(to bottom, #000 62%, transparent); } }
 [data-motion='reduced'] :is(*, *::before, *::after) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -137,3 +145,6 @@ a.foot-link { display: inline-block; }
 /* Tiles in a grid: the last one fills the row, so no empty grey field stays. */
 @media (min-width: 640px) { .tiles > :last-child:nth-child(2n+1) { grid-column: span 2; } }
 @media (min-width: 1024px) { .tiles > :last-child { grid-column: auto !important; } .tiles > :last-child:nth-child(3n+1) { grid-column: span 3 !important; } .tiles > :last-child:nth-child(3n+2) { grid-column: span 2 !important; } }
+
+/* A round button with a symbol only. The name is in its title and for screen readers. */
+.icon-btn { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 999px; background: var(--navy); color: #fff; transition: background .2s, color .2s, transform .2s; } .icon-btn:hover { background: var(--gold); color: var(--navy); transform: translateY(-2px); }

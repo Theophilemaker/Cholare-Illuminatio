@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { ArrowRight, BookOpen, CalendarDays, Church, Eye, HeartHandshake, Mic, Music, Radio, Sparkles, Star, Target, Trophy, Users, type LucideIcon } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { Hero } from '@/components/hero';
-import { EventRow, Families, Gallery, Leaders, NewsRow, Videos } from '@/components/lists';
+import { Gallery } from '@/components/gallery';
+import { EventRow, Families, Leaders, NewsRow, Videos } from '@/components/lists';
 import { LiveNow } from '@/components/live';
 import { when } from '@/lib/format';
 import { NewsletterForm } from '@/components/forms';
@@ -20,7 +21,7 @@ export default async function HomePage() { const tx = await getTx();
   const More = ({ href }: { href: string }) => <Link href={href} className="flex min-h-11 shrink-0 items-center gap-1.5 font-semibold text-link hover:underline">{t('viewAll')}<ArrowRight size={17} aria-hidden /></Link>;
   const Head = ({ title, href }: { title: string; href?: string }) => <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h2 className="text-3xl">{title}</h2>{href && <More href={href} />}</div>;
   return <>
-    {d.slides.length ? <Hero slides={d.slides} /> : <h1 className="wrap py-16 text-5xl">{site.identity.name}</h1>}
+    {d.slides.length ? <Hero slide={d.slides[0]} /> : <h1 className="wrap py-16 text-5xl">{site.identity.name}</h1>}
     {d.streams[0] && <section className="border-b border-line bg-card"><div className="wrap flex flex-wrap items-center gap-x-5 gap-y-3 py-4">{d.streams[0].state === 'live' ? <LiveNow /> : <Radio className="text-warn" aria-hidden />}<p className="min-w-[min(14rem,100%)] flex-1"><strong className="font-semibold">{d.streams[0].title}</strong>{d.streams[0].state !== 'live' && <span className="block text-[.9375rem] text-muted">{tx('Livestream')}, {when(d.streams[0].starts_at, site.timezone, 'full', tx.lang)}</span>}</p><Link href="/live" className="btn-gold btn-sm">{d.streams[0].state === 'live' ? tx('Watch now') : tx('See the livestreams')}</Link></div></section>}
     {h.highlights.length > 0 && <ul className="wrap grid grid-cols-2 gap-y-6 py-8 md:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
       {h.highlights.map((x) => { const I = ICONS[x.icon] ?? Music; const body = <><span className="mx-auto grid size-12 place-items-center rounded-full bg-navy text-gold"><I size={24} aria-hidden /></span><span className="mt-2.5 block font-bold text-heading">{x.title}</span><span className="block text-sm text-muted">{x.text}</span></>;

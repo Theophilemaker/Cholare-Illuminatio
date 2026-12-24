@@ -1,8 +1,10 @@
 """Public website data, site settings, pictures and undo."""
+from datetime import date
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, Response, UploadFile
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -16,7 +18,7 @@ from ...services import images
 from ...services.localize import LocalizedRoute
 from ...services.notify import is_alum
 from ...services.leaders import public_leaders, public_photo
-from ...services.site import get_group, local_now, media_by_id, media_out, pictures
+from ...services.site import get_group, home_pictures, local_now, media_by_id, media_out, pictures
 from ...services.storage import get_storage
 from .resources import RESOURCES, out, parse, save
 
@@ -33,10 +35,7 @@ def public_settings(db: Session) -> dict:
         s[g]["image"] = media_by_id(db, s[g]["image_id"])
         s[g]["images"] = pictures(db, s[g]["image_id"], s[g]["image_ids"])
     # Without own pictures, the sign-in and registration pages show the pictures of the banner, and never a logo.
-    own = {}
-    for h in db.scalars(select(m.HeroSlide).where(m.HeroSlide.is_active).order_by(m.HeroSlide.position)):
-        own |= {p["id"]: p for p in pictures(db, h.image_id, h.image_ids) if p["category"] != "logo"}
-    s["banner_pictures"] = list(own.values())[:8]
+    s["banner_pictures"] = [p for p in home_pictures(db) if p["category"] != "logo"][:8]
     s["contact"]["image"] = media_by_id(db, s["contact"]["image_id"])
     s["live_now"] = any(x["state"] == "live" for x in streams(db, False))
     T = m.Theme
@@ -71,8 +70,10 @@ def home(db: Session = Depends(get_db)):
     from datetime import timedelta
     E, L = m.Event, m.Leader
     events = db.scalars(visible_events().where(E.starts_at >= now() - timedelta(hours=6), E.status == "published").order_by(E.starts_at).limit(3))
+    words = db.scalar(select(m.HeroSlide).where(m.HeroSlide.is_active).order_by(m.HeroSlide.position).limit(1))
     return {
-        "slides": [out(db, s) for s in db.scalars(select(m.HeroSlide).where(m.HeroSlide.is_active).order_by(m.HeroSlide.position))],
+        # The words stay the same. Only the pictures behind them change.
+        "slides": [{**out(db, words), "images": home_pictures(db)}] if words else [],
         "events": [out(db, e) for e in events],
         "news": [out(db, n) for n in db.scalars(visible_news(db).where(m.NewsPost.kind != "story").limit(3))],
         "sections": sections(db)[:8], "families": families(db)[:8],
@@ -288,7 +289,7 @@ def setting_permission(group: str, user: User) -> None:
 def read_settings(group: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     setting_permission(group, user)
     d = get_group(db, group).model_dump()
-    for i in d.get("image_ids", []):
+    for i in d.get("image_ids") or []:
         d.setdefault("_pictures", {})[i] = media_by_id(db, i)
     d["_images"] = {str(d[k]): media_by_id(db, d[k]) for k in ("logo_id", "image_id") if d.get(k)}
     return d
@@ -317,6 +318,45 @@ def write_settings(group: str, request: Request, data: dict = Body(), user: User
     audit(db, user, "settings.updated", "settings", group, f"Changed {group.replace('_', ' ')}", before=before, after=value, request=request)
     db.commit()
     return value
+
+
+PLACES = {"home": "slide_seconds", "login_page": "seconds", "register_page": "seconds"}
+
+
+class BackgroundIn(BaseModel):
+    ids: list[UUID] = Field(max_length=20)
+    seconds: int = Field(ge=3, le=5)
+    effect: Literal["mix", "fade", "ripple"]
+
+
+def background(db: Session, place: str) -> dict:
+    g = get_group(db, place)
+    return {"items": home_pictures(db) if place == "home" else pictures(db, g.image_id, g.image_ids), "seconds": getattr(g, PLACES[place]), "effect": g.transition if place == "home" else g.effect}
+
+
+@router.get("/admin/backgrounds")
+def backgrounds(_: User = Depends(require("content.manage")), db: Session = Depends(get_db)):
+    """The changing pictures of the homepage, the sign-in page and the registration page. Without any words."""
+    return {k: background(db, k) for k in PLACES}
+
+
+@router.put("/admin/backgrounds/{place}")
+def set_background(place: str, body: BackgroundIn, request: Request, user: User = Depends(require("content.manage")), db: Session = Depends(get_db)):
+    """Only pictures, time and effect. The words of the page cannot change here."""
+    if place not in PLACES:
+        raise HTTPException(404, "Unknown settings group.")
+    ids = [str(i) for i in dict.fromkeys(body.ids)]
+    for i in ids:
+        if not media_by_id(db, i):
+            raise HTTPException(404, "Picture not found.")
+    d = get_group(db, place).model_dump(mode="json")
+    d[PLACES[place]] = body.seconds
+    if place == "home":
+        d |= {"image_ids": ids, "transition": body.effect}
+    else:
+        d |= {"image_id": ids[0] if ids else None, "image_ids": ids[1:], "effect": body.effect}
+    write_settings(place, request, d, user, db)
+    return background(db, place)
 
 
 # ---------------------------------------------------------------- pictures
@@ -401,7 +441,16 @@ class MediaIn(BaseModel):
     alt_text: str = Field(max_length=300)
     caption: str = Field(default="", max_length=300)
     category: str = Field(pattern="^(general|logo|hero|login|register|event|news|people)$")
+    description: str = Field(default="", max_length=3000)
+    taken_on: date | None = None
+    place: str = Field(default="", max_length=160)
+    credit: str = Field(default="", max_length=120)
     in_gallery: bool = False
+
+    @field_validator("taken_on", mode="before")
+    @classmethod
+    def no_date(cls, v):
+        return v or None
 
 
 @router.put("/admin/media/{media_id}")
@@ -409,6 +458,10 @@ def edit_media(media_id: UUID, body: MediaIn, request: Request, user: User = Dep
     a = db.get(m.MediaAsset, media_id)
     if not a or a.deleted_at or a.category in PRIVATE:
         raise HTTPException(404, "Picture not found.")
+    if body.in_gallery:  # a photo in the gallery always comes with its information
+        for k in ("title", "caption", "description"):
+            if not getattr(body, k).strip():
+                raise HTTPException(422, {"field": k, "message": "A photo in the gallery needs a title, a caption and a description."})
     before = jsonable(a)
     for k, v in body.model_dump().items():
         setattr(a, k, v)

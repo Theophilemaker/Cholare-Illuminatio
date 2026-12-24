@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BeforeValidator, AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 def _safe_url(v: str) -> str:
@@ -41,6 +41,10 @@ Url = Annotated[str, Field(max_length=300), AfterValidator(_safe_url)]
 Network = Annotated[str, Field(max_length=1500), AfterValidator(_safe_url), AfterValidator(_clean_url)]  # a long copied address is made short
 PicId = Annotated[str, Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
 Pictures = Annotated[list[PicId], Field(max_length=12)]
+Backgrounds = Annotated[list[PicId], Field(max_length=20)]
+# Pictures change every 3 to 5 seconds. A longer time from an older version becomes 5.
+Turn = Annotated[int, BeforeValidator(lambda v: max(3, min(5, v)) if isinstance(v, int) else v)]
+Effect = Annotated[Literal["mix", "fade", "ripple"], BeforeValidator(lambda v: "mix" if v in ("slide", "zoom") else v)]
 Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 Pct = Annotated[int, Field(ge=0, le=100)]
 Slug = Annotated[str, Field(min_length=2, max_length=120, pattern=r"^[a-z0-9]+([-/][a-z0-9]+)*$")]
@@ -80,8 +84,9 @@ class LoginPage(In):
     caption: S(160) = "Sing in Faith. Grow Together."
     caption_highlight: S(160) = "Serve with Love."
     image_id: UUID | None = None
-    image_ids: Pictures = []  # more pictures, they change by themselves
-    seconds: int = Field(default=7, ge=3, le=30)
+    image_ids: Backgrounds = []  # more pictures, they change by themselves
+    seconds: Turn = 5
+    effect: Effect = "mix"
     focal_x: Pct = 35
     focal_y: Pct = 40
     overlay: Pct = 45
@@ -96,8 +101,9 @@ class RegisterPage(In):
     benefits: list[S(80, True)] = Field(default=["Develop your musical talent", "Grow in faith and leadership", "Access learning and choir resources",
                                                  "Participate in concerts and events", "Be part of a caring choir family"], max_length=8)
     image_id: UUID | None = None
-    image_ids: Pictures = []  # more pictures, they change by themselves
-    seconds: int = Field(default=7, ge=3, le=30)
+    image_ids: Backgrounds = []  # more pictures, they change by themselves
+    seconds: Turn = 5
+    effect: Effect = "mix"
     focal_x: Pct = 35
     focal_y: Pct = 30
     overlay: Pct = 55
@@ -111,8 +117,9 @@ class Highlight(In):
 
 
 class Home(In):
-    slide_seconds: int = Field(default=7, ge=3, le=30)
-    transition: Literal["fade", "slide", "zoom"] = "zoom"
+    image_ids: Backgrounds | None = None  # the pictures behind the fixed words; None = the pictures of the older banners
+    slide_seconds: Turn = 5
+    transition: Effect = "mix"
     notice: S(200) = ""
     notice_url: Url = ""
     intro_title: S(120) = "Voices raised together in faith"

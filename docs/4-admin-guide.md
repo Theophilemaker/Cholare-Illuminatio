@@ -494,6 +494,18 @@ Open **Documents and tools**, then **AI agents**. They need a free key in **Syst
 2. Press **Approve and make a key**. The key is shown once. Give it to the person in a safe way.
 3. Press **Stop** when the system is not used any more or when the key was seen by others.
 
+## Change the background pictures
+
+1. Open **Website**, then **Design and banner**. The first tab is **Background pictures**.
+2. Under Homepage, Sign-in page or Registration page, press **Upload pictures** and choose many at once.
+3. Choose 3, 4 or 5 seconds, and fade, ripple or both. Everything is saved at once.
+
+The words are on their own tabs and do not change with the pictures.
+
+## Photos in the gallery
+
+Open **Website**, then **Pictures**, and press **Edit** under a photo. A photo in the gallery needs a title, a caption and a description. Date, place and photographer are optional. Older photos without words show the sign "Information is missing".
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

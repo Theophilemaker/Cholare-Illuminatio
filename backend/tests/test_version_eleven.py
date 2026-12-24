@@ -37,8 +37,8 @@ def test_several_pictures_on_the_banner_and_the_sign_in_pages():
     p = [picture(a) for _ in range(3)]
     s = a.post("/api/admin/content/slides", json={"title": "Many pictures", "image_id": p[0], "image_ids": p[1:]}).json()
     assert [x["id"] for x in s["images"]] == p
-    x = next(x for x in client().get("/api/site/home").json()["slides"] if x["title"] == "Many pictures")
-    assert [i["id"] for i in x["images"]] == p
+    shown = [i["id"] for i in client().get("/api/site/home").json()["slides"][0]["images"]]
+    assert [i for i in shown if i in p] == p
     for g in ("login_page", "register_page"):
         assert settings(a, g, image_id=p[0], image_ids=p, seconds=5).status_code == 200
         d = client().get("/api/site").json()[g]
@@ -46,7 +46,7 @@ def test_several_pictures_on_the_banner_and_the_sign_in_pages():
         assert set(a.get(f"/api/admin/settings/{g}").json()["_pictures"]) == set(p)
     a.delete(f"/api/admin/media/{p[1]}")
     assert len(client().get("/api/site").json()["login_page"]["images"]) == 2
-    assert settings(a, "login_page", image_ids=["../x"]).status_code == 422 and settings(a, "login_page", image_ids=[p[0]] * 13).status_code == 422
+    assert settings(a, "login_page", image_ids=["../x"]).status_code == 422 and settings(a, "login_page", image_ids=[p[0]] * 21).status_code == 422
     a.delete(f"/api/admin/content/slides/{s['id']}")
     for g in ("login_page", "register_page"):
         settings(a, g, image_id=None, image_ids=[])
@@ -57,7 +57,7 @@ def test_visitors_see_a_part_and_members_download(capsys):
     pics = []
     for i in range(3):
         x = picture(a)
-        a.put(f"/api/admin/media/{x}", json={"title": f"G{i}", "alt_text": "x", "caption": "", "category": "event", "in_gallery": True, "is_public": True})
+        a.put(f"/api/admin/media/{x}", json={"title": f"G{i}", "alt_text": "x", "caption": "At Mass", "description": "The choir sings.", "category": "event", "in_gallery": True, "is_public": True})
         pics.append(x)
     ids_ = [a.post("/api/admin/content/songs", json={"title": f"Hymn {i}"}).json()["id"] for i in range(4)]
     assert settings(a, "visitors", gallery=1, songs=2, videos=0).status_code == 200

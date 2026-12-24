@@ -1,9 +1,10 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import MediaAsset, SiteSetting
+from ..models import HeroSlide, MediaAsset, SiteSetting
 from ..schemas import SETTING_GROUPS
 
 
@@ -22,7 +23,7 @@ def local_now(db: Session) -> datetime:
 def media_out(m: MediaAsset | None) -> dict | None:
     if not m or m.deleted_at:
         return None
-    return {"id": m.id, "alt": m.alt_text, "title": m.title, "caption": m.caption, "width": m.width, "height": m.height,
+    return {"id": m.id, "alt": m.alt_text, "title": m.title, "caption": m.caption, "description": m.description, "taken_on": m.taken_on, "place": m.place, "credit": m.credit, "width": m.width, "height": m.height,
             "widths": m.widths, "category": m.category, "in_gallery": m.in_gallery, "is_public": m.is_public,
             "size_bytes": m.size_bytes, "created_at": m.created_at}
 
@@ -31,6 +32,17 @@ def pictures(db: Session, first, more) -> list[dict]:
     """All pictures of a banner in their order. Deleted ones are left out."""
     ids = dict.fromkeys(str(x) for x in [first, *(more or [])] if x)
     return [x for i in ids if (x := media_by_id(db, i))]
+
+
+def home_pictures(db: Session) -> list[dict]:
+    """The pictures that change behind the words of the homepage. Until the Admin chooses them, those of the older banners."""
+    ids = get_group(db, "home").image_ids
+    if ids is not None:
+        return pictures(db, None, ids)
+    own = {}
+    for h in db.scalars(select(HeroSlide).where(HeroSlide.is_active).order_by(HeroSlide.position)):
+        own |= {p["id"]: p for p in pictures(db, h.image_id, h.image_ids) if p["category"] != "logo" or p["id"] == h.image_id}
+    return list(own.values())[:20]
 
 
 def media_by_id(db: Session, media_id) -> dict | None:

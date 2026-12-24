@@ -1,31 +1,33 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
-import type { Media } from '@/lib/types';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import type { Effect, Media } from '@/lib/types';
 import { Pic, useTx } from './ui';
 
 /** The built-in picture stays the first one until the Admin chooses another. */
 export const all = (first: Media | null, more: Media[]): (Media | null)[] => (first ? more : [null, ...more]);
 /** A picture from the library, or the address of a built-in one. */
 export type Shot = Media | string | null;
-export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced';
 
-/** Several pictures on the same place. One fades softly into the next. Only the picture on show and the next one are loaded. */
-export function Layers({ images, fallback, at, x, y, sizes, eager, className = '' }: { images: Shot[]; fallback: string; at: number; x: number; y: number; sizes?: string; eager?: boolean; className?: string }) {
-  const n = images.length; const [seen, setSeen] = useState(0); useEffect(() => setSeen((s) => Math.max(s, at + 1)), [at]);
-  if (n < 2) return <Pic media={typeof images[0] === 'string' ? null : images[0]} fallback={typeof images[0] === 'string' ? images[0] : fallback} alt="" eager={eager} x={x} y={y} sizes={sizes} className={`size-full object-cover ${className}`} />;
-  return <>{images.map((m, k) => (k <= seen || k === at) && <div key={typeof m === 'string' ? m : `${m?.id ?? 'first'}-${k}`} aria-hidden={k !== at} className="absolute inset-0 transition-opacity duration-[1400ms] ease-in-out" style={{ opacity: k === at ? 1 : 0 }}><Pic media={typeof m === 'string' ? null : m} fallback={typeof m === 'string' ? m : fallback} alt="" eager={eager && k === 0} x={x} y={y} sizes={sizes} className={`size-full object-cover ${k === at ? className : ''}`} /></div>)}</>;
+/** Several pictures on the same place. Each one moves slowly inside its frame, then the next one comes in with a fade or like a ring on water. Only the pictures around the current one are loaded. */
+export function Layers({ images, fallback, at, x, y, sizes, eager, seconds, effect, play }: { images: Shot[]; fallback: string; at: number; x: number; y: number; sizes?: string; eager?: boolean; seconds: number; effect: Effect; play: boolean }) {
+  const n = images.length; const now = useRef({ at, last: -1 }); if (now.current.at !== at) now.current = { at, last: now.current.at }; const last = now.current.last;
+  return <div className="absolute inset-0 isolate overflow-hidden">{images.map((m, k) => { if (k !== at && k !== last && k !== (at + 1) % n) return null; const on = k === at; const how = effect === 'mix' ? (k % 2 ? 'ripple' : 'fade') : effect;
+    return <div key={typeof m === 'string' ? m : `${m?.id ?? 'first'}-${k}`} aria-hidden={!on} className={`bg-layer ${on && last >= 0 ? `bg-${how}` : ''}`} style={{ zIndex: on ? 2 : k === last ? 1 : 0, opacity: on || k === last ? 1 : 0, '--rx': `${[62, 38, 74, 50][k % 4]}%`, '--ry': `${[40, 58, 34, 50][k % 4]}%` } as CSSProperties}>
+      <div className={`size-full ${on || k === last ? `bg-move-${k % 4}` : ''}`} style={{ animationDuration: `${seconds + 2}s`, animationPlayState: play ? 'running' : 'paused' }}><Pic media={typeof m === 'string' ? null : m} fallback={typeof m === 'string' ? m : fallback} alt="" eager={eager && k === 0} x={x} y={y} sizes={sizes} className="size-full object-cover" /></div></div>; })}</div>;
 }
 
-/** The changing pictures behind the sign-in and registration forms. Everybody can stop them. */
-export function useTurns(n: number, seconds: number) {
-  const [at, setAt] = useState(0); const [play, setPlay] = useState(false);
-  useEffect(() => { if (n > 1 && !still()) setPlay(true); }, [n]);
-  useEffect(() => { if (!play || n < 2) return; const t = setTimeout(() => setAt((at + 1) % n), seconds * 1000); return () => clearTimeout(t); }, [play, at, n, seconds]);
+/** The turns of the pictures. Everybody can stop them, and the browser remembers it. */
+export function useTurns(n: number, seconds: number, hold = false) {
+  const [at, setAt] = useState(0); const [play, set] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem('cims_still') === '1') set(false); } catch { /* without memory */ } }, []);
+  const setPlay = (v: boolean) => { set(v); try { localStorage.setItem('cims_still', v ? '0' : '1'); } catch { /* without memory */ } };
+  useEffect(() => { if (!play || hold || n < 2) return; const t = setTimeout(() => setAt((at + 1) % n), seconds * 1000); return () => clearTimeout(t); }, [play, hold, at, n, seconds]);
   return { at: n ? at % n : 0, setAt, play, setPlay };
 }
 export function Turns({ n, at, setAt, play, setPlay }: { n: number } & ReturnType<typeof useTurns>) {
-  const tx = useTx(); if (n < 2) return null;
-  return <div className="flex items-center gap-0.5"><button type="button" onClick={() => setPlay(!play)} aria-label={play ? tx('Stop the moving pictures') : tx('Play the moving pictures')} className="grid size-10 place-items-center rounded-full bg-navy/60 hover:bg-navy">{play ? <Pause size={16} /> : <Play size={16} />}</button>
-    {Array.from({ length: n }, (_, k) => <button key={k} type="button" onClick={() => setAt(k)} aria-current={k === at} aria-label={tx('Picture {0}', k + 1)} className="grid h-10 w-6 place-items-center"><span className={`block h-2 rounded-full transition-all ${k === at ? 'w-5 bg-gold' : 'w-2 bg-white/80'}`} /></button>)}</div>;
+  const tx = useTx(); const round = 'grid size-10 place-items-center rounded-full bg-navy/60 hover:bg-navy';
+  return <div className="flex items-center gap-0.5"><button type="button" onClick={() => setPlay(!play)} aria-label={play ? tx('Stop the moving pictures') : tx('Play the moving pictures')} className={round}>{play ? <Pause size={16} /> : <Play size={16} />}</button>
+    {n > 8 ? <><button type="button" onClick={() => setAt((at + n - 1) % n)} aria-label={tx('Previous picture')} className={`ml-1 ${round}`}><ChevronLeft size={18} /></button><span className="min-w-14 rounded-full bg-navy/60 px-2 py-1 text-center text-sm font-semibold tabular-nums">{at + 1} / {n}</span><button type="button" onClick={() => setAt((at + 1) % n)} aria-label={tx('Next picture')} className={round}><ChevronRight size={18} /></button></>
+      : n > 1 && Array.from({ length: n }, (_, k) => <button key={k} type="button" onClick={() => setAt(k)} aria-current={k === at} aria-label={tx('Picture {0}', k + 1)} className="grid h-10 w-6 place-items-center"><span className={`block h-2 rounded-full transition-all ${k === at ? 'w-5 bg-gold' : 'w-2 bg-white/80'}`} /></button>)}</div>;
 }

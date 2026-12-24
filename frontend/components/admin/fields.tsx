@@ -26,7 +26,7 @@ function Picker({ cat, onPick, onClose }: { cat: string; onPick: (m: Media) => v
     {!data ? <Wait error={error} /> : data.items.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">{data.items.map((m) => <li key={m.id}><button type="button" onClick={() => onPick(m)} className="w-full rounded-lg border border-line p-1.5 text-left hover:border-gold"><Pic media={m} sizes="180px" className="aspect-[4/3] w-full rounded bg-tint object-contain" /><span className="mt-1 block truncate text-sm">{m.title}</span></button></li>)}</ul> : <Empty>{tx('There are no pictures yet. Upload the first one.')}</Empty>}</Modal>;
 }
 /** Several pictures: upload many at once, put them in order, take one away. */
-function ImagesField({ f, v, set, images }: { f: F; v: V; set: (p: V) => void; images: Record<string, Media> }) { const tx = useTx();
+export function ImagesField({ f, v, set, images }: { f: F; v: V; set: (p: V) => void; images: Record<string, Media> }) { const tx = useTx();
   const [open, setOpen] = useState(false); const [mine, setMine] = useState<Record<string, Media>>(images); const ids: string[] = v[f.k] ?? []; const now = useRef(ids); now.current = ids; const most = f.max ?? 12;
   const add = (m: Media) => { setMine((o) => ({ ...o, [m.id]: m })); if (!now.current.includes(m.id) && now.current.length < most) { now.current = [...now.current, m.id]; set({ [f.k]: now.current }); } };
   const swap = (i: number, j: number) => { const b = [...ids]; [b[i], b[j]] = [b[j], b[i]]; set({ [f.k]: b }); };

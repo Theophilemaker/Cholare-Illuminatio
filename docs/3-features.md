@@ -143,6 +143,8 @@
 | 13 AI agents. They read only what the person may see, and only propose drafts | 18 | Tested with a stand-in for the service | A free Gemini or Groq key |
 | Connections: keys with limits, API version 1, signed webhooks, log, guide for developers | 18 | Tested | |
 | Warning on the dashboard of the Admin when the registration is closed | 18 | Tested | |
+| Background pictures of the homepage, sign-in and registration pages: up to 20 for each, 3 to 5 seconds, movement, fade and ripple. The words stay | 18.1 | Tested | |
+| Photo gallery with symbols for full view, details and download. Each photo has title, caption, description, date, place and photographer | 18.1 | Tested | Fill in the information of older photos |
 
 ## Not in this version
 

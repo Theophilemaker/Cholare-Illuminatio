@@ -211,14 +211,15 @@ def test_pictures_logo_banner_and_undo():
     assert client().get("/api/site").json()["identity"]["motto"] == "Cantabo Domino in vita mea"
     # banner slides
     slides = client().get("/api/site/home").json()["slides"]
-    assert len(slides) == 3
+    assert len(slides) == 1 and slides[0]["title"] == "Chorale Illuminatio"  # one text, the pictures behind it change
+    saved = lambda: [x["title"] for x in a.get("/api/admin/content/slides").json()["items"]]  # noqa: E731
     new = a.post("/api/admin/content/slides", json={"title": "Christmas Concert", "image_id": pic["id"], "position": 9, "primary_label": "Go", "primary_url": "/x"})
-    assert new.status_code == 201 and len(client().get("/api/site/home").json()["slides"]) == 4
+    assert new.status_code == 201 and len(saved()) == 4 and pic["id"] in [x["id"] for x in client().get("/api/site/home").json()["slides"][0]["images"]]
     assert a.post("/api/admin/content/slides", json={"title": "Bad", "primary_url": "javascript:alert(1)"}).status_code == 422
     assert a.delete(f"/api/admin/content/slides/{new.json()['id']}").status_code == 200
     log = a.get("/api/admin/audit").json()["items"][0]
     assert a.post(f"/api/admin/audit/{log['id']}/restore").status_code == 200
-    assert any(s["title"] == "Christmas Concert" for s in client().get("/api/site/home").json()["slides"])
+    assert "Christmas Concert" in saved()
     for g in ("login_page", "register_page"):
         d = a.get(f"/api/admin/settings/{g}").json()
         assert a.put(f"/api/admin/settings/{g}", json={**d, "title": "Hello " + g, "image_id": pic["id"]}).status_code == 200

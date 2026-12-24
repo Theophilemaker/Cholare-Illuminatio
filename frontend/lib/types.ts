@@ -1,13 +1,14 @@
-export type Media = { id: string; alt: string; title: string; caption: string; width: number; height: number; widths: number[]; category: string; in_gallery: boolean; is_public: boolean; size_bytes: number; created_at: string };
+export type Effect = 'mix' | 'fade' | 'ripple';
+export type Media = { id: string; alt: string; title: string; caption: string; description: string; taken_on: string | null; place: string; credit: string; width: number; height: number; widths: number[]; category: string; in_gallery: boolean; is_public: boolean; size_bytes: number; created_at: string };
 export type Highlight = { icon: string; title: string; text: string; url: string };
 export type Site = {
   custom: { css: string };
   identity: { name: string; motto: string; phrase: string; slogan: string; description: string; logo: Media | null; navy: string; gold: string; default_theme: string; default_mode: string };
   themes: import('./themes').Theme[];
-  login_page: { title: string; subtitle: string; caption: string; caption_highlight: string; image: Media | null; images: Media[]; seconds: number; focal_x: number; focal_y: number; overlay: number };
-  register_page: { title: string; subtitle: string; headline: string; text: string; benefits: string[]; image: Media | null; images: Media[]; seconds: number; focal_x: number; focal_y: number; overlay: number };
+  login_page: { title: string; subtitle: string; caption: string; caption_highlight: string; image: Media | null; images: Media[]; seconds: number; effect: Effect; focal_x: number; focal_y: number; overlay: number };
+  register_page: { title: string; subtitle: string; headline: string; text: string; benefits: string[]; image: Media | null; images: Media[]; seconds: number; effect: Effect; focal_x: number; focal_y: number; overlay: number };
   home: {
-    slide_seconds: number; transition: 'fade' | 'slide' | 'zoom'; notice: string; notice_url: string; intro_title: string; intro_text: string; mission: string; vision: string; values: string[];
+    slide_seconds: number; transition: Effect; notice: string; notice_url: string; intro_title: string; intro_text: string; mission: string; vision: string; values: string[];
     highlights: Highlight[]; alumni_title: string; alumni_text: string; join_title: string; join_text: string;
   } & Record<`show_${string}`, boolean>;
   contact: { email: string; phone: string; location: string; map_url: string; rehearsal_place: string; rehearsal_map_url: string; tiktok: string; whatsapp: string; facebook: string; youtube: string; x: string; instagram: string; linkedin: string; more_social: { title: string; url: string }[]; office_name: string; office_hours: string; office_text: string; rehearsal_times: string; reply_text: string; map_embed: string; image: Media | null };

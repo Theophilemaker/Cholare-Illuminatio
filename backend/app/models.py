@@ -217,6 +217,10 @@ class MediaAsset(Base, Stamped):
     title: Mapped[str] = mapped_column(String(160), default="", server_default="")
     alt_text: Mapped[str] = mapped_column(String(300), default="", server_default="")
     caption: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    taken_on: Mapped[date | None] = mapped_column(Date)
+    place: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    credit: Mapped[str] = mapped_column(String(120), default="", server_default="")  # who took the picture
     category: Mapped[str] = mapped_column(String(30), default="general", server_default="general")
     in_gallery: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     is_public: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
