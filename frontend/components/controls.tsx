@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Globe, Palette } from 'lucide-react';
 import { LANGS } from '@/lib/i18n';
-import { THEMES } from '@/lib/themes';
+import { SIZES, THEMES } from '@/lib/themes';
 import { useSite, useTx } from './ui';
 
 const save = (k: string, v: string) => { document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`; };
@@ -31,4 +31,14 @@ export function ThemeSelect() {
         {THEMES.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}
       </select></label>
   );
+}
+
+/** Smaller and larger text for the whole of CIMS. The choice stays in this browser. */
+export function TextSize({ dark = true }: { dark?: boolean }) {
+  const tx = useTx(); const [size, setSize] = useState(100); const [said, setSaid] = useState('');
+  useEffect(() => setSize(Number(document.documentElement.dataset.text) || 100), []);
+  const go = (step: number) => { const i = Math.min(SIZES.length - 1, Math.max(0, SIZES.indexOf(size as (typeof SIZES)[number]) + step)); const s = step ? SIZES[i] : 100; const h = document.documentElement;
+    h.style.fontSize = `${s}%`; h.dataset.text = String(s); h.dataset.size = s > 100 ? 'big' : 'normal'; save('cims_text', String(s)); setSize(s); setSaid(tx('Text size {0}%', s)); };
+  const b = `grid h-9 min-w-9 place-items-center rounded px-1.5 font-semibold disabled:opacity-50 ${dark ? 'text-white hover:bg-white/15' : 'text-ink hover:bg-tint'}`;
+  return <span role="group" aria-label={tx('Text size')} className="flex items-center"><button type="button" className={`${b} text-xs`} disabled={size === SIZES[0]} onClick={() => go(-1)} aria-label={tx('Smaller text')} title={tx('Smaller text')}>A−</button><button type="button" className={`${b} text-sm`} onClick={() => go(0)} aria-label={tx('Normal text size')} title={tx('Normal text size')}>A</button><button type="button" className={`${b} text-lg`} disabled={size === SIZES[SIZES.length - 1]} onClick={() => go(1)} aria-label={tx('Larger text')} title={tx('Larger text')}>A+</button><span aria-live="polite" className="sr-only">{said}</span></span>;
 }

@@ -1557,5 +1557,185 @@ INSERT INTO certificate_templates (name, kind, language, title, body) VALUES ('C
 
 UPDATE alembic_version SET version_num='0006' WHERE alembic_version.version_num = '0005';
 
+-- Running upgrade 0006 -> 0007
+
+CREATE TABLE ai_answers (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    assistant VARCHAR(40) NOT NULL, 
+    question TEXT NOT NULL, 
+    answer TEXT NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_ai_answers PRIMARY KEY (id), 
+    CONSTRAINT fk_ai_answers_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_ai_answers_user_id ON ai_answers (user_id);
+
+CREATE TABLE automation_runs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    code VARCHAR(40) NOT NULL, 
+    key VARCHAR(120) NOT NULL, 
+    trigger VARCHAR(10) NOT NULL, 
+    status VARCHAR(10) NOT NULL, 
+    attempts INTEGER DEFAULT '1' NOT NULL, 
+    detail JSONB DEFAULT '{}' NOT NULL, 
+    draft_title VARCHAR(160) DEFAULT '' NOT NULL, 
+    draft TEXT DEFAULT '' NOT NULL, 
+    error VARCHAR(200) DEFAULT '' NOT NULL, 
+    decided_by UUID, 
+    started_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    finished_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_automation_runs PRIMARY KEY (id), 
+    CONSTRAINT ck_automation_runs_status CHECK (status in ('running','ok','failed','waiting','rejected')), 
+    CONSTRAINT fk_automation_runs_decided_by FOREIGN KEY(decided_by) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_automation_runs_key UNIQUE (key)
+);
+
+CREATE INDEX ix_automation_runs_code ON automation_runs (code);
+
+CREATE INDEX ix_automation_runs_started_at ON automation_runs (started_at);
+
+CREATE INDEX ix_automation_runs_status ON automation_runs (status);
+
+CREATE TABLE automations (
+    code VARCHAR(40) NOT NULL, 
+    is_enabled BOOLEAN DEFAULT true NOT NULL, 
+    params JSONB DEFAULT '{}' NOT NULL, 
+    updated_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_automations PRIMARY KEY (code), 
+    CONSTRAINT fk_automations_updated_by FOREIGN KEY(updated_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+ALTER TABLE users ADD COLUMN muted JSONB DEFAULT '[]' NOT NULL;
+
+insert into user_roles (user_id, role_code)
+                  select ur.user_id, 'super_admin' from user_roles ur join users u on u.id = ur.user_id
+                  where ur.role_code = 'admin' and u.account_status = 'active' and exists (select 1 from roles where code = 'super_admin')
+                    and not exists (select 1 from user_roles x join users y on y.id = x.user_id where x.role_code = 'super_admin' and y.account_status = 'active')
+                  on conflict do nothing;
+
+update roles set is_full_access = false where code in ('admin', 'president');
+
+update roles set description = 'Owner of the system. Holds everything of the Admin and the President, for emergencies.' where code = 'super_admin';
+
+update roles set description = 'Developer of CIMS: website, design, texts, AI keys, settings and technical health.' where code = 'admin';
+
+update roles set description = 'Leads everything about the choir: members, activities, music, finance, care, documents and leaders.' where code = 'president';
+
+insert into role_permissions (role_code, permission) select role_code, 'news.manage' from role_permissions where permission = 'content.manage' on conflict do nothing;
+
+delete from role_permissions where permission = 'content.manage';
+
+insert into role_permissions (role_code, permission) select code, 'content.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'news.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'media.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'music.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'translations.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'submissions.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'members.view' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'users.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'roles.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'ai.use' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'ai.configure' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'settings.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'audit.view' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'automation.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'developer.manage' from roles where code = 'admin' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'news.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'media.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'events.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'attendance.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'music.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'music.teach' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'translations.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'members.view' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'members.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'families.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'users.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'roles.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'committees.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'tasks.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'meetings.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'finance.view' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'finance.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'finance.approve' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'submissions.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'history.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'certificates.issue' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'handover.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'reports.annual' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'documents.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'documents.approve' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'recognition.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'polls.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'inventory.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'care.feedback' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'care.welfare' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'care.safeguarding' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'alumni.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'birthdays.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'ai.use' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'reports.view' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'settings.manage' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'audit.view' from roles where code = 'president' on conflict do nothing;
+
+insert into role_permissions (role_code, permission) select code, 'automation.manage' from roles where code = 'president' on conflict do nothing;
+
+UPDATE alembic_version SET version_num='0007' WHERE alembic_version.version_num = '0006';
+
 COMMIT;
 

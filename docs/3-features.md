@@ -14,7 +14,8 @@
 | Picture library, gallery, undo of changes and deletions | 1 | Tested | S3 storage online (tested with a simulator) |
 | Registration, email confirmation, approval, member numbers | 1 | Tested | SMTP for real emails |
 | Google and Microsoft sign-in | 1 | Implemented; rules tested with simulated answers | Client IDs and secrets |
-| Roles; equal control for Admin and President | 1 | Tested | |
+| Roles; the Admin runs the website and the technical side, the President leads the choir | 6 | Tested | |
+| Text size buttons on every page, 90% to 150% | 6 | Tested | |
 | Staff accounts, temporary passwords, two-step sign-in, sessions | 1 | Tested | |
 | Contact form, inbox, newsletter sign-up | 1 | Tested | Newsletter sending is planned |
 | Installable app, offline page | 1 | Tested in Chromium | Check on an iPhone and an Android phone |
@@ -48,12 +49,15 @@
 | Certificates in four languages, for one or many people, printable, public check, withdrawal | 5 | Tested | Names of the people who sign |
 | Leadership handover; open work moves to the new leader | 5 | Tested | |
 | Annual, activity and committee reports for printing | 5 | Tested | Texts written by leaders |
-| AI services in the dashboard, website assistant, 10 assistants, limits | 6 | Implemented; tested with simulated answers | API key |
+| AI services in the dashboard, website assistant, 19 assistants, limits, own saved answers | 6 | Implemented; tested with simulated answers | API key |
+| Automation Centre: 20 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
+| Developer page: health, own style, API list | 6 | Tested | |
+| Each person chooses which notices to receive | 6 | Tested | |
 
 ## Planned, not in this version
 
-- **Phase 6:** remaining AI assistants (documents, reports, feedback analysis, history)
-- **Phase 7:** Automation Centre with editable workflows
+- **Phase 6:** AI answers from the content of documents
+- **Phase 7:** new workflows built by leaders themselves
 - **Phase 8:** YouTube upload from CIMS, private videos, travel planning, livestream
 
 Private videos are not available. An unlisted YouTube link is not private.

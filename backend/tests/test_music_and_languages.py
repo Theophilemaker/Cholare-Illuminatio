@@ -99,11 +99,12 @@ def test_translations_reach_the_website_and_expire_when_english_changes():
     faq = c.get("/api/site/faqs").json()[0]
     s.put("/api/admin/translations/sw", json={"kind": "content", "source": faq["question"], "target": "Nani anaweza kujiunga?"})
     assert c.get("/api/site/faqs?lang=sw").json()[0]["question"] == "Nani anaweza kujiunga?"
-    h = s.get("/api/admin/settings/home").json()
-    s.put("/api/admin/settings/home", json={**h, "mission": "A new mission"})
+    a = staff("admin")  # the design belongs to the Admin
+    h = a.get("/api/admin/settings/home").json()
+    a.put("/api/admin/settings/home", json={**h, "mission": "A new mission"})
     assert c.get("/api/site?lang=rw").json()["home"]["mission"] == "A new mission"
     assert next(t for t in s.get("/api/admin/translations/rw").json() if t["source"] == "A new mission")["target"] == ""
-    s.put("/api/admin/settings/home", json=h)
+    a.put("/api/admin/settings/home", json=h)
     # drafts never leak: only texts that are part of a public answer are translated
     s.put("/api/admin/translations/fr", json={"kind": "interface", "source": "Save", "target": "Sauvegarder"})
     assert c.get("/api/site/interface/fr").json() == {"Save": "Sauvegarder"} and c.get("/api/site/interface/rw").json() == {}

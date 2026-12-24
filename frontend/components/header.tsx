@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Mail, MapPin, Menu, Phone, Search, UserRound, Users, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { NAV, type NavItem } from '@/lib/nav';
-import { LangSelect, ThemeSelect } from './controls';
+import { LangSelect, TextSize, ThemeSelect } from './controls';
 import { Logo, useSite, useT, useTx } from './ui';
 
 const isIn = (item: NavItem, path: string) => item.href === path || (item.href !== '/' && path.startsWith('/' + item.href.split('/')[1])) && !(item.key === 'media' && path.startsWith('/activities'));
@@ -33,10 +33,10 @@ function Drop({ item, active }: { item: NavItem; active: boolean }) {
     <li ref={box} className="relative" onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)} onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
       onBlur={(e) => !box.current?.contains(e.relatedTarget as Node) && setOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus(); } }}>
       <button type="button" aria-expanded={open} onClick={(e) => setOpen(e.detail ? true : !open)}
-        className={`flex h-11 items-center gap-1 whitespace-nowrap px-2 text-[14.5px] font-semibold ${alumni ? 'rounded-lg bg-navy text-gold dark:border' : `border-b-[3px] ${active ? 'border-gold' : 'border-transparent'} text-heading`}`}>
+        className={`flex h-11 items-center gap-1 whitespace-nowrap px-2 text-[.90625rem] font-semibold ${alumni ? 'rounded-lg bg-navy text-gold dark:border' : `border-b-[3px] ${active ? 'border-gold' : 'border-transparent'} text-heading`}`}>
         {t(item.key)}<ChevronDown size={14} aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`} /></button>
       {open && <ul className={`absolute top-full z-50 min-w-64 rounded-xl border border-white/25 bg-navy p-2 text-white shadow-[0_12px_32px_rgb(3_10_26/.35)] ${alumni ? 'right-0' : 'left-0'}`}>
-        {item.children!.map((c) => <li key={c.key}><Link href={c.href} aria-current={path === c.href ? 'page' : undefined} className="block rounded-lg px-3.5 py-2.5 text-[15px] hover:bg-white/12 aria-[current]:text-gold">{t(c.key)}</Link></li>)}
+        {item.children!.map((c) => <li key={c.key}><Link href={c.href} aria-current={path === c.href ? 'page' : undefined} className="block rounded-lg px-3.5 py-2.5 text-[.9375rem] hover:bg-white/12 aria-[current]:text-gold">{t(c.key)}</Link></li>)}
       </ul>}
     </li>
   );
@@ -51,12 +51,12 @@ function Drawer({ open, onClose, signedIn }: { open: boolean; onClose: () => voi
   return (
     <dialog ref={ref} aria-label={t('menu')} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} className="m-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-navy p-0 text-white">
       <div className="flex min-h-full flex-col gap-4 p-5">
-        <div className="flex items-center justify-between"><LangSelect /><ThemeSelect /><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-white/12"><X /></button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><LangSelect /><ThemeSelect /><TextSize /><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-white/12"><X /></button></div>
         <SearchBox />
         <nav aria-label={t('menu')}><ul>
           {NAV.map((n) => <li key={n.key} className="border-b border-white/15">{n.children ? (
             <details open={isIn(n, path)}><summary className="flex min-h-12 items-center justify-between font-semibold">{t(n.key)}<ChevronDown size={18} aria-hidden /></summary>
-              <ul className="pb-3 pl-3">{n.children.map((c) => <li key={c.key}><Link href={c.href} onClick={onClose} className={`block py-2.5 text-[15px] ${path === c.href ? 'text-gold' : ''}`}>{t(c.key)}</Link></li>)}</ul></details>
+              <ul className="pb-3 pl-3">{n.children.map((c) => <li key={c.key}><Link href={c.href} onClick={onClose} className={`block py-2.5 text-[.9375rem] ${path === c.href ? 'text-gold' : ''}`}>{t(c.key)}</Link></li>)}</ul></details>
           ) : <Link href={n.href} onClick={onClose} className={`flex min-h-12 items-center font-semibold ${path === n.href ? 'text-gold' : ''}`}>{t(n.key)}</Link>}</li>)}
         </ul></nav>
         <Link href="/register" onClick={onClose} className="btn-gold"><Users size={19} aria-hidden />{t('join')}</Link>
@@ -79,22 +79,22 @@ export function Header() { const tx = useTx();
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:bg-gold focus:px-4 focus:py-2 focus:text-navy">{tx('Skip to content')}</a>
       <div className="hidden bg-navy text-white xl:block">
-        <div className="wrap flex h-12 items-center gap-5 whitespace-nowrap text-sm">
+        <div className="wrap flex min-h-12 items-center gap-5 whitespace-nowrap text-sm">
           {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-2 hover:underline"><Mail size={17} className="text-gold" aria-hidden />{c.email}</a>}
-          {c.phone && <a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`} className="flex items-center gap-2 hover:underline"><Phone size={17} className="text-gold" aria-hidden />{c.phone}</a>}
-          {c.location && <span className="hidden items-center gap-2 min-[1400px]:flex"><MapPin size={17} className="text-gold" aria-hidden />{c.location}</span>}
-          <div className="ml-auto flex items-center gap-5"><LangSelect /><ThemeSelect /><SearchBox className="w-44 min-[1400px]:w-52" />
+          {c.phone && <a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`} className="flex items-center gap-2 hover:underline big:hidden"><Phone size={17} className="text-gold" aria-hidden />{c.phone}</a>}
+          {c.location && <span className="hidden items-center gap-2 min-[1480px]:flex big:hidden"><MapPin size={17} className="text-gold" aria-hidden />{c.location}</span>}
+          <div className="ml-auto flex items-center gap-5"><LangSelect /><ThemeSelect /><TextSize /><SearchBox className="w-40 big:hidden min-[1400px]:w-48" />
             <Link href={signedIn ? '/dashboard' : '/login'} className="btn-gold btn-sm"><UserRound size={17} aria-hidden />{t(signedIn ? 'dashboard' : 'login')}</Link></div>
         </div>
       </div>
       <header className="sticky top-0 z-40 border-b border-line bg-card">
-        <div className="mx-auto flex h-[88px] w-full max-w-[1640px] items-center justify-between gap-3 px-4 sm:px-6">
-          <Link href="/" aria-label={`${site.identity.name}, ${t('home')}`} className="shrink-0"><Logo /></Link>
-          <nav aria-label={t('menu')} className={`hidden ${long ? 'min-[1640px]:block' : 'xl:block'}`}><ul className="flex items-center">
-            {NAV.map((n) => n.children ? <Drop key={n.key} item={n} active={isIn(n, path)} /> : <li key={n.key}><Link href={n.href} aria-current={path === n.href ? 'page' : undefined} className="flex h-11 items-center whitespace-nowrap border-b-[3px] border-transparent px-2 text-[14.5px] font-semibold text-heading aria-[current]:border-gold">{t(n.key)}</Link></li>)}
+        <div className="mx-auto flex min-h-[88px] w-full max-w-[1640px] items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" aria-label={`${site.identity.name}, ${t('home')}`} className="top-logo shrink-0"><Logo /></Link>
+          <nav aria-label={t('menu')} className={`hidden big:hidden! ${long ? 'min-[1640px]:block' : 'xl:block'}`}><ul className="flex items-center">
+            {NAV.map((n) => n.children ? <Drop key={n.key} item={n} active={isIn(n, path)} /> : <li key={n.key}><Link href={n.href} aria-current={path === n.href ? 'page' : undefined} className="flex h-11 items-center whitespace-nowrap border-b-[3px] border-transparent px-2 text-[.90625rem] font-semibold text-heading aria-[current]:border-gold">{t(n.key)}</Link></li>)}
           </ul></nav>
-          <Link href="/register" className={`btn-gold hidden whitespace-nowrap px-4 text-[15px] ${long ? 'min-[1840px]:inline-flex' : 'min-[1420px]:inline-flex'}`}><Users size={19} aria-hidden />{t('join')}</Link>
-          <button type="button" onClick={() => setMenu(true)} aria-label={t('menu')} aria-haspopup="dialog" className={`grid size-12 place-items-center rounded-full text-heading hover:bg-tint ${long ? 'min-[1640px]:hidden' : 'xl:hidden'}`}><Menu size={28} /></button>
+          <Link href="/register" className={`btn-gold hidden big:ml-auto whitespace-nowrap px-4 text-[.9375rem] ${long ? 'min-[1840px]:inline-flex' : 'min-[1420px]:inline-flex'}`}><Users size={19} aria-hidden />{t('join')}</Link>
+          <button type="button" onClick={() => setMenu(true)} aria-label={t('menu')} aria-haspopup="dialog" className={`grid size-12 place-items-center rounded-full text-heading hover:bg-tint big:grid! ${long ? 'min-[1640px]:hidden' : 'xl:hidden'}`}><Menu size={28} /></button>
         </div>
       </header>
       <Drawer open={menu} onClose={() => setMenu(false)} signedIn={signedIn} />

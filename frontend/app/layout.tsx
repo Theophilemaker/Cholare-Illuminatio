@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import type { CSSProperties, ReactNode } from 'react';
 import { PwaBoot } from '@/components/pwa';
 import { SiteProvider } from '@/components/ui';
-import { asTheme } from '@/lib/themes';
+import { asSize, asTheme } from '@/lib/themes';
 import { getLang, getSite, getWords } from '@/lib/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,8 +22,9 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function Root({ children }: { children: ReactNode }) {
   const [site, jar] = [await getSite(), await cookies()];
   const [lang, words] = [await getLang(), await getWords()];
+  const size = asSize(jar.get('cims_text')?.value);
   return (
-    <html lang={lang} data-theme={asTheme(jar.get('cims_theme')?.value, site.identity.default_theme)} style={{ '--navy': site.identity.navy, '--gold': site.identity.gold } as CSSProperties} suppressHydrationWarning>
+    <html lang={lang} data-text={size} data-size={size > 100 ? 'big' : 'normal'} data-theme={asTheme(jar.get('cims_theme')?.value, site.identity.default_theme)} style={{ '--navy': site.identity.navy, '--gold': site.identity.gold, fontSize: `${size}%` } as CSSProperties} suppressHydrationWarning>
       <body><SiteProvider site={site} lang={lang} words={words}><PwaBoot />{children}</SiteProvider></body>
     </html>
   );

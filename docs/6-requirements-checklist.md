@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 5.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 6.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -16,10 +16,10 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 7 Footer | Done | |
 | 8 Installable app | Done | Offline page only; data needs internet |
 | 9 Registration, sign-in, profile, approval | Done | Google and Microsoft need your client IDs |
-| 10 Roles and permissions | Done | Admin, President and Super Admin are equal, as you asked |
+| 10 Roles and permissions | Done | Admin = website and technical side, President = the choir, Super Admin = both. Every role can be changed |
 | 11 Member dashboard | Done | Achievements, music progress, tasks, polls, birthdays |
 | 12 Choir families | Partly | Leader, members, attendance, practice materials and family activities work. Missing: family announcements, family development report |
-| 13 Attendance | Partly | Missing: trend analysis, reminder for leaders who did not record |
+| 13 Attendance | Done | Reminder for missing records, numbers by month and family, AI analysis without names |
 | 14 Rehearsals | Done | Schedule, plan, songs, families, evaluation, reminders |
 | 15 Events | Partly | The event report can be printed. Missing: preparation checklist inside the event. Tasks can be used today |
 | 16 Music learning centre | Partly | Library, lessons, SATB areas, planner, quizzes, goals, reports work. Missing: automatic recommendations. There is no voice or pitch analysis |
@@ -40,11 +40,11 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 31 Configurable forms | Planned | The fixed forms (registration, events, alumni, contact) work |
 | 32 Search and reports | Partly | Website search and filters work. Missing: one search for the whole dashboard, report builder, arranging the dashboard |
 | 33 AI services | Done | Keys, models, fallback, limits, usage count |
-| 34 AI assistants | Partly | 11 of 20 work: general website assistant, minutes, rehearsal, tutor, quiz, announcement, translation, summary, practice coach, event planning, email. Missing: reports, songs, knowledge, feedback, leadership, membership, alumni, attendance, history |
-| 35 Automation Centre | Partly | The daily job greets birthdays and sends reminders for tomorrow, tasks and practice, without repeats. Missing: the screen with editable workflows, approvals and history |
-| 36 Notifications and email | Partly | In-app notices, read status and the most important emails work. Missing: personal choice for each type, emails for each new activity |
+| 34 AI assistants | Done | All 20: one on the website and 19 in the dashboard. They read counts and published texts, never names or money. Quality depends on the AI service that you choose |
+| 35 Automation Centre | Partly | 20 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Missing: building new workflows on the screen, automatic summaries of documents. Runs once a day |
+| 36 Notifications and email | Partly | In-app notices, read status, personal choice of topics, the most important emails, email to registered guests. Missing: emails for each new activity, editable email texts |
 | 37 Four languages | Done | Needs review by fluent speakers. A new text written by a leader stays in English until somebody translates it under **Languages** |
-| 38 Security and privacy | Partly | Closed private requests are deleted after a time you choose. Missing: deletion rules for other records, member's own data export |
+| 38 Security and privacy | Partly | Deletion rules for private requests, sign-ins and AI answers. Missing: member’s own data export |
 | 41 Testing | Done | Automatic server tests and browser walkthroughs for what is built |
 
 ## Extra points of the SRS
@@ -68,5 +68,4 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 
 ## Order of the next versions
 
-1. Remaining AI assistants, Automation Centre (phases 6 and 7)
-2. YouTube upload, private videos, travel, advanced reports (phase 8)
+1. YouTube upload, private videos, travel, advanced reports (phase 8)

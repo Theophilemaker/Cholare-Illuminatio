@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useMemo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { CircleAlert, CircleCheck, Eye, EyeOff, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, Eye, EyeOff, X, type LucideIcon } from 'lucide-react';
 import type { Media, Site } from '@/lib/types';
 import { setDateLang } from '@/lib/format';
 import { makeTx, translate, type Lang, type Tx, type Words } from '@/lib/i18n';
@@ -57,6 +57,9 @@ export function Field({ label, error, hint, required, children }: { label: strin
   );
 }
 
+/** A picture inside the field, as on the approved sign-in design. */
+export const WithIcon = ({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) => <div className="relative [&_.input]:pl-11"><I size={19} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-heading" />{children}</div>;
+
 export function PasswordInput(p: React.InputHTMLAttributes<HTMLInputElement>) { const tx = useTx();
   const [show, setShow] = useState(false);
   return (
@@ -67,11 +70,11 @@ export function PasswordInput(p: React.InputHTMLAttributes<HTMLInputElement>) { 
   );
 }
 
-export function Check({ label, checked, onChange, error, required }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; error?: string; required?: boolean }) {
+export function Check({ label, checked, onChange, error, required, disabled }: { disabled?: boolean; label: ReactNode; checked: boolean; onChange: (v: boolean) => void; error?: string; required?: boolean }) {
   const tx = useTx();
   return (
     <div>
-      <label className="flex min-h-9 items-start gap-3 py-1.5"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--navy)]" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={!!error} required={required} /><span className="text-[15px]">{typeof label === 'string' ? tx(label) : label}</span></label>
+      <label className={`flex min-h-9 items-start gap-3 py-1.5 ${disabled ? 'opacity-60' : ''}`}><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--navy)]" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={!!error} required={required} disabled={disabled} /><span className="text-[.9375rem]">{typeof label === 'string' ? tx(label) : label}</span></label>
       {error && <p className="text-sm font-medium text-bad">{tx(error)}</p>}
     </div>
   );
@@ -81,7 +84,7 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'good' | '
   const tx = useTx();
   const c = { info: 'border-line text-ink', good: 'border-good text-good', bad: 'border-bad text-bad', warn: 'border-warn text-warn' }[kind];
   const I = kind === 'good' ? CircleCheck : CircleAlert;
-  return <div role={kind === 'bad' ? 'alert' : 'status'} className={`flex items-start gap-2.5 rounded-lg border bg-card px-4 py-3 text-[15px] font-medium ${c}`}><I size={19} className="mt-0.5 shrink-0" aria-hidden /><div>{typeof children === 'string' ? tx(children) : children}</div></div>;
+  return <div role={kind === 'bad' ? 'alert' : 'status'} className={`flex items-start gap-2.5 rounded-lg border bg-card px-4 py-3 text-[.9375rem] font-medium ${c}`}><I size={19} className="mt-0.5 shrink-0" aria-hidden /><div>{typeof children === 'string' ? tx(children) : children}</div></div>;
 }
 
 export function Badge({ kind = 'info', children }: { kind?: 'info' | 'good' | 'bad' | 'warn'; children: ReactNode }) {
@@ -98,7 +101,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <dialog ref={ref} aria-labelledby={id} onClose={onClose} onCancel={onClose} className={`max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-line bg-card p-0 text-ink ${wide ? 'max-w-3xl' : 'max-w-lg'}`}>
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-card px-5 py-3.5"><h2 id={id} className="text-xl">{tx(title)}</h2><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-tint"><X size={20} /></button></div>
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-line bg-card px-5 py-3.5"><h2 id={id} className="text-xl">{tx(title)}</h2><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-tint"><X size={20} /></button></div>
       <div className="p-5">{children}</div>
     </dialog>
   );

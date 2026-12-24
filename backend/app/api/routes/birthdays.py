@@ -2,10 +2,10 @@
 import calendar
 import hmac
 import random
-from datetime import date, timedelta
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -14,15 +14,12 @@ from ...core.config import get_settings
 from ...core.db import get_db
 from ...core.deps import audit, current_user, is_member, jsonable, member, now, permissions_of, require
 from ...models import User
+from ...services import automation
 from ...services.emailer import send
 from ...services.localize import in_language
 from ...services.notify import active_members, notify
 from ...services.site import get_group, local_now
 from ...services.texts import say
-
-from .care import forget_old
-from .inventory import due_loans
-from .polls import not_answered
 
 router = APIRouter(tags=["Birthdays"])
 
@@ -85,73 +82,15 @@ def run_birthdays(db: Session) -> dict:
     return {"celebrated": done, "emails_accepted": emailed, "choir_notices": announced}
 
 
-def once(db: Session, key: str) -> bool:
-    """True only the first time a key is seen, so a repeated run never sends the same reminder twice."""
-    return bool(db.execute(insert(m.RateLimit).values(key=key, window_start=now(), count=1).on_conflict_do_nothing().returning(m.RateLimit.key)).scalar())
-
-
-def remind_tasks(db: Session) -> int:
-    today, sent = local_now(db).date(), 0
-    for t in db.scalars(select(m.Task).where(m.Task.status.in_(["pending", "in_progress"]), m.Task.due_on.in_([today + timedelta(days=1), today - timedelta(days=1)]))):
-        late = t.due_on < today
-        if once(db, f"job:task:{t.id}:{t.due_on}:{late}"):
-            people = [db.get(User, a.user_id) for a in t.assignees]
-            if late and t.created_by and t.created_by not in {p.id for p in people}:
-                people.append(db.get(User, t.created_by))
-            sent += notify(db, people, f"{'Overdue' if late else 'Due tomorrow'}: {t.title}", "", "/dashboard/tasks")
-            db.commit()
-    return sent
-
-
-def remind_practice(db: Session) -> int:
-    today, sent = local_now(db).date(), 0
-    people = {u.id: u for u in active_members(db)}
-    for s in db.scalars(select(m.PracticeSlot).where(m.PracticeSlot.weekday == today.weekday())):
-        if s.user_id in people and once(db, f"job:practice:{s.id}:{today}"):
-            sent += notify(db, [people[s.user_id]], "Practice today", f"{s.minutes} min. {s.focus}".strip(), "/dashboard/music")
-            db.commit()
-    return sent
-
-
-def remind_loans_and_polls(db: Session) -> int:
-    today, sent = local_now(db).date(), 0
-    for x, item, who in due_loans(db, today):
-        late = x.due_on < today
-        if once(db, f"job:loan:{x.id}:{x.due_on}:{late}"):
-            sent += notify(db, [who], f"{'Overdue' if late else 'Bring back tomorrow'}: {item}", "", "/dashboard/inventory")
-            db.commit()
-    for p, people in not_answered(db, now(), now() + timedelta(hours=36)):
-        if once(db, f"job:poll:{p.id}"):
-            sent += notify(db, people, f"Poll closes soon: {p.title}", "", "/dashboard/polls")
-            db.commit()
-    return sent
-
-
 def run_daily(db: Session, trigger: str) -> dict:
-    status, detail = "ok", {}
-    try:
-        detail["birthdays"] = run_birthdays(db)
-        # Reminders for activities that start in the next 24 to 30 hours window of this daily run
-        tz, sent = local_now(db).tzinfo, 0
-        tomorrow = local_now(db).date() + timedelta(days=1)
-        for e in db.scalars(select(m.Event).where(m.Event.status == "published", m.Event.starts_at > now(), m.Event.starts_at < now() + timedelta(days=2))):
-            local = e.starts_at.astimezone(tz)
-            if local.date() != tomorrow:
-                continue
-            key = f"job:reminder:{e.id}:{tomorrow}"
-            if once(db, key):
-                sent += notify(db, active_members(db, e.family_id), f"Tomorrow: {e.title}", f"{local:%H:%M}. {e.venue}", "/dashboard/events")
-                db.commit()
-        detail["reminders"] = sent
-        detail["task_reminders"] = remind_tasks(db)
-        detail["practice_reminders"] = remind_practice(db)
-        detail["loan_and_poll_reminders"] = remind_loans_and_polls(db)
-        detail["old_requests_deleted"] = forget_old(db)
-        for t, col, keep in ((m.LoginSession, m.LoginSession.expires_at, 0), (m.OneTimeToken, m.OneTimeToken.expires_at, 7), (m.RateLimit, m.RateLimit.window_start, 7)):
-            db.execute(delete(t).where(col < now() - timedelta(days=keep)))
-    except Exception as e:  # the failure is recorded so that a leader can see it and run the job again
-        db.rollback()
-        status, detail["error"] = "failed", type(e).__name__
+    """The one call of the day. Each automation is recorded on its own, and this line is the summary."""
+    d = automation.run_all(db, trigger)
+    status = "failed" if any("error" in r for r in d.values()) else "ok"
+    notices = lambda code: d[code].get("notices", 0)
+    detail = {"birthdays": d["birthdays"], "reminders": notices("reminders"), "task_reminders": notices("task_reminders"), "practice_reminders": notices("practice_reminders"),
+              "loan_and_poll_reminders": notices("loan_and_poll_reminders"), "old_requests_deleted": d["cleanup"].get("private_requests_deleted", 0)}
+    if status == "failed":
+        detail["failed"] = [c for c, r in d.items() if "error" in r]
     db.add(m.JobRun(job="daily", trigger=trigger, status=status, detail=detail))
     db.commit()
     return {"status": status, **detail}

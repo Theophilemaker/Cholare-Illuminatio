@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 from ... import models as m
 from ... import schemas as sc
 from ...core.db import get_db
-from ...core.deps import audit, current_user, jsonable, permissions_of
+from ...core.deps import audit, current_user, jsonable, now, permissions_of
 from ...models import User
+from ...services import automation
 from ...services.notify import active_members, alumni_users, notify
 from ...services.site import local_now, media_by_id
 
@@ -32,9 +33,9 @@ class Resource:
 RESOURCES: dict[str, Resource] = {
     "slides": Resource(m.HeroSlide, sc.HeroSlideIn, "content.manage", "title", [m.HeroSlide.position], [m.HeroSlide.title]),
     "pages": Resource(m.Page, sc.PageIn, "content.manage", "title", [m.Page.slug], [m.Page.title, m.Page.slug]),
-    "news": Resource(m.NewsPost, sc.NewsIn, "content.manage", "title", [m.NewsPost.created_at.desc()], [m.NewsPost.title]),
-    "faqs": Resource(m.Faq, sc.FaqIn, "content.manage", "question", [m.Faq.position], [m.Faq.question]),
-    "leaders": Resource(m.Leader, sc.LeaderIn, "content.manage", "name", [m.Leader.position], [m.Leader.name]),
+    "news": Resource(m.NewsPost, sc.NewsIn, "news.manage", "title", [m.NewsPost.created_at.desc()], [m.NewsPost.title]),
+    "faqs": Resource(m.Faq, sc.FaqIn, "news.manage", "question", [m.Faq.position], [m.Faq.question]),
+    "leaders": Resource(m.Leader, sc.LeaderIn, "news.manage", "name", [m.Leader.position], [m.Leader.name]),
     "history": Resource(m.HistoryEntry, sc.HistoryIn, "history.manage", "title", [m.HistoryEntry.happened_on.desc()], [m.HistoryEntry.title, m.HistoryEntry.body]),
     "certificate_templates": Resource(m.CertificateTemplate, sc.CertificateTemplateIn, "certificates.issue", "name", [m.CertificateTemplate.name], [m.CertificateTemplate.name]),
     "songs": Resource(m.Song, sc.SongIn, "music.manage", "title", [m.Song.title], [m.Song.title, m.Song.composer]),
@@ -85,6 +86,12 @@ def tell_members(db: Session, name: str, obj, old: dict | None) -> None:
     """Members hear about activities and announcements when they are first published or cancelled."""
     if name == "events":
         was = old["status"] if old else None
+        moved = old and was == "published" == obj.status and (jsonable(obj)["starts_at"], obj.venue) != (old["starts_at"], old["venue"])
+        if moved and obj.starts_at > now() and automation.enabled(db, "event_changes"):
+            when = obj.starts_at.astimezone(local_now(db).tzinfo).strftime("%A %d %B, %H:%M")
+            n = notify(db, active_members(db, obj.family_id), f"Changed: {obj.title}", f"{when}. {obj.venue}", "/dashboard/events")
+            automation.log_event(db, "event_changes", {"title": obj.title, "notices": n})
+            return
         if obj.status == was or obj.status not in ("published", "cancelled") or (obj.status == "cancelled" and was != "published"):
             return
         when = obj.starts_at.astimezone(local_now(db).tzinfo).strftime("%A %d %B, %H:%M")

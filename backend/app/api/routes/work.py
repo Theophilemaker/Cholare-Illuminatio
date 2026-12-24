@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ... import models as m
 from ...core.db import get_db
-from ...core.deps import audit, is_full_access, is_member, jsonable, member, now, permissions_of, require
+from ...core.deps import audit, is_head, is_member, jsonable, member, now, permissions_of, require
 from ...models import User
 from ...services.notify import active_members, notify
 from ...services.site import local_now
@@ -284,7 +284,7 @@ def meeting_out(db: Session, x: m.Meeting, user: User, n: dict, full: bool = Fal
     d = {**jsonable(x, hide=() if full else ("agenda", "minutes")), "committee": x.committee_id and db.get(m.Committee, x.committee_id).name, "can_manage": run,
          "people": sorted([{"id": p.user_id, "name": n[p.user_id], "presence": p.presence} for p in x.people], key=lambda p: p["name"]),
          "minutes_author": n.get(x.minutes_by), "approver": n.get(x.approved_by),
-         "can_approve": run and "meetings.manage" in permissions_of(user) and x.minutes_status == "submitted" and x.minutes_by != user.id, "can_reopen": is_full_access(user)}
+         "can_approve": run and "meetings.manage" in permissions_of(user) and x.minutes_status == "submitted" and x.minutes_by != user.id, "can_reopen": is_head(user)}
     if full:
         if not run and x.minutes_status != "approved":
             d["minutes"] = ""  # drafts stay with the organisers
@@ -393,7 +393,7 @@ def decide_minutes(mid: UUID, body: ApproveIn, request: Request, actor: User = D
     x = get_meeting(db, mid, actor, True)
     db.refresh(x, with_for_update={"of": m.Meeting})
     if body.decision == "reopen":
-        if not is_full_access(actor) or x.minutes_status != "approved":
+        if not is_head(actor) or x.minutes_status != "approved":
             raise HTTPException(403, "Only an Admin, President or Super Admin can reopen approved minutes.")
         if not body.note:
             raise HTTPException(422, {"field": "note", "message": "Write a short reason."})

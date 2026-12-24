@@ -75,7 +75,7 @@ def test_recognition_belongs_to_the_member():
 
 
 def test_private_requests_reach_only_the_right_people():
-    b, s, v, p, ad = staff("bass"), staff("secretary"), staff("vicepresident"), staff("president"), staff("admin")
+    b, s, v, p, ad = staff("bass"), staff("secretary"), staff("vicepresident"), staff("president"), staff("superadmin")
     ask = lambda c=b, **k: c.post("/api/care", json={"kind": "suggestion", "subject": "More water", "message": "Water at rehearsals", **k})
     refs = lambda c: {x["reference"] for x in c.get("/api/care/inbox").json()}
     r1, r2, r3 = (ask(kind=k).json()["reference"] for k in ("suggestion", "welfare", "safeguarding"))

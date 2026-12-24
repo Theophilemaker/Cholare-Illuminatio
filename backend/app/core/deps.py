@@ -57,6 +57,11 @@ def is_full_access(user: User) -> bool:
     return any(ur.role.is_full_access for ur in user.roles)
 
 
+def is_head(user: User) -> bool:
+    """The President, or the Super Admin in an emergency."""
+    return is_full_access(user) or any(ur.role_code == "president" for ur in user.roles)
+
+
 def is_leader(user: User) -> bool:
     return any(ur.role.is_leadership for ur in user.roles)
 

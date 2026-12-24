@@ -1,7 +1,8 @@
 """The list of permissions and the starting roles. Roles can be edited later in the dashboard."""
 
 PERMISSIONS: dict[str, str] = {
-    "content.manage": "Edit website design, logo, banner, pages and news",
+    "content.manage": "Edit website design, logo, banner, pages and website texts",
+    "news.manage": "Write news, announcements, questions and answers, and the leadership page",
     "media.manage": "Upload, edit and delete pictures",
     "events.manage": "Create and edit rehearsals and events",
     "attendance.manage": "Record attendance for every family",
@@ -39,15 +40,22 @@ PERMISSIONS: dict[str, str] = {
     "reports.view": "See reports and export data",
     "settings.manage": "Change security and system settings",
     "audit.view": "See the activity log and undo changes",
+    "automation.manage": "Switch automations on and off, run them and approve their drafts",
+    "developer.manage": "See technical health and the API list, and change the website code style",
 }
+
+# The Admin looks after the website and the technical side. The President leads everything about the choir. Only the Super Admin has both.
+ADMIN = ["content.manage", "news.manage", "media.manage", "music.manage", "translations.manage", "submissions.manage", "members.view", "users.manage", "roles.manage",
+         "ai.use", "ai.configure", "settings.manage", "audit.view", "automation.manage", "developer.manage"]
+PRESIDENT = [p for p in PERMISSIONS if p not in ("content.manage", "ai.configure", "developer.manage")]
 
 # code, name, full access, leadership, description, permissions
 ROLES = [
-    ("super_admin", "Super Admin", True, True, "Technical owner of the system. Full control.", []),
-    ("admin", "Admin", True, True, "Full control, equal to the President.", []),
-    ("president", "President", True, True, "Full control, equal to the Admin.", []),
+    ("super_admin", "Super Admin", True, True, "Owner of the system. Holds everything of the Admin and the President, for emergencies.", []),
+    ("admin", "Admin", False, True, "Developer of CIMS: website, design, texts, AI keys, settings and technical health.", ADMIN),
+    ("president", "President", False, True, "Leads everything about the choir: members, activities, music, finance, care, documents and leaders.", PRESIDENT),
     ("vice_president", "Vice President", False, True, "Oversees members, activities and reports.",
-     ["content.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
+     ["news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
       "families.manage", "submissions.manage", "alumni.manage", "birthdays.manage", "ai.use", "reports.view",
       "committees.manage", "tasks.manage", "meetings.manage", "finance.view", "translations.manage",
       "documents.manage", "documents.approve", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "care.welfare",
@@ -56,7 +64,7 @@ ROLES = [
      ["events.manage", "attendance.manage", "music.manage", "media.manage", "members.view", "families.manage", "ai.use",
       "reports.view", "tasks.manage", "music.teach", "documents.manage", "recognition.manage", "polls.manage", "inventory.manage"]),
     ("secretary", "Secretary", False, True, "Keeps records, news and correspondence.",
-     ["content.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
+     ["news.manage", "media.manage", "events.manage", "attendance.manage", "members.view", "members.manage",
       "submissions.manage", "alumni.manage", "birthdays.manage", "ai.use", "reports.view",
       "committees.manage", "tasks.manage", "meetings.manage", "translations.manage",
       "documents.manage", "recognition.manage", "polls.manage", "inventory.manage", "care.feedback", "history.manage", "reports.annual"]),

@@ -199,7 +199,7 @@ def search(q: str, db: Session = Depends(get_db)):
 def setting_permission(group: str, user: User) -> None:
     if group not in SETTING_GROUPS:
         raise HTTPException(404, "Unknown settings group.")
-    if ("settings.manage" if group == "system" else "content.manage") not in permissions_of(user):
+    if {"system": "settings.manage", "custom": "developer.manage"}.get(group, "content.manage") not in permissions_of(user):
         raise HTTPException(403, "Your role does not allow this action.")
 
 
@@ -269,7 +269,7 @@ def serve(media_id: UUID, width: int, user: User | None = Depends(optional_user)
 
 
 @router.get("/admin/media")
-def list_media(q: str = "", category: str = "", page: int = 1, _: User = Depends(require_any("media.manage", "content.manage")), db: Session = Depends(get_db)):
+def list_media(q: str = "", category: str = "", page: int = 1, _: User = Depends(require_any("media.manage", "content.manage", "news.manage")), db: Session = Depends(get_db)):
     A = m.MediaAsset
     s = select(A).where(A.deleted_at.is_(None), A.category.not_in(PRIVATE))
     if q:
@@ -283,7 +283,7 @@ def list_media(q: str = "", category: str = "", page: int = 1, _: User = Depends
 @router.post("/admin/media", status_code=201)
 def upload(request: Request, file: UploadFile = File(), title: str = Form("", max_length=160), alt_text: str = Form("", max_length=300),
            category: str = Form("general", pattern="^(general|logo|hero|login|register|event|news|people)$"),
-           user: User = Depends(require_any("media.manage", "content.manage")), db: Session = Depends(get_db)):
+           user: User = Depends(require_any("media.manage", "content.manage", "news.manage")), db: Session = Depends(get_db)):
     rate_limit(db, f"upload:{user.id}", 120, 3600)
     a = store(db, read_upload(file), file.filename or "", user, title=title or (file.filename or "Picture").rsplit(".", 1)[0][:160], alt_text=alt_text, category=category)
     audit(db, user, "media.uploaded", "media", a.id, a.title, request=request)
@@ -326,10 +326,18 @@ def delete_media(media_id: UUID, request: Request, user: User = Depends(require(
 
 
 # ---------------------------------------------------------------- activity log and undo
+PRIVATE_LOG = {"finance.": {"finance.view"}, "care.": {"care.feedback", "care.welfare", "care.safeguarding"}}
+
+
 @router.get("/admin/audit")
-def audit_list(q: str = "", page: int = 1, _: User = Depends(require("audit.view")), db: Session = Depends(get_db)):
+def audit_list(q: str = "", page: int = 1, user: User = Depends(require("audit.view")), db: Session = Depends(get_db)):
     A = m.AuditLog
     s = select(A)
+    # Money and private requests stay hidden from people who may not open those modules.
+    mine = permissions_of(user)
+    for start, need in PRIVATE_LOG.items():
+        if not mine & need:
+            s = s.where(~A.action.startswith(start))
     if q:
         s = s.where(or_(A.action.icontains(q, autoescape=True), A.summary.icontains(q, autoescape=True), A.actor_name.icontains(q, autoescape=True)))
     rows = list(db.scalars(s.order_by(A.id.desc()).limit(51).offset((max(page, 1) - 1) * 50)))

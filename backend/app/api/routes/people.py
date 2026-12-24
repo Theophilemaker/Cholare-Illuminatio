@@ -22,7 +22,7 @@ from ...models import User
 from ...services.accounts import end_sessions, full_access_count, give_role, send_verification, user_out
 from ...services.emailer import send
 from ...services.texts import say
-from ...services.notify import active_members, is_alum, notify
+from ...services.notify import TOPICS, active_members, is_alum, notify
 from ...services.site import local_now
 from .site import read_upload, store
 
@@ -146,6 +146,9 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
     H = m.Handover
     d["handover"] = [{"office": h.office, "due_on": h.due_on, "write": h.outgoing_id == user.id and h.status == "writing"} for h in db.scalars(select(H).where(or_((H.outgoing_id == user.id) & (H.status == "writing"), (H.incoming_id == user.id) & (H.status == "ready"))))]
     d["is_alum"] = is_alum(user)
+    if "automation.manage" in perms:
+        d["drafts_waiting"] = db.scalar(select(func.count()).select_from(m.AutomationRun).where(m.AutomationRun.status == "waiting"))
+        d["automations_failed"] = db.scalar(select(func.count()).select_from(m.AutomationRun).where(m.AutomationRun.status == "failed"))
     if "alumni.manage" in perms:
         d["mentorship_waiting"] = db.scalar(select(func.count()).select_from(m.Mentorship).where(m.Mentorship.status == "requested"))
         d["opportunities_waiting"] = db.scalar(select(func.count()).select_from(m.Opportunity).where(m.Opportunity.status == "pending"))
@@ -166,7 +169,7 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
             "messages": db.scalar(select(func.count()).select_from(m.Submission).where(m.Submission.status == "new")) if "submissions.manage" in perms else None,
             "alumni": db.scalar(select(func.count()).select_from(m.AlumniProfile).where(m.AlumniProfile.status == "pending")) if "alumni.manage" in perms else None,
             "guestbook": db.scalar(select(func.count()).select_from(m.GuestbookEntry).where(m.GuestbookEntry.status == "pending")) if "submissions.manage" in perms else None}
-    if is_full_access(user):
+    if "developer.manage" in perms:
         c = get_settings()
         d["setup"] = {"Email delivery (SMTP)": c.smtp_configured, "Google sign-in": bool(c.google_client_id), "Microsoft sign-in": bool(c.microsoft_client_id),
                       "AI provider": bool(db.scalar(select(m.AIProvider.id).where(m.AIProvider.is_enabled).limit(1))),
@@ -177,8 +180,21 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
 @router.get("/notifications")
 def notifications(user: User = Depends(current_user), db: Session = Depends(get_db)):
     N = m.Notification
-    return {"unread": db.scalar(select(func.count()).select_from(N).where(N.user_id == user.id, N.read_at.is_(None))),
+    return {"muted": user.muted, "topics": list(TOPICS), "unread": db.scalar(select(func.count()).select_from(N).where(N.user_id == user.id, N.read_at.is_(None))),
             "items": [jsonable(n) for n in db.scalars(select(N).where(N.user_id == user.id).order_by(N.created_at.desc()).limit(50))]}
+
+
+class MuteIn(BaseModel):
+    muted: list[str] = Field(max_length=20)
+
+
+@router.put("/notifications/settings")
+def mute(body: MuteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not set(body.muted) <= set(TOPICS):
+        raise HTTPException(422, "Unknown topic.")
+    user.muted = sorted(set(body.muted))
+    db.commit()
+    return {"muted": user.muted}
 
 
 @router.post("/notifications/read")
@@ -190,9 +206,9 @@ def read_all(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------- members
 def guard_target(actor: User, target: User) -> None:
-    """Only full-access accounts (Super Admin, Admin, President) may touch another full-access account."""
-    if is_full_access(target) and not is_full_access(actor):
-        raise HTTPException(403, "Only an Admin, President or Super Admin can change this account.")
+    """Nobody may change the account of a person who can do more. Otherwise a new password would open doors that the role keeps closed."""
+    if actor.id != target.id and not permissions_of(target) <= permissions_of(actor):
+        raise HTTPException(403, "This person can do things in CIMS that you cannot. Ask the President or the Super Admin.")
 
 
 def find(db: Session, uid: UUID) -> User:
@@ -204,7 +220,7 @@ def find(db: Session, uid: UUID) -> User:
 
 @router.get("/admin/members")
 def members(q: str = "", status: str = "", family: UUID | None = None, role: str = "", page: int = 1,
-            _: User = Depends(require("members.view")), db: Session = Depends(get_db)):
+            actor: User = Depends(require("members.view")), db: Session = Depends(get_db)):
     s = select(User)
     if q:
         s = s.where(or_(User.full_name.icontains(q, autoescape=True), User.email.icontains(q, autoescape=True), User.membership_number.icontains(q, autoescape=True)))
@@ -218,17 +234,18 @@ def members(q: str = "", status: str = "", family: UUID | None = None, role: str
         s = s.where(User.id.in_(select(m.UserRole.user_id).where(m.UserRole.role_code == role)))
     total = db.scalar(select(func.count()).select_from(s.subquery()))
     rows = db.scalars(s.order_by(User.created_at.desc()).limit(50).offset((max(page, 1) - 1) * 50))
-    return {"total": total, "items": [{**user_out(u), "permissions": [], "created_at": u.created_at, "last_login_at": u.last_login_at} for u in rows]}
+    mine = permissions_of(actor)
+    return {"total": total, "items": [{**user_out(u), "permissions": [], "locked": u.id != actor.id and not permissions_of(u) <= mine, "created_at": u.created_at, "last_login_at": u.last_login_at} for u in rows]}
 
 
 @router.get("/admin/members/{uid}")
-def member_detail(uid: UUID, _: User = Depends(require("members.manage")), db: Session = Depends(get_db)):
+def member_detail(uid: UUID, actor: User = Depends(require("members.manage")), db: Session = Depends(get_db)):
     u = find(db, uid)
     p = jsonable(u.profile, hide=("user_id", "created_at", "updated_at")) if u.profile else {}
     if p.get("birthday_visibility") == "private":
         p["date_of_birth"] = None
     ev = db.scalars(select(m.MembershipEvent).where(m.MembershipEvent.user_id == uid).order_by(m.MembershipEvent.created_at.desc()))
-    return {"user": {**user_out(u), "permissions": []}, "profile": p,
+    return {"user": {**user_out(u), "permissions": [], "locked": u.id != actor.id and not permissions_of(u) <= permissions_of(actor)}, "profile": p,
             "history": [{"from": e.from_status, "to": e.to_status, "note": e.note, "created_at": e.created_at,
                          "by": (db.get(User, e.actor_id).full_name if e.actor_id else "")} for e in ev]}
 
@@ -324,11 +341,12 @@ def temporary_password() -> str:
 
 def set_roles(db: Session, actor: User, u: User, codes: list[str]) -> None:
     roles = {r.code: r for r in db.scalars(select(m.Role).where(m.Role.code.in_(codes)))}
+    old = {x.role_code: x.role for x in u.roles}
     if len(roles) != len(set(codes)):
         raise HTTPException(422, {"field": "roles", "message": "Choose roles from the list."})
     if not is_full_access(actor):
         mine = permissions_of(actor)
-        for r in roles.values():
+        for r in [r for c, r in {**old, **roles}.items() if (c in old) != (c in roles)]:  # only what changes
             if r.is_full_access or not {p.permission for p in r.permissions} <= mine:
                 raise HTTPException(403, f"You cannot give the role {r.name}, because it can do more than you can.")
     was_full = is_full_access(u)
@@ -413,13 +431,15 @@ def edit_role(code: str, body: RoleIn, request: Request, actor: User = Depends(r
     if not r:
         raise HTTPException(404, "Role not found.")
     if r.is_full_access:
-        raise HTTPException(409, "Super Admin, Admin and President always share the same full control, so they cannot be limited.")
-    if not is_full_access(actor):
-        raise HTTPException(403, "Only an Admin, President or Super Admin can change roles.")
+        raise HTTPException(409, "The Super Admin always has everything, so this role cannot be limited.")
+    if not is_full_access(actor) and code in ("admin", "president"):
+        raise HTTPException(403, "Only the Super Admin can change the roles Admin and President.")
     wanted = set(body.permissions)
     if not wanted <= set(PERMISSIONS):
         raise HTTPException(422, "Unknown permission.")
     before = sorted(p.permission for p in r.permissions)
+    if not (wanted ^ set(before)) <= permissions_of(actor):
+        raise HTTPException(403, "You can only switch permissions that you have yourself.")
     r.permissions = [p for p in r.permissions if p.permission in wanted]
     have = {p.permission for p in r.permissions}
     r.permissions += [m.RolePermission(permission=p) for p in wanted - have]

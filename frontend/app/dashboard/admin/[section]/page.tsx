@@ -3,6 +3,8 @@ import { useParams } from 'next/navigation';
 import type { ComponentType } from 'react';
 import { RES } from '@/components/admin/config';
 import { AlumniAdmin } from '@/components/alumni';
+import { AutomationCentre } from '@/components/admin/automation';
+import { Developer } from '@/components/admin/developer';
 import { GuestbookAdmin } from '@/components/guestbook';
 import { Languages } from '@/components/admin/languages';
 import { Members, Staff } from '@/components/admin/people';
@@ -13,15 +15,15 @@ import { Notice, useTx } from '@/components/ui';
 
 const PAGES: Record<string, [string, ComponentType]> = {
   design: ['content.manage', Design], media: ['media.manage', MediaLibrary], members: ['members.view', Members], users: ['users.manage', Staff], messages: ['submissions.manage', Messages], reports: ['reports.view', Reports],
-  events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings], alumni: ['alumni.manage', AlumniAdmin],
+  events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings], alumni: ['alumni.manage', AlumniAdmin], automation: ['automation.manage', AutomationCentre], developer: ['developer.manage', Developer],
 };
-const NEED: Record<string, string> = { pages: 'content.manage', news: 'content.manage', faqs: 'content.manage', leaders: 'content.manage', songs: 'music.manage', videos: 'music.manage', families: 'families.manage', history: 'history.manage' };
+const NEED: Record<string, string> = { pages: 'content.manage', news: 'news.manage', faqs: 'news.manage', leaders: 'news.manage', songs: 'music.manage', videos: 'music.manage', families: 'families.manage', history: 'history.manage' };
 
 export default function Section() { const tx = useTx();
   const { section } = useParams<{ section: string }>(); const { can } = useUser();
   const need = PAGES[section]?.[0] ?? NEED[section];
   if (!need) return <Notice kind="bad">{tx('This page does not exist.')}</Notice>;
-  if (!can(need)) return <Notice kind="bad">{tx('Your role does not allow this page. An Admin or the President can change your role.')}</Notice>;
+  if (!can(need)) return <Notice kind="bad">{tx('Your role does not allow this page. Ask the President or the Super Admin.')}</Notice>;
   if (PAGES[section]) { const C = PAGES[section][1]; return <C />; }
   return <Resource key={section} r={RES[section]} />;
 }

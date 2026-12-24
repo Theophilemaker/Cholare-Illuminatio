@@ -16,14 +16,14 @@ export default async function HomePage() { const tx = await getTx();
   const t = translate(asLang(jar.get('cims_lang')?.value));
   const h = site.home;
   const More = ({ href }: { href: string }) => <Link href={href} className="flex min-h-11 shrink-0 items-center gap-1.5 font-semibold text-link hover:underline">{t('viewAll')}<ArrowRight size={17} aria-hidden /></Link>;
-  const Head = ({ title, href }: { title: string; href?: string }) => <div className="mb-6 flex items-center justify-between gap-4"><h2 className="text-3xl">{title}</h2>{href && <More href={href} />}</div>;
+  const Head = ({ title, href }: { title: string; href?: string }) => <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h2 className="text-3xl">{title}</h2>{href && <More href={href} />}</div>;
   return <>
     {d.slides.length ? <Hero slides={d.slides} /> : <h1 className="wrap py-16 text-5xl">{site.identity.name}</h1>}
     {h.highlights.length > 0 && <ul className="wrap grid grid-cols-2 gap-y-6 py-8 md:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
       {h.highlights.map((x) => { const I = ICONS[x.icon] ?? Music; const body = <><span className="mx-auto grid size-12 place-items-center rounded-full bg-navy text-gold"><I size={24} aria-hidden /></span><span className="mt-2.5 block font-bold text-heading">{x.title}</span><span className="block text-sm text-muted">{x.text}</span></>;
         return <li key={x.title} className="border-line px-3 text-center xl:border-r xl:last:border-0">{x.url ? <Link href={x.url} className="block rounded-lg py-1 hover:underline">{body}</Link> : body}</li>; })}</ul>}
     {(h.show_events || h.show_news) && <div className="wrap grid gap-6 pb-14 lg:grid-cols-[1fr_1.05fr_1fr]">
-      {h.show_events && <section className="card flex flex-col overflow-hidden"><div className="flex items-center justify-between bg-navy px-5 py-2 text-white"><h2 className="flex items-center gap-2.5 font-sans text-lg font-bold text-white"><CalendarDays size={22} className="text-gold" aria-hidden />{t('upcoming')}</h2><Link href="/activities/events" className="flex min-h-11 items-center text-sm font-semibold hover:underline">{t('viewAll')}</Link></div>
+      {h.show_events && <section className="card flex flex-col overflow-hidden"><div className="flex flex-wrap items-center justify-between bg-navy px-5 py-2 text-white"><h2 className="flex items-center gap-2.5 font-sans text-lg font-bold text-white"><CalendarDays size={22} className="text-gold" aria-hidden />{t('upcoming')}</h2><Link href="/activities/events" className="flex min-h-11 items-center text-sm font-semibold hover:underline">{t('viewAll')}</Link></div>
         <div className="px-5">{d.events.length ? d.events.slice(0, 2).map((e) => <EventRow key={e.id} e={e} tz={site.timezone} />) : <p className="py-10 text-center text-muted">{tx('New dates will appear here as soon as they are confirmed.')}</p>}</div></section>}
       <section className="relative overflow-hidden rounded-xl bg-navy p-7 text-white"><div className="grid h-full gap-6 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-gold/70">
         <div className="sm:pr-6"><h2 className="flex items-center gap-2 whitespace-nowrap text-xl text-gold"><Target size={24} aria-hidden />{t('ourMission')}</h2><p className="mt-3 leading-relaxed">{h.mission}</p></div>

@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .api.routes import (ai, alumni, auth, birthdays, care, certificates, documents, finance, forms, guestbook, handover, inventory, languages, music, oauth, people, polls, recognition, reports, resources,
+from .api.routes import (ai, alumni, auth, automation, birthdays, care, certificates, developer, documents, finance, forms, guestbook, handover, inventory, languages, music, oauth, people, polls, recognition, reports, resources,
                          site, work)
 from .core.config import get_settings
 from .core.db import engine
@@ -63,7 +63,7 @@ def health():
     """Says what is wrong in plain words, without showing any address or password."""
     try:
         with engine.connect() as c:
-            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.annual_reports') is not null")).scalar()
+            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.automation_runs') is not null")).scalar()
     except Exception as e:
         log.error("Health check failed", exc_info=e)
         t = str(e).lower()
@@ -76,5 +76,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router):
+for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router):
     app.include_router(r, prefix="/api")

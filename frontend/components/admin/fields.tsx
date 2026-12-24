@@ -8,7 +8,7 @@ import type { Media } from '@/lib/types';
 import { useData, Wait } from '../session';
 import { Check, Empty, Field, Modal, Notice, Pic, useSite, useTx } from '../ui';
 
-export type F = { k: string; label: string; type?: 'text' | 'area' | 'markdown' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'image' | 'color' | 'range' | 'list' | 'highlights' | 'slug' | 'remote' | 'season'; hint?: string; req?: boolean; options?: [string, string][]; from?: string; max?: number; half?: boolean; cat?: string; focal?: boolean; remote?: string; fallback?: string };
+export type F = { k: string; label: string; type?: 'text' | 'area' | 'markdown' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'image' | 'color' | 'range' | 'list' | 'highlights' | 'slug' | 'remote' | 'season' | 'code'; hint?: string; req?: boolean; options?: [string, string][]; from?: string; max?: number; half?: boolean; cat?: string; focal?: boolean; remote?: string; fallback?: string };
 type V = Record<string, any>;
 
 /* ---------- upload and choose ---------- */
@@ -71,7 +71,8 @@ export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {},
       const c = { ...p, value: v[f.k] ?? '', onChange: (x: any) => set({ [f.k]: x.target.value }), className: 'input', maxLength: f.max };
       switch (f.type) {
         case 'area': return <textarea {...c} rows={3} />;
-        case 'markdown': return <textarea {...c} rows={14} className="input font-mono text-[15px]" />;
+        case 'code': return <textarea {...c} rows={14} spellCheck={false} className={`${c.className} font-mono text-sm`} />;
+        case 'markdown': return <textarea {...c} rows={14} className="input font-mono text-[.9375rem]" />;
         case 'select': return <select {...c}>{f.options!.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select>;
         case 'remote': return <Remote f={f} p={p} v={v} set={set} />;
         case 'number': return <input {...c} type="number" onChange={(x) => set({ [f.k]: x.target.value === '' ? (f.req ? 0 : null) : Number(x.target.value) })} />;

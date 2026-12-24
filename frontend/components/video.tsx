@@ -16,7 +16,7 @@ export function VideoCard({ v }: { v: VideoItem }) { const tx = useTx();
             {!gone && <img src={`https://i.ytimg.com/vi/${v.youtube_id}/hqdefault.jpg`} alt="" loading="lazy" onError={() => setGone(true)} className="size-full object-cover" />}
             <span className="absolute left-1/2 top-1/2 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-gold text-navy"><Play size={28} fill="currentColor" /></span></button>}
       </div>
-      <h3 className="mt-3 font-serif text-lg font-semibold">{v.title}</h3>{v.description && <p className="mt-1 line-clamp-3 text-[15px] text-muted">{v.description}</p>}
+      <h3 className="mt-3 font-serif text-lg font-semibold">{v.title}</h3>{v.description && <p className="mt-1 line-clamp-3 text-[.9375rem] text-muted">{v.description}</p>}
     </article>
   );
 }

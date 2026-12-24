@@ -5,9 +5,16 @@ from ..core.deps import is_member, permissions_of
 from ..models import Notification, User
 
 
+# What a person may switch off. Tasks, activities, answers and decisions always arrive.
+TOPICS = {"birthdays": "/dashboard/birthdays", "practice": "/dashboard/music", "polls": "/dashboard/polls", "news": "/news/", "recognition": "/dashboard/recognition"}
+
+
 def notify(db: Session, users, title: str, body: str = "", url: str = "") -> int:
     n = 0
+    topic = next((k for k, start in TOPICS.items() if url.startswith(start)), None)
     for u in users:
+        if topic and topic in (u.muted or []):
+            continue
         db.add(Notification(user_id=u.id, title=title[:160], body=body, url=url))
         n += 1
     return n

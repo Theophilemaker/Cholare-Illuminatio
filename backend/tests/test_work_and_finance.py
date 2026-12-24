@@ -79,7 +79,7 @@ def test_minutes_need_a_second_person():
 
 
 def test_finance_two_people_and_locked_history():
-    t, a, pr, s = staff("treasurer"), staff("admin"), staff("president"), staff("secretary")
+    t, a, pr, s = staff("treasurer"), staff("superadmin"), staff("president"), staff("secretary")
     for path in ("entries", "summary/2026", "categories", "export.csv"):
         assert s.get(f"/api/finance/{path}").status_code == 403, path
     cat = {(c["kind"], c["name"]): c["id"] for c in t.get("/api/finance/categories").json()}

@@ -99,16 +99,6 @@ def test_requests_from_other_sites_are_refused():
     assert c.post("/api/auth/login", json={"email": "a@b.co", "password": "x"}, headers={**H, "Origin": "https://evil.example"}).status_code == 403
 
 
-def test_admin_and_president_have_identical_control():
-    a, p = staff("admin"), staff("president")
-    ma, mp = a.get("/api/auth/me").json()["user"], p.get("/api/auth/me").json()["user"]
-    assert ma["permissions"] == mp["permissions"] and ma["is_full_access"] and mp["is_full_access"]
-    for c in (a, p):
-        for path in ("settings/identity", "settings/login_page", "settings/register_page", "settings/home", "settings/system", "ai", "audit", "media", "members", "roles", "content/slides"):
-            assert c.get(f"/api/admin/{path}").status_code == 200, path
-        assert c.put("/api/admin/roles/president", json={"permissions": []}).status_code == 409
-
-
 def test_membership_flow_and_boundaries(capsys):
     c = applicant(capsys, "uwase@example.com", "Uwase Aline")
     assert c.get("/api/birthdays").status_code == 403 and c.get("/api/member/events").status_code == 403
@@ -143,14 +133,11 @@ def test_nobody_can_raise_their_own_rights():
 
 
 def test_last_full_access_account_is_protected():
-    a = staff("admin")
-    ids = {r: a.get(f"/api/admin/members?role={r}").json()["items"][0]["id"] for r in ("admin", "president", "super_admin")}
-    for r in ("president", "super_admin"):
-        assert a.put(f"/api/admin/members/{ids[r]}", json={"account_status": "suspended", "reason": "test"}).status_code == 200
-    r = a.put(f"/api/admin/users/{ids['admin']}", json={"full_name": "Admin", "email": "admin@choraleilluminatio.rw", "roles": ["member"]})
-    assert r.status_code == 409
-    for r in ("president", "super_admin"):
-        a.put(f"/api/admin/members/{ids[r]}", json={"account_status": "active"})
+    a = staff("superadmin")
+    me = uid(a)
+    body = {"full_name": "Super Admin", "email": "superadmin@choraleilluminatio.rw"}
+    assert a.put(f"/api/admin/users/{me}", json={**body, "roles": ["admin", "member"]}).status_code == 409  # nobody else has everything
+    assert staff("president").put(f"/api/admin/members/{me}", json={"account_status": "suspended", "reason": "test"}).status_code == 403
 
 
 def test_staff_account_create_edit_reset():
@@ -229,7 +216,7 @@ def test_events_registration_and_attendance(capsys):
 
 
 def test_birthdays_once_and_private(capsys):
-    a = staff("admin")
+    a = staff("president")
     today = bd.local_now(SessionLocal()).date()
     dob = date(2000, today.month, today.day).isoformat()
     who = {}
@@ -340,7 +327,7 @@ def test_ai_keys_fallback_and_limits(monkeypatch):
     import httpx
 
     from app.ai import provider as pv
-    a, c = staff("president"), client()
+    a, c = staff("admin"), client()
     assert c.post("/api/ai/chat", json={"message": "How do I join the choir?"}).json()["ai"] is False
     assert "Join Our Choir" in c.post("/api/ai/chat", json={"message": "How do I join the choir?"}).json()["text"]
     assert a.post("/api/admin/ai/providers", json={"name": "Inside", "base_url": "https://127.0.0.1/v1", "api_key": "abcdefgh"}).status_code == 422

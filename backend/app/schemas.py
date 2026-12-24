@@ -147,7 +147,24 @@ class System(In):
         return v
 
 
-SETTING_GROUPS: dict[str, type[In]] = {"identity": Identity, "login_page": LoginPage, "register_page": RegisterPage, "home": Home,
+class Custom(In):
+    """Extra style rules of the developer. They work on the public website only, never on sign-in or the dashboard, so nobody can be locked out."""
+    css: S(20000) = ""
+
+    @field_validator("css")
+    @classmethod
+    def safe(cls, v):
+        low = re.sub(r"/\*.*?\*/", "", v, flags=re.S).lower()
+        if "<" in v or "\\" in v:
+            raise ValueError("The characters < and \\ are not allowed here")
+        if "@import" in low or "expression(" in low or any(not u.strip(" '\"").startswith(("/api/media/", "/brand/")) for u in re.findall(r"url\(([^)]*)", low)) or "image-set(" in low or "http" in low:
+            raise ValueError("Load pictures from this website only: url(/api/media/…)")
+        if low.count("{") != low.count("}"):
+            raise ValueError("A bracket { or } is missing")
+        return v
+
+
+SETTING_GROUPS: dict[str, type[In]] = {"custom": Custom, "identity": Identity, "login_page": LoginPage, "register_page": RegisterPage, "home": Home,
                                        "contact": Contact, "footer": Footer, "system": System}
 
 

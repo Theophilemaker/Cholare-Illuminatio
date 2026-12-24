@@ -76,6 +76,7 @@ class User(Base, Stamped):
     phone: Mapped[str] = mapped_column(String(30), default="", server_default="")
     password_hash: Mapped[str | None] = mapped_column(Text)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    muted: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # notification topics switched off by the person
     # Email verification, account status and membership approval are three separate things.
     email_verified_at: Mapped[datetime | None] = ts()
     account_status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
@@ -455,6 +456,45 @@ class BirthdayCelebration(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # This constraint is what makes repeated runs safe: one celebration per member per year.
     __table_args__ = (UniqueConstraint("user_id", "year"),)
+
+
+class Automation(Base, Stamped):
+    """What a leader chose for one automation. The work itself is described in services/automation.py."""
+    __tablename__ = "automations"
+    code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    params: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    updated_by: Mapped[uuid.UUID | None] = fk("users.id")
+
+
+class AutomationRun(Base):
+    """One run. The unique key (automation + period) makes sure that the same work is never done twice."""
+    __tablename__ = "automation_runs"
+    id: Mapped[uuid.UUID] = pk()
+    code: Mapped[str] = mapped_column(String(40), index=True)
+    key: Mapped[str] = mapped_column(String(120), unique=True)
+    trigger: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    detail: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    draft_title: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    draft: Mapped[str] = mapped_column(Text, default="", server_default="")
+    error: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    finished_at: Mapped[datetime | None] = ts()
+    __table_args__ = (CheckConstraint("status in ('running','ok','failed','waiting','rejected')", name="ck_automation_runs_status"),)
+
+
+class AIAnswer(Base):
+    """An answer that a person chose to keep. Only that person can read it. It is deleted after 90 days."""
+    __tablename__ = "ai_answers"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    assistant: Mapped[str] = mapped_column(String(40))
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class JobRun(Base):

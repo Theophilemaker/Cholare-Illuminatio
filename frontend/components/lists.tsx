@@ -10,7 +10,7 @@ export const EventRow = async ({ e, tz }: { e: EventItem; tz: string }) => { con
   <article className="flex gap-4 border-b border-line py-5 last:border-0">
     <div className="grid h-20 w-16 shrink-0 content-center rounded-lg bg-navy text-center text-white"><span className="text-sm font-semibold text-gold">{when(e.starts_at, tz, 'monthshort', tx.lang)}</span><span className="font-serif text-2xl leading-none">{when(e.starts_at, tz, 'daynumber')}</span></div>
     <div className="min-w-0"><h3 className="font-serif text-xl font-semibold"><Link href={`/activities/events/${e.id}`} className="hover:underline">{e.title}</Link> {e.status === 'cancelled' && <Badge kind="bad">{tx('Cancelled')}</Badge>}</h3>
-      <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-muted"><span className="flex items-center gap-1.5"><CalendarDays size={16} aria-hidden />{when(e.starts_at, tz, 'full', tx.lang)}</span>{e.venue && <span className="flex items-center gap-1.5"><MapPin size={16} aria-hidden />{e.venue}</span>}</p>
+      <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[.9375rem] text-muted"><span className="flex items-center gap-1.5"><CalendarDays size={16} aria-hidden />{when(e.starts_at, tz, 'full', tx.lang)}</span>{e.venue && <span className="flex items-center gap-1.5"><MapPin size={16} aria-hidden />{e.venue}</span>}</p>
       {e.summary && <p className="mt-1.5">{e.summary}</p>}</div>
   </article>
 ); };
@@ -27,7 +27,7 @@ export const Families = ({ items }: { items: Family[] }) => (
 export const Leaders = ({ items }: { items: LeaderItem[] }) => (
   <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{items.map((l) => (
     <li key={l.id}><div className="aspect-[4/5] overflow-hidden rounded-xl bg-navy">{l.image ? <Pic media={l.image} alt={l.name} sizes="(min-width:1024px) 22vw, 50vw" className="size-full object-cover" y={25} /> : <img src="/brand/logo-mark.svg" alt="" className="mx-auto h-full w-1/3" />}</div>
-      <h3 className="mt-3 font-serif text-xl font-semibold">{l.name}</h3><p className="font-semibold text-warn">{l.role_title}</p>{l.message && <p className="mt-1.5 text-[15px] text-muted">{l.message}</p>}</li>))}</ul>
+      <h3 className="mt-3 font-serif text-xl font-semibold">{l.name}</h3><p className="font-semibold text-warn">{l.role_title}</p>{l.message && <p className="mt-1.5 text-[.9375rem] text-muted">{l.message}</p>}</li>))}</ul>
 );
 export const Gallery = ({ items }: { items: Media[] }) => (
   <ul className="columns-2 gap-3 md:columns-3">{items.map((m) => (

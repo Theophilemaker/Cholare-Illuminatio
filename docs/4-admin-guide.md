@@ -1,6 +1,25 @@
 # Guide for Admin and President
 
-Admin, President and Super Admin have exactly the same control. It cannot be reduced for one of them, and the last active one cannot be removed.
+## Who does what
+
+| | Admin (developer) | President | Super Admin |
+| --- | --- | --- | --- |
+| Design, banner, logo, pages, sign-in pictures | yes | no | yes |
+| AI keys, Developer page, own style rules | yes | no | yes |
+| News, questions and answers, pictures, songs, translations | yes | yes | yes |
+| System settings, activity log, Automation Centre | yes | yes | yes |
+| Members, activities, attendance, committees, meetings, documents | no | yes | yes |
+| Finance, private requests, inventory, alumni, certificates, handover, reports | no | yes | yes |
+| Staff accounts | only people who cannot do more than the Admin | leaders and members | everybody |
+
+- The Admin can see the member list but cannot approve or change members.
+- In the activity log, the Admin does not see entries about money or private requests.
+- Nobody can give a role, or a new password, to a person who can do more. This stops one account from opening everything.
+- Only the Super Admin can change what the roles Admin and President may do: **Staff accounts and roles > What each role can do**.
+- **Keep the Super Admin password safe.** Use this account only for emergencies. If it is lost, run `python -m app.cli reset EMAIL` in the backend folder.
+- A safety report about the President reaches only the Super Admin.
+
+## Where to find it
 
 | I want to | Open |
 | --- | --- |
@@ -24,7 +43,7 @@ Admin, President and Super Admin have exactly the same control. It cannot be red
 
 - The chairperson of a committee can create tasks and meetings for that committee only. The Secretary, Vice President and full-control roles can do it for the whole choir. The Maestro can create tasks.
 - The person doing a task chooses **Ready to check**. The organiser then marks it as completed or sends it back.
-- Minutes stay hidden until a second leader approves them. Approved minutes are locked. Admin, President or Super Admin can open them again with a reason.
+- Minutes stay hidden until a second leader approves them. Approved minutes are locked. The President or the Super Admin can open them again with a reason.
 
 ## Languages
 
@@ -45,18 +64,18 @@ Share only music that the choir may use.
 
 ## Documents
 
-The Secretary, the Maestro and the Vice President add documents. The Vice President, Admin, President and Super Admin approve them, but never a version they prepared themselves. While a new version waits, members still read the last approved one. An approved document cannot be deleted, only archived.
+The Secretary, the Maestro and the Vice President add documents. The Vice President, President and Super Admin approve them, but never a version they prepared themselves. While a new version waits, members still read the last approved one. An approved document cannot be deleted, only archived.
 
 ## Private requests (Feedback and care)
 
 | Kind | Who can read it at the start |
 | --- | --- |
-| Suggestion, concern, complaint | Secretary, Vice President, Admin, President, Super Admin |
-| Prayer, welfare | Vice President, Admin, President, Super Admin |
-| Someone is not safe | Admin, President, Super Admin |
+| Suggestion, concern, complaint | Secretary, Vice President, President, Super Admin |
+| Prayer, welfare | Vice President, President, Super Admin |
+| Someone is not safe | President, Super Admin |
 
 - Change this under **Staff accounts and roles > What each role can do**. Give the safeguarding permission to at least two trusted people who are not close friends or family of each other, and agree what they must do with a report.
-- A member can hide a request from one leader. CIMS then does not show it to that leader, not even to an Admin or the President.
+- A member can hide a request from one leader. CIMS then does not show it to that leader, not even to the President.
 - A request without a name has no name in the database. The leaders see only its text and the day. The person reads the answer with a secret code. A lost code cannot be replaced.
 - People who control the hosting or the database could still read stored texts. Keep those accounts to one or two trusted people.
 - Closed requests are deleted after 24 months. Change this, and the emergency numbers, under **System settings**.
@@ -78,9 +97,9 @@ Visitors write at `/guestbook`. Read the messages under **Guestbook** and choose
 
 1. The Treasurer records income or an expense, with a photo of the receipt.
 2. The record waits. It does **not** count in the balance yet.
-3. Another person, normally the President or Admin, approves it or returns it with a reason.
+3. Another person, normally the President, approves it or returns it with a reason.
 
-Nobody can approve a record they made, not even an Admin or the President. An approved record cannot be edited or deleted. If it is wrong, an approver voids it with a reason and the Treasurer records it again. This keeps the history honest and protects the Treasurer too.
+Nobody can approve a record they made, not even the President. If the President made it, the Super Admin approves it. An approved record cannot be edited or deleted. If it is wrong, an approver voids it with a reason and the Treasurer records it again. This keeps the history honest and protects the Treasurer too.
 
 Enter the money the choir already has as the first income record, for example "Opening balance". CIMS keeps records only. It does not move money.
 
@@ -117,7 +136,29 @@ Never write passwords in a handover.
 
 ## Printable reports
 
-Choose the year, one activity or one committee, then print or save as PDF. CIMS counts the numbers. The Admin, President, Vice President and Secretary can write the texts of the annual report. The finance part appears only for people who may see finance.
+Choose the year, one activity or one committee, then print or save as PDF. CIMS counts the numbers. The President, Vice President and Secretary can write the texts of the annual report. The finance part appears only for people who may see finance.
+
+## Text size
+
+Every page has the buttons **A−**, **A** and **A+**. They make all text smaller, normal or larger, up to 150%. The choice stays in that browser. On a phone they are in the menu.
+
+## Automation Centre
+
+- Each automation has a switch, and some have settings such as the number of days.
+- **What happened** shows every run. If one fails, the others still work. Weekly and monthly work is tried three times, then you press **Run again**.
+- The reports of the week and the month are drafts. A leader who may see reports reads, corrects and approves them. Only then do the other leaders receive them.
+- Everything starts with one daily call from Vercel, so reminders arrive once a day and not at a chosen hour.
+
+## AI assistants
+
+An assistant reads only what its line says, for example "numbers from CIMS, without names". A leader without the right permission does not see that assistant. AI never decides about people. A saved answer can be read only by the person who saved it and is deleted after 90 days.
+
+## Developer page (Admin)
+
+- **Health** shows what works and what to add in Vercel. It never shows a password or key.
+- **Website style** changes the look of the public website with CSS. A mistake there cannot lock you out.
+- **API list** shows every address of the server.
+- Program code is changed on your computer and sent through GitHub, not inside CIMS.
 
 ## Good to know
 

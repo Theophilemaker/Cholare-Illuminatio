@@ -57,7 +57,7 @@ async function Calendar({ month, tz }: { month?: string; tz: string }) { const t
   const shift = (d: number) => new Date(Date.UTC(y, mo - 1 + d, 1)).toISOString().slice(0, 7);
   const list = all.filter((e) => when(e.starts_at, tz, 'iso').slice(0, 7) === m).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   return <>
-    <div className="mb-4 flex items-center justify-between"><Link href={`?month=${shift(-1)}`} className="btn-soft btn-sm">{tx('Previous')}</Link><h2 className="text-2xl">{month_(mo - 1, tx.lang)} {y}</h2><Link href={`?month=${shift(1)}`} className="btn-soft btn-sm">{tx('Next')}</Link></div>
+    <div className="mb-4 flex flex-wrap items-center justify-between"><Link href={`?month=${shift(-1)}`} className="btn-soft btn-sm">{tx('Previous')}</Link><h2 className="text-2xl">{month_(mo - 1, tx.lang)} {y}</h2><Link href={`?month=${shift(1)}`} className="btn-soft btn-sm">{tx('Next')}</Link></div>
     <table className="hidden w-full table-fixed border-collapse bg-card md:table"><thead><tr>{[0, 1, 2, 3, 4, 5, 6].map((d) => <th key={d} className="border border-line py-2 text-sm">{weekday(d, tx.lang)}</th>)}</tr></thead>
       <tbody>{Array.from({ length: Math.ceil((lead + days) / 7) }, (_, w) => <tr key={w}>{Array.from({ length: 7 }, (_, i) => { const n = w * 7 + i - lead + 1; const key = `${m}-${String(n).padStart(2, '0')}`;
         return <td key={i} className="h-24 border border-line p-1.5 align-top">{n > 0 && n <= days && <><span className={`text-sm ${key === today ? 'rounded-full bg-gold px-2 py-0.5 font-bold text-navy' : 'text-muted'}`}>{n}</span>{by[key]?.map((e) => <Link key={e.id} href={`/activities/events/${e.id}`} className="mt-1 block truncate rounded bg-navy px-1.5 py-1 text-xs text-white">{e.title}</Link>)}</>}</td>; })}</tr>)}</tbody></table>
@@ -128,6 +128,6 @@ export default async function CmsPage({ params, searchParams }: Props) { const t
   const section = NAV.find((x) => x.children?.some((c) => c.href === '/' + page.slug));
   const more = await extra(page.slug, await searchParams);
   return <><Banner title={page.title} subtitle={page.subtitle} image={page.image}>
-    {section && <nav aria-label={t(section.key)} className="mt-6 flex flex-wrap gap-x-6 gap-y-1">{section.children!.filter((c) => c.href !== '/join').map((c) => <Link key={c.href} href={c.href} aria-current={c.href === '/' + page.slug ? 'page' : undefined} className="border-b-2 border-transparent py-2 text-[15px] font-semibold text-white/90 hover:text-gold aria-[current]:border-gold aria-[current]:text-gold">{t(c.key as Word)}</Link>)}</nav>}</Banner>
+    {section && <nav aria-label={t(section.key)} className="mt-6 flex flex-wrap gap-x-6 gap-y-1">{section.children!.filter((c) => c.href !== '/join').map((c) => <Link key={c.href} href={c.href} aria-current={c.href === '/' + page.slug ? 'page' : undefined} className="border-b-2 border-transparent py-2 text-[.9375rem] font-semibold text-white/90 hover:text-gold aria-[current]:border-gold aria-[current]:text-gold">{t(c.key as Word)}</Link>)}</nav>}</Banner>
     <div className="wrap space-y-10 py-12">{page.body && <Text>{page.body}</Text>}{more && <div>{more}</div>}</div></>;
 }
