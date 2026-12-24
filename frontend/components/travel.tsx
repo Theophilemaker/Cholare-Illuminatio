@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
-import { ArrowLeft, BedDouble, Bus, Download, MapPin, Phone, Plus, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, BedDouble, Bus, MapPin, Phone, Plus, Printer, Trash2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { fromLocalInput, toLocalInput, when } from '@/lib/format';
 import { Confirm } from './admin/fields';
 import { useData, Title, Wait } from './session';
 import { Badge, Empty, Field, Notice, useSite, useTx } from './ui';
+import { Export } from './export';
 import { FormModal, PeoplePicker, Select } from './work';
 
 const ST: Record<string, [string, 'good' | 'bad' | 'warn' | 'info']> = { draft: ['Draft', 'warn'], open: ['Open', 'good'], done: ['Finished', 'info'], cancelled: ['Cancelled', 'bad'] };
@@ -73,7 +74,7 @@ function People({ t, live, onSaved }: { t: any; live: boolean; onSaved: (t: any)
   const used = (k: 'vehicle' | 'room', id: string) => t.people.filter((x: any) => x.answer !== 'no' && now(x)[k] === id).length;
   const save = async () => { setErr(''); try { onSaved(await api(`/travel/${t.id}/places`, 'PUT', Object.entries(p).map(([user_id, x]) => ({ user_id, ...x })))); setP({}); } catch (e) { setErr((e as ApiError).message); } };
   const pick = (x: any, k: 'vehicle' | 'room', rows: any[], most: string, label: string) => rows.length > 0 && <select aria-label={`${label}, ${x.name}`} disabled={!live} className="input w-auto min-w-28 flex-1 sm:flex-none" value={now(x)[k]} onChange={(e) => setP({ ...p, [x.id]: { ...now(x), [k]: e.target.value } })}><option value="">{label}</option>{rows.map((r) => <option key={r.id} value={r.id} disabled={used(k, r.id) >= r[most] && now(x)[k] !== r.id}>{r.name} ({used(k, r.id)}/{r[most]})</option>)}</select>;
-  return <section className="card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl">{tx('Who comes')}</h2><a className="btn-soft btn-sm no-print" href={`/api/travel/${t.id}/list.csv`}><Download size={16} aria-hidden />{tx('Download (CSV)')}</a></div><p className="mt-1 text-[.9375rem] text-muted">{tx('{0} come, {1} do not come, {2} without an answer', t.count.yes, t.count.no, t.count[''])}</p>
+  return <section className="card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl">{tx('Who comes')}</h2><Export small url={`/api/travel/${t.id}/list.csv`} /></div><p className="mt-1 text-[.9375rem] text-muted">{tx('{0} come, {1} do not come, {2} without an answer', t.count.yes, t.count.no, t.count[''])}</p>
     {t.people.length ? <ul className="mt-2 divide-y divide-line">{t.people.map((x: any) => <li key={x.id} className="py-3"><div className="flex flex-wrap items-center gap-3"><div className="min-w-[min(11rem,100%)] flex-1"><p className="font-semibold">{x.name}</p><p className="text-sm text-muted">{[x.section, x.family, x.phone].filter(Boolean).join(', ')}</p></div><Badge kind={ANS[x.answer][1]}>{ANS[x.answer][0]}</Badge>{x.answer !== 'no' && <>{pick(x, 'vehicle', t.vehicles, 'seats', tx('Vehicle'))}{pick(x, 'room', t.rooms, 'beds', tx('Room'))}</>}</div>{x.needs && <p className="mt-1 text-[.9375rem]"><strong>{tx('Needs')}:</strong> {x.needs}</p>}</li>)}</ul> : <p className="mt-3 text-muted">{tx('Nobody is invited yet. Choose the people under Edit.')}</p>}
     {err && <div className="mt-3"><Notice kind="bad">{err}</Notice></div>}{Object.keys(p).length > 0 && <button className="btn-gold mt-4" onClick={save}>{tx('Save places')}</button>}</section>;
 }

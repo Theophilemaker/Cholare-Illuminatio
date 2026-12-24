@@ -16,6 +16,7 @@ def notify(db: Session, users, title: str, body: str = "", url: str = "") -> int
         if topic and topic in (u.muted or []):
             continue
         db.add(Notification(user_id=u.id, title=title[:160], body=body, url=url))
+        db.info.setdefault("push", []).append((u.id, title[:160], url))  # sent after the change is saved
         n += 1
     return n
 

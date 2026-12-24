@@ -22,6 +22,13 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown)
   return handle(r);
 }
 
+/** Saves a file that the server makes from a choice on the page. */
+export async function download(path: string, body: unknown, name: string) {
+  const r = await fetch('/api' + path, { method: 'POST', credentials: 'same-origin', headers: { 'X-CIMS-Request': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new ApiError('No connection. Check your internet and try again.', 0); });
+  if (!r.ok) await handle(r);
+  const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 /** Phones take very large photos. Shrink them in the browser so the upload is fast and under the 4 MB limit. */
 export async function shrink(file: File): Promise<File> {
   if (file.size < 1_500_000 || !file.type.startsWith('image/')) return file;

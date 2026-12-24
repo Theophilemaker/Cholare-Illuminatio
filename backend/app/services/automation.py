@@ -188,6 +188,30 @@ def anniversaries(db, p):
     return {"notices": n}
 
 
+@auto("email_digest", "Members", "Daily news by email", "Sends one short email with the new notifications of the last day to members who asked for emails. It works when SMTP is set up.",
+      params=[Param("most", "At most this many emails a day", 200, "number", 10, 400)])
+def email_digest(db, p):
+    from ..core.config import get_settings
+    from .push import QUIET, in_words
+    from .texts import say
+    if not get_settings().smtp_configured:
+        return {"skipped": "SMTP is not set up"}
+    N, sent, start = m.Notification, 0, datetime.now(UTC)
+    for u in active_members(db):
+        if not u.email_updates or not u.email_verified_at:
+            continue
+        rows = [n for n in db.scalars(select(N).where(N.user_id == u.id, N.read_at.is_(None), N.created_at > now() - timedelta(hours=26)).order_by(N.created_at).limit(15))]
+        if not rows or not once(db, f"job:digest:{u.id}:{local_now(db).date()}"):
+            continue
+        db.commit()
+        lines = ["• " + in_words("New private message in CIMS" if n.url.startswith(QUIET) else n.title, u.language) for n in rows]
+        sent += send(db, u.email, "digest", say(db, u.language, "digest.title"), [say(db, u.language, "hello", name=u.full_name), say(db, u.language, "digest"), *lines, say(db, u.language, "digest.end")],
+                     (say(db, u.language, "open"), get_settings().app_url + "/dashboard/notifications")) == "accepted"
+        if sent >= int(p["most"]) or datetime.now(UTC) - start > timedelta(seconds=40):
+            break
+    return {"emails": sent}
+
+
 @auto("reminders", "Activities", "Activities of tomorrow", "Reminds the members, or the voice or family, one day before each published activity.")
 def reminders(db, p):
     tz, n = local_now(db).tzinfo, 0

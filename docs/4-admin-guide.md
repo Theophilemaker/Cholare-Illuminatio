@@ -267,6 +267,30 @@ See [YouTube and private videos](7-youtube-and-videos.md).
 - **API list** shows every address of the server.
 - Program code is changed on your computer and sent through GitHub, not inside CIMS.
 
+## Other social media
+
+Open **Website > Design and banner > Contact and social links**. Facebook, YouTube, Instagram, TikTok, WhatsApp, X and LinkedIn have their own fields. For any other network, go to **Other social media**, press **Add**, and write the name and the link. You can add up to 15, and move them up or down. They appear under the logo in the footer.
+
+## Report builder and Excel
+
+Open **Finance and reports > Report builder**. Choose the subject, the dates and the columns. **Count by** gives numbers, for example members by voice. **Only** keeps the values you mark. Save a report to use it again, and share it with other leaders. A person sees only the subjects that the role allows, also in a shared report. In finance, only approved records count in the total. A report uses at most 10,000 records.
+
+Every list with a CSV button now also has an Excel button.
+
+## Email texts
+
+Open **Website > Email texts**. Choose the email and the language, change the words and save. Keep the words in braces, such as {name}. **Send me a test** goes only to your own address. **Back to the standard text** brings back the first text.
+
+## Notifications on the phone
+
+Each person opens **My settings > Notifications** and presses **Turn on notifications**, on each phone or computer. On an iPhone, install CIMS first. The screen shows only a short title. For private requests and follow-up, it says only that there is a private message. Signing out turns it off on that device.
+
+If APP_ENCRYPTION_KEY changes, everybody must turn it on again.
+
+## Maintenance
+
+Open **System > System settings** and tick **Maintenance**. Visitors and members then see your message, and only the Admin can use CIMS. It can take ten seconds. Untick it when the work is done. The sign-in page stays open, so you can always come back in.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

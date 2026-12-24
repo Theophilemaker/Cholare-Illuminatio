@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Download, KeyRound, Pencil, Plus } from 'lucide-react';
+import { KeyRound, Pencil, Plus } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { day, toLocalInput, when } from '@/lib/format';
 import { RES } from './admin/config';
@@ -10,6 +10,7 @@ import { Resource } from './admin/resource';
 import { word } from './documents';
 import { useData, useUser, Title, Wait } from './session';
 import { Badge, Check, Empty, Modal, Notice, useSite, useTx } from './ui';
+import { Export } from './export';
 import { FormModal, Select } from './work';
 
 type Opt = [string, string][];
@@ -82,7 +83,7 @@ export function Mentorship() {
 /** For the coordinator: records, accounts, support and numbers. */
 export function AlumniAdmin() {
   const tx = useTx(); const [tab, setTab] = useState('records'); const [acc, setAcc] = useState<any>(null); const [done, setDone] = useState<any>(null); const [n, setN] = useState(0);
-  return <><Title sub={tx('Records, accounts, support and numbers of former members.')} action={<a className="btn-soft" href="/api/admin/alumni.csv"><Download size={17} aria-hidden />{tx('Download (CSV)')}</a>}>{tx('Alumni')}</Title><Tabs tabs={[['records', 'Records'], ['support', 'Support and numbers']]} tab={tab} set={setTab} />
+  return <><Title sub={tx('Records, accounts, support and numbers of former members.')} action={<Export url="/api/admin/alumni.csv" />}>{tx('Alumni')}</Title><Tabs tabs={[['records', 'Records'], ['support', 'Support and numbers']]} tab={tab} set={setTab} />
     {tab === 'records' ? <Resource key={n} r={RES.alumni} embedded after={(x) => x.user_id ? <Badge kind="good">Has an account</Badge> : x.status === 'approved' && <button className="btn-soft btn-sm" onClick={() => setAcc(x)}><KeyRound size={15} aria-hidden />{tx('Give an account')}<span className="sr-only"> {x.full_name}</span></button>} /> : <Support />}
     {acc && <Confirm text={tx('Give {0} an account with the address {1}? The account opens the alumni area only.', acc.full_name, acc.email)} yes={tx('Give an account')} onClose={() => setAcc(null)} onYes={async () => { const r = await api(`/admin/alumni/${acc.id}/account`, 'POST'); setN(n + 1); setDone({ ...r, name: acc.full_name }); }} />}
     {done && <Modal open onClose={() => setDone(null)} title={tx('The account is ready')}><p className="font-semibold">{done.name}</p><p className="break-all">{done.email}</p>{done.temporary_password ? <><p className="my-4 rounded-lg bg-tint p-4 text-center font-mono text-xl">{done.temporary_password}</p><p>{tx('Give this temporary password to the person yourself. It is shown only once. The person chooses a new one at the first sign-in.')}</p></> : <p className="mt-3">{tx('This person already had an account. It now opens the alumni area with the same password.')}</p>}<button className="btn-gold mt-5" onClick={() => setDone(null)}>{tx('Done')}</button></Modal>}</>;

@@ -7,6 +7,7 @@ import { Bell, ChevronRight, ExternalLink, LayoutDashboard, LogOut, Menu, Palett
 import { api } from '@/lib/api';
 import { GROUPS, hubHref, hubsFor, locate, type Hub } from '@/lib/workspace';
 import { LangSelect, TextSize, ThemeSelect } from '../controls';
+import { forgetPhone } from '../push';
 import { PasswordForm, SessionGate, useUser } from '../session';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../shadcn/dropdown-menu';
 import { Tip, TooltipProvider } from '../shadcn/tooltip';
@@ -31,7 +32,7 @@ function Nav({ close, small, id }: { close?: () => void; small?: boolean; id: st
 /** Where am I, and which pages belong together. */
 function Trail() { const tx = useTx();
   const path = usePathname(); const { hub, page } = locate(useHubs(), path); const row = useRef<HTMLUListElement>(null);
-  useEffect(() => { const a = row.current?.querySelector<HTMLElement>('[aria-current]'); if (a && row.current) row.current.scrollLeft = a.offsetLeft - row.current.clientWidth / 2 + a.clientWidth / 2; }, [path]);
+  useEffect(() => { const a = row.current?.querySelector<HTMLElement>('[aria-current]')?.parentElement; if (a && row.current) row.current.scrollLeft = a.offsetLeft - row.current.clientWidth / 2 + a.clientWidth / 2; }, [path]);
   if (!hub) return null; const many = hub.pages.length > 1;
   return <div className="no-print mb-6"><nav aria-label={tx('You are here')}><ol className="flex flex-wrap items-center gap-1 text-sm text-muted"><li><Link href="/dashboard" className="inline-block py-1 hover:text-link hover:underline">{tx('Dashboard')}</Link></li>
       {many && <li className="flex items-center gap-1"><ChevronRight size={14} aria-hidden />{page ? <Link href={hubHref(hub)} className="inline-block py-1 hover:text-link hover:underline">{tx(hub.label)}</Link> : <span aria-current="page">{tx(hub.label)}</span>}</li>}{page && <li className="flex items-center gap-1"><ChevronRight size={14} aria-hidden /><span aria-current="page" className="text-ink">{tx(page.label)}</span></li>}</ol></nav>
@@ -52,7 +53,7 @@ function Frame({ children }: { children: ReactNode }) { const tx = useTx();
   const [open, setOpen] = useState(false); const [unread, setUnread] = useState(0); const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { api('/notifications').then((d) => setUnread(d.unread)).catch(() => {}); }, [path]);
   useEffect(() => { const d = ref.current!; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
-  const out = async () => { try { await api('/auth/logout', 'POST'); } finally { adopt(null, false); location.assign('/'); } };
+  const out = async () => { try { await forgetPhone(); await api('/auth/logout', 'POST'); } finally { adopt(null, false); location.assign('/'); } };
   const P = small ? PanelLeftOpen : PanelLeftClose;
   return <TooltipProvider delayDuration={200}><div className={`transition-[grid-template-columns] duration-300 ease-[var(--ease)] lg:grid print:block ${small ? 'lg:grid-cols-[5rem_minmax(0,1fr)]' : 'lg:grid-cols-[16.5rem_minmax(0,1fr)]'}`}>
     <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-[80] focus:bg-gold focus:px-4 focus:py-2 focus:text-navy">{tx('Skip to content')}</a>
@@ -68,8 +69,9 @@ function Frame({ children }: { children: ReactNode }) { const tx = useTx();
           <Link href="/dashboard/notifications" aria-label={tx('Notifications, {0} new', unread)} className="relative grid size-11 place-items-center rounded-lg hover:bg-white/10"><Bell size={21} />{unread > 0 && <motion.span key={unread} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ duration: 0.25 }} className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-xs font-bold text-navy">{unread > 99 ? '99+' : unread}</motion.span>}</Link>
           <Person onOut={out} /></div>
       </header>
+      {site.maintenance && <p className="no-print bg-gold px-4 py-2 text-center text-[.9375rem] font-semibold text-navy">{tx('Maintenance is on. Only the Admin can use CIMS now.')} <Link href="/dashboard/admin/system" className="underline underline-offset-4">{tx('System settings')}</Link></p>}
       <main id="content" className="mx-auto min-h-[calc(100dvh-9rem)] max-w-6xl px-4 py-6 sm:px-8 print:max-w-none print:p-0"><Trail />{children}</main>
-      <footer className="no-print border-t border-line px-4 py-5 text-sm text-muted sm:px-8"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2"><p>CIMS, {site.identity.name}</p><p className="font-serif italic">{site.identity.motto}</p><ul className="flex flex-wrap gap-x-5"><li><Link href="/help" className="inline-block py-1 hover:text-link hover:underline">{tx('Help')}</Link></li><li><Link href="/privacy" className="inline-block py-1 hover:text-link hover:underline">{tx('Privacy')}</Link></li><li><Link href="/contact" className="inline-block py-1 hover:text-link hover:underline">{tx('Contact us')}</Link></li></ul></div></footer>
+      <footer className="no-print border-t border-line px-4 py-5 text-sm text-muted sm:px-8"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2"><p>CIMS, {site.identity.name}</p><p className="font-serif italic">{site.identity.motto}</p><ul className="flex flex-wrap gap-x-5"><li><Link href="/dashboard/help" className="inline-block py-1 hover:text-link hover:underline">{tx('Help')}</Link></li><li><Link href="/privacy" className="inline-block py-1 hover:text-link hover:underline">{tx('Privacy')}</Link></li><li><Link href="/contact" className="inline-block py-1 hover:text-link hover:underline">{tx('Contact us')}</Link></li></ul></div></footer>
     </div></div></TooltipProvider>;
 }
 export function Shell({ children }: { children: ReactNode }) { return <SessionGate passwordScreen={<FirstPassword />}><Frame>{children}</Frame></SessionGate>; }

@@ -70,19 +70,21 @@ def send_verification(db: Session, user: User) -> str:
     # The token sits after '#', so it never reaches server logs or other sites.
     link = f"{get_settings().app_url}/verify-email#{issue_token(db, user, 'verify', timedelta(hours=24))}"
     n = user.language
-    return send(db, user.email, "verify", say(n, "verify.title"), [say(n, "hello", name=user.full_name), say(n, "verify"), say(n, "verify.ignore")], (say(n, "verify.button"), link))
+    return send(db, user.email, "verify", say(db, n, "verify.title"), [say(db, n, "hello", name=user.full_name), say(db, n, "verify"), say(db, n, "verify.ignore")], (say(db, n, "verify.button"), link))
 
 
 def send_reset(db: Session, user: User) -> str:
     link = f"{get_settings().app_url}/reset-password#{issue_token(db, user, 'reset', timedelta(hours=1))}"
     n = user.language
-    return send(db, user.email, "reset", say(n, "reset.title"), [say(n, "hello", name=user.full_name), say(n, "reset"), say(n, "reset.ignore")], (say(n, "reset.button"), link))
+    return send(db, user.email, "reset", say(db, n, "reset.title"), [say(db, n, "hello", name=user.full_name), say(db, n, "reset"), say(db, n, "reset.ignore")], (say(db, n, "reset.button"), link))
 
 
 def announce_application(db: Session, user: User) -> None:
     people = users_with(db, "members.manage")
     notify(db, people, "New membership application", f"{user.full_name} is waiting for review.", "/dashboard/admin/members")
     db.commit()
+    n = user.language
+    send(db, user.email, "received", say(db, n, "received.title"), [say(db, n, "hello", name=user.full_name), say(db, n, "received")], (say(db, n, "open"), get_settings().app_url + "/dashboard/profile"))
 
 
 def give_role(db: Session, user: User, code: str) -> None:

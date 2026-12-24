@@ -57,7 +57,7 @@
 | Leadership handover; open work moves to the new leader | 5 | Tested | |
 | Annual, activity and committee reports for printing | 5 | Tested | Texts written by leaders |
 | AI services in the dashboard, website assistant, 19 assistants, limits, own saved answers | 6 | Implemented; tested with simulated answers | API key |
-| Automation Centre: 22 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
+| Automation Centre: 24 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
 | Developer page: health, own style, API list | 6 | Tested | |
 | Each person chooses which notices to receive | 6 | Tested | |
 | Upload to YouTube in parts, continue after a broken connection | 8 | Tested with a stand-in for Google, not yet with a real channel | Google project; YouTube check for public uploads |
@@ -68,6 +68,13 @@
 | Form builder with up to three deciding roles, also for visitors | 8 | Tested | |
 | Checklist for each activity | 8 | Tested | |
 | One search for the dashboard; download of the own data | 8 | Tested | |
+| Any other social media: the Admin adds a name and a link, shown in the footer | 10 | Tested | |
+| Report builder: columns, dates, filters, counting, saved and shared reports | 10 | Tested | |
+| Every list also as a real Excel file | 10 | Tested | |
+| Email texts that the Admin changes, in four languages; daily news by email | 10 | Tested without a real mail server | SMTP |
+| Notifications on the phone or computer when CIMS is closed | 10 | The encryption and the sending are tested. Not yet tested with a real phone | The person turns it on; an iPhone needs the installed app |
+| Maintenance: only the Admin can use CIMS | 10 | Tested | |
+| Help Centre with 14 step-by-step guides and a search | 10 | Tested | |
 
 ## Planned, not in this version
 

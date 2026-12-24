@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 9. The new complete SRS (43 parts) is compared in its own table at the end.
+Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, addendum and 3.0), compared with the code of version 10. The new complete SRS (43 parts) is compared in its own table at the end.
 
 **Done** = built and working. **Partly** = usable, and the missing points are named. **Planned** = not built yet, and nothing in CIMS pretends that it is.
 
@@ -38,11 +38,11 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 29 Inventory | Done | |
 | 30 Transport and accommodation | Done | People, vehicles, rooms, timetable, checklist. No booking and no payments |
 | 31 Configurable forms | Done | Seven kinds of questions, up to three deciding roles, numbers, history. Missing: files as an answer; use Documents |
-| 32 Search and reports | Partly | Website search, one search for the dashboard, filters and reports work. Missing: report builder, arranging the dashboard |
+| 32 Search and reports | Partly | Website search, one search for the dashboard, filters and reports work. The report builder and Excel files work. Missing: arranging the dashboard |
 | 33 AI services | Done | Keys, models, fallback, limits, usage count |
 | 34 AI assistants | Done | All 20: one on the website and 19 in the dashboard. They read counts and published texts, never names or money. Quality depends on the AI service that you choose |
-| 35 Automation Centre | Partly | 22 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Missing: building new workflows on the screen, automatic summaries of documents. Runs once a day |
-| 36 Notifications and email | Partly | In-app notices, read status, personal choice of topics, the most important emails, email to registered guests. Missing: emails for each new activity, editable email texts |
+| 35 Automation Centre | Partly | 24 automations with switch, settings, key against repeats, retries, history, health and approval of drafts. Missing: building new workflows on the screen, automatic summaries of documents. Runs once a day |
+| 36 Notifications and email | Partly | In-app notices, read status, personal choice of topics, the most important emails, email to registered guests. The Admin changes the email texts; daily news by email; notices on the phone. Not yet tested with a real mail server or phone |
 | 37 Four languages | Done | Needs review by fluent speakers. A new text written by a leader stays in English until somebody translates it under **Languages** |
 | 38 Security and privacy | Done | Deletion rules, own data as a file, two-step sign-in, activity log |
 | 41 Testing | Done | Automatic server tests and browser walkthroughs for what is built |
@@ -91,8 +91,8 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 18 Alumni, 19 Finance, 20 Inventory, 21 Transport | Done | Finance has no bank reconciliation |
 | 22 Documents and knowledge | Partly | Missing: AI answers from the content of documents |
 | 23 Media, 24 Certificates | Done | Certificates are printed to PDF by the browser. QR code and public check work |
-| 25–26 AI and automation | Partly | 20 assistants, 23 automations, once a day. Missing: new workflows built on the screen |
-| 27, 33 Notifications and email | Partly | Missing: notices of the browser when CIMS is closed, editable email texts. SMTP is set on the server, not on a screen, so the password stays outside the database |
+| 25–26 AI and automation | Partly | 20 assistants, 24 automations, once a day. Missing: new workflows built on the screen |
+| 27, 33 Notifications and email | Partly | Notices on the phone and editable email texts work, but are not yet tested with a real phone and mail server. SMTP is set on the server, not on a screen, so the password stays outside the database |
 | 28 Administration | Done | Missing: maintenance mode and a backup button. Neon keeps the backups |
 | 29 Roles | Done | As you asked, Super Admin and Admin are one role, Admin, with everything. The SRS keeps them apart and keeps finance and care away from technical staff |
 | 30 Themes | Done | Ten themes, three modes, gallery, management |
@@ -100,6 +100,6 @@ Every section of the Version 5.0 prompt and the extra points of the SRS (2.1, ad
 | 32 PWA | Done | Private data is never stored for offline use |
 | 34 Database | Done | The history of voices and families is kept from version 8 on |
 | 35 Security | Done | |
-| 36 Reports | Partly | CSV and print to PDF. Missing: Excel files, report builder |
-| 37 Help centre | Partly | Questions and answers, contact and assistant. Missing: a step-by-step guide for each topic |
+| 36 Reports | Done | Report builder, Excel, CSV and print to PDF |
+| 37 Help centre | Done | 14 step-by-step guides with a search, questions and answers, contact and assistant |
 | 42 Tests | Done | Server tests and browser walkthroughs. Real Google, Microsoft, email, YouTube and storage accounts can be tested only by you |

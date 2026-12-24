@@ -10,9 +10,9 @@ export type Site = {
     slide_seconds: number; transition: 'fade' | 'slide' | 'zoom'; notice: string; notice_url: string; intro_title: string; intro_text: string; mission: string; vision: string; values: string[];
     highlights: Highlight[]; alumni_title: string; alumni_text: string; join_title: string; join_text: string;
   } & Record<`show_${string}`, boolean>;
-  contact: { email: string; phone: string; location: string; map_url: string; rehearsal_place: string; rehearsal_map_url: string; tiktok: string; whatsapp: string; facebook: string; youtube: string; x: string; instagram: string; linkedin: string };
+  contact: { email: string; phone: string; location: string; map_url: string; rehearsal_place: string; rehearsal_map_url: string; tiktok: string; whatsapp: string; facebook: string; youtube: string; x: string; instagram: string; linkedin: string; more_social: { title: string; url: string }[] };
   footer: { copyright: string; install_title: string; install_text: string };
-  registration_open: boolean; ai_public_assistant: boolean; timezone: string;
+  maintenance: string; registration_open: boolean; ai_public_assistant: boolean; timezone: string;
 };
 export type Slide = { id: string; eyebrow: string; title: string; subtitle: string; caption: string; primary_label: string; primary_url: string; secondary_label: string; secondary_url: string; image: Media | null; fallback_image: string; focal_x: number; focal_y: number; overlay: number };
 export type EventItem = { id: string; kind: string; title: string; summary: string; description: string; starts_at: string; ends_at: string | null; venue: string; audience: string; status: string; registration_open: boolean; capacity: number | null; image: Media | null; my_attendance?: string | null };

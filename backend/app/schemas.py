@@ -112,6 +112,11 @@ class Home(In):
     show_alumni: bool = True
 
 
+class SocialLink(In):
+    title: S(30, True)
+    url: Annotated[str, Field(min_length=9, max_length=300, pattern=r"^https://"), AfterValidator(_safe_url)]
+
+
 class Contact(In):
     email: S(254) = "info@choraleilluminatio.rw"
     phone: S(40) = "+250 788 123 456"
@@ -126,6 +131,7 @@ class Contact(In):
     linkedin: Url = ""
     tiktok: Url = ""
     whatsapp: Url = ""
+    more_social: list[SocialLink] = Field(default=[], max_length=15)  # any other network
 
 
 class Footer(In):
@@ -135,6 +141,8 @@ class Footer(In):
 
 
 class System(In):
+    maintenance: bool = False
+    maintenance_text: S(300) = "We are improving CIMS. Please come back soon."
     registration_open: bool = True
     timezone: S(60, True) = "Africa/Kigali"
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] = "RWF"

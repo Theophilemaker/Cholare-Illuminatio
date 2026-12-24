@@ -1,3 +1,4 @@
+import { HelpCentre } from '@/components/help';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -104,7 +105,7 @@ async function extra(slug: string, q: Record<string, string | undefined>): Promi
     case 'alumni/give-back': case 'alumni/contact': return <Reveal label={tx('Write to the alumni coordinator')} title={tx('Message to the alumni coordinator')}><ContactForm kind="alumni" /></Reveal>;
     case 'contact': { const c = site.contact; return <div className="grid gap-10 lg:grid-cols-[1fr_1.6fr]"><dl className="space-y-4 text-lg">{([['Email', c.email && <a className="link break-all" href={`mailto:${c.email}`}>{c.email}</a>], ['Phone', c.phone && <a className="link" href={`tel:${c.phone.replace(/[^+\d]/g, '')}`}>{c.phone}</a>], ['Location', c.map_url ? <a className="link" href={c.map_url} target="_blank" rel="noopener noreferrer">{c.location}</a> : c.location]] as [string, ReactNode][]).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-sm font-semibold text-muted">{tx(k)}</dt><dd>{v}</dd></div>)}</dl><div className="card p-6"><ContactForm /></div></div>; }
     case 'faq': return <div className="max-w-3xl divide-y divide-line border-y border-line">{(await get<{ question: string; answer: string }[]>('/site/faqs'))!.map((f) => <details key={f.question} className="group py-1"><summary className="min-h-11 py-3 font-semibold">{f.question}</summary><p className="pb-4 leading-relaxed">{f.answer}</p></details>)}</div>;
-    case 'help': return <Reveal label={tx('Send us a message')} title={tx('Message us')}><ContactForm /></Reveal>;
+    case 'help': return <><HelpCentre /><Reveal label={tx('Send us a message')} title={tx('Message us')}><ContactForm /></Reveal></>;
   }
   return null;
 }
@@ -130,5 +131,5 @@ export default async function CmsPage({ params, searchParams }: Props) { const t
   const more = await extra(page.slug, await searchParams);
   return <><Banner title={page.title} subtitle={page.subtitle} image={page.image}>
     {section && <nav aria-label={t(section.key)} className="mt-6 flex flex-wrap gap-x-6 gap-y-1">{section.children!.filter((c) => c.href !== '/join').map((c) => <Link key={c.href} href={c.href} aria-current={c.href === '/' + page.slug ? 'page' : undefined} className="border-b-2 border-transparent py-2 text-[.9375rem] font-semibold text-white/90 hover:text-gold aria-[current]:border-gold aria-[current]:text-gold">{t(c.key as Word)}</Link>)}</nav>}</Banner>
-    <div className="wrap space-y-10 py-12">{page.body && <Text>{page.body}</Text>}{more && <div>{more}</div>}</div></>;
+    <div className="wrap space-y-10 py-12">{page.slug === 'help' && more}{page.body && <Text>{page.body}</Text>}{page.slug !== 'help' && more && <div>{more}</div>}</div></>;
 }

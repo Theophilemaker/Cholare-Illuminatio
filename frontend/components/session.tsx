@@ -4,14 +4,14 @@ import { usePathname } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { useLook } from './theme';
-import { Field, Notice, PasswordInput, useTx } from './ui';
+import { Field, Notice, PasswordInput, useSite, useTx } from './ui';
 
 type S = { user: User; reload: () => Promise<void>; can: (p: string) => boolean };
 const Ctx = createContext<S | null>(null);
 export const useUser = () => useContext(Ctx)!;
 
 export function SessionGate({ children, passwordScreen }: { children: ReactNode; passwordScreen: ReactNode }) { const tx = useTx();
-  const path = usePathname(); const { adopt } = useLook();
+  const path = usePathname(); const { site } = useSite(); const { adopt } = useLook();
   const [user, setUser] = useState<User | null>(null);
   const [err, setErr] = useState(''); const first = useRef(true);
   const reload = useCallback(async () => {
@@ -21,6 +21,7 @@ export function SessionGate({ children, passwordScreen }: { children: ReactNode;
   useEffect(() => { reload(); }, [reload]);
   if (err && !user) return <main className="mx-auto max-w-lg p-8"><Notice kind="bad">{err}</Notice><button className="btn-gold mt-4" onClick={reload}>{tx('Try again')}</button></main>;
   if (!user) return <main className="grid min-h-dvh place-items-center text-muted" role="status">{tx('Loading…')}</main>;
+  if (site.maintenance && !user.is_full_access) return <main className="grid min-h-dvh place-items-center p-6 text-center"><div className="max-w-md"><img src="/brand/logo-mark.svg" alt="" className="mx-auto h-24" /><h1 className="mt-6 text-3xl">{tx('We will be back soon')}</h1><p className="mt-3 text-lg">{tx(site.maintenance)}</p><button className="btn-gold mt-6" onClick={() => location.reload()}>{tx('Try again')}</button></div></main>;
   return <Ctx.Provider value={{ user, reload, can: (p) => user.permissions.includes(p) }}>{user.must_change_password ? passwordScreen : children}</Ctx.Provider>;
 }
 

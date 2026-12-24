@@ -8,7 +8,7 @@ import type { Media } from '@/lib/types';
 import { useData, Wait } from '../session';
 import { Check, Empty, Field, Modal, Notice, Pic, useSite, useTx } from '../ui';
 
-export type F = { k: string; label: string; type?: 'text' | 'area' | 'markdown' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'image' | 'color' | 'range' | 'list' | 'highlights' | 'slug' | 'remote' | 'season' | 'code'; hint?: string; req?: boolean; options?: [string, string][]; from?: string; max?: number; half?: boolean; cat?: string; focal?: boolean; remote?: string; fallback?: string };
+export type F = { k: string; label: string; type?: 'text' | 'area' | 'markdown' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'image' | 'color' | 'range' | 'list' | 'highlights' | 'links' | 'slug' | 'remote' | 'season' | 'code'; hint?: string; req?: boolean; options?: [string, string][]; from?: string; max?: number; half?: boolean; cat?: string; focal?: boolean; remote?: string; fallback?: string };
 type V = Record<string, any>;
 
 /* ---------- upload and choose ---------- */
@@ -40,14 +40,14 @@ function ImageField({ f, v, set, image }: { f: F; v: V; set: (p: V) => void; ima
 
 const ICONS = ['music', 'users', 'heart', 'trophy', 'book', 'calendar', 'star', 'mic', 'church', 'sparkles'];
 function Items({ f, v, set }: { f: F; v: V; set: (p: V) => void }) { const tx = useTx();
-  const a: any[] = v[f.k] ?? []; const hi = f.type === 'highlights';
+  const a: any[] = v[f.k] ?? []; const hi = f.type === 'highlights'; const li = f.type === 'links';
   const up = (x: any[]) => set({ [f.k]: x }); const swap = (i: number, j: number) => { const b = [...a]; [b[i], b[j]] = [b[j], b[i]]; up(b); };
   return <fieldset><legend className="label">{tx(f.label)}</legend><ul className="space-y-2">{a.map((x, i) => <li key={i} className="flex flex-wrap items-center gap-2">
-    {hi ? <><select aria-label={tx('Icon')} value={x.icon} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, icon: e.target.value } : y))} className="input w-32">{ICONS.map((o) => <option key={o}>{o}</option>)}</select>
+    {li ? <><input aria-label={`${tx('Name of the network')} ${i + 1}`} placeholder={tx('Name of the network')} value={x.title} maxLength={30} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, title: e.target.value } : y))} className="input w-44 grow sm:grow-0" /><input type="url" aria-label={`${tx('Link')} ${i + 1}`} placeholder="https://" value={x.url} maxLength={300} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, url: e.target.value } : y))} className="input min-w-44 flex-1" /></> : hi ? <><select aria-label={tx('Icon')} value={x.icon} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, icon: e.target.value } : y))} className="input w-32">{ICONS.map((o) => <option key={o}>{o}</option>)}</select>
       {(['title', 'text', 'url'] as const).map((k) => <input key={k} aria-label={k === 'url' ? tx('Link') : k === 'title' ? tx('Title') : tx('Text')} placeholder={k === 'url' ? tx('Link') : k === 'title' ? tx('Title') : tx('Text')} value={x[k]} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, [k]: e.target.value } : y))} className="input min-w-32 flex-1" />)}</>
       : <input aria-label={`${f.label} ${i + 1}`} value={x} maxLength={80} onChange={(e) => up(a.map((y, j) => j === i ? e.target.value : y))} className="input flex-1" />}
     <button type="button" aria-label={tx('Move up')} disabled={!i} onClick={() => swap(i, i - 1)} className="grid size-11 place-items-center"><ArrowUp size={18} /></button><button type="button" aria-label={tx('Move down')} disabled={i === a.length - 1} onClick={() => swap(i, i + 1)} className="grid size-11 place-items-center"><ArrowDown size={18} /></button><button type="button" aria-label={tx('Remove')} onClick={() => up(a.filter((_, j) => j !== i))} className="grid size-11 place-items-center text-bad"><Trash2 size={18} /></button></li>)}</ul>
-    {a.length < (f.max ?? 8) && <button type="button" onClick={() => up([...a, hi ? { icon: 'music', title: '', text: '', url: '' } : ''])} className="btn-soft btn-sm mt-2.5"><Plus size={16} aria-hidden />{tx('Add')}</button>}</fieldset>;
+    {a.length < (f.max ?? 8) && <button type="button" onClick={() => up([...a, li ? { title: '', url: 'https://' } : hi ? { icon: 'music', title: '', text: '', url: '' } : ''])} className="btn-soft btn-sm mt-2.5"><Plus size={16} aria-hidden />{tx('Add')}</button>}{f.hint && <p className="mt-1.5 text-sm text-muted">{tx(f.hint)}</p>}</fieldset>;
 }
 function Remote({ f, p, v, set }: { f: F; p: any; v: V; set: (x: V) => void }) { const tx = useTx();
   const { data } = useData<any>(f.remote!); const list: any[] = data?.items ?? data?.people ?? data ?? [];
@@ -64,7 +64,7 @@ export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {},
   const known = fields.some((f) => f.k === err?.field);
   return <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">{fields.map((f) => { const wide = f.half ? '' : 'sm:col-span-2'; const e = err?.field === f.k ? err.message : undefined;
     if (f.type === 'image') return <div key={f.k} className={wide}><ImageField f={f} v={v} set={set} image={images[f.k] ?? null} />{e && <p className="text-sm text-bad">{e}</p>}</div>;
-    if (f.type === 'list' || f.type === 'highlights') return <div key={f.k} className={wide}><Items f={f} v={v} set={set} />{e && <p role="alert" className="mt-1 text-sm font-medium text-bad">{e}</p>}</div>;
+    if (f.type === 'list' || f.type === 'highlights' || f.type === 'links') return <div key={f.k} className={wide}><Items f={f} v={v} set={set} />{e && <p role="alert" className="mt-1 text-sm font-medium text-bad">{e}</p>}</div>;
     if (f.type === 'season') return <div key={f.k} className={wide}><span className="label">{tx(f.label)}</span><div className="flex flex-wrap gap-2.5">{SEASONS.map(([n, a, b]) => <button key={n} type="button" aria-pressed={v.navy === a && v.gold === b} onClick={() => set({ navy: a, gold: b })} className="flex min-h-11 items-center gap-2.5 rounded-full border-2 border-line py-1 pl-1.5 pr-4 font-semibold aria-pressed:border-ink"><span className="flex"><span className="size-8 rounded-l-full" style={{ background: a }} /><span className="size-8 rounded-r-full" style={{ background: b }} /></span>{tx(n)}</button>)}</div></div>;
     if (f.type === 'bool') return <div key={f.k} className={wide}><Check label={<>{tx(f.label)}{f.hint && <span className="block text-sm text-muted">{tx(f.hint)}</span>}</>} checked={!!v[f.k]} onChange={(x) => set({ [f.k]: x })} /></div>;
     return <div key={f.k} className={wide}><Field label={f.type === 'range' ? `${tx(f.label)}: ${v[f.k]}%` : f.label} hint={f.hint} required={f.req} error={e}>{(p) => {

@@ -16,3 +16,16 @@ self.addEventListener('fetch', (e) => {
     })));
   }
 });
+
+/* Notifications. The text comes encrypted from CIMS and is already in the language of the person. */
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { /* an empty message still shows something */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'CIMS', { body: d.title ? 'CIMS' : '', icon: '/icons/icon-192.png', badge: '/icons/favicon-48.png', data: { url: d.url || '/dashboard/notifications' } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || '/dashboard/notifications', location.origin);
+  if (url.origin !== location.origin) return;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((ws) => { const w = ws.find((x) => new URL(x.url).origin === location.origin); return w ? w.focus().then((x) => x.navigate(url.href)) : self.clients.openWindow(url.href); }));
+});

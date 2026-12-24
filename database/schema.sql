@@ -2389,5 +2389,52 @@ update roles set position = position + 1 where code in ('vocal_leader', 'family_
 
 UPDATE alembic_version SET version_num='0012' WHERE alembic_version.version_num = '0011';
 
+-- Running upgrade 0012 -> 0013
+
+CREATE TABLE server_secrets (
+    key VARCHAR(40) NOT NULL, 
+    value_enc TEXT NOT NULL, 
+    CONSTRAINT pk_server_secrets PRIMARY KEY (key)
+);
+
+CREATE TABLE email_texts (
+    key VARCHAR(40) NOT NULL, 
+    lang VARCHAR(2) NOT NULL, 
+    text VARCHAR(2000) NOT NULL, 
+    updated_by UUID, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_email_texts PRIMARY KEY (key, lang), 
+    CONSTRAINT fk_email_texts_updated_by FOREIGN KEY(updated_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE push_subscriptions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    endpoint VARCHAR(1000) NOT NULL, 
+    p256dh VARCHAR(120) NOT NULL, 
+    auth VARCHAR(40) NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_push_subscriptions PRIMARY KEY (id), 
+    CONSTRAINT fk_push_subscriptions_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_push_subscriptions_endpoint UNIQUE (endpoint)
+);
+
+CREATE INDEX ix_push_subscriptions_user_id ON push_subscriptions (user_id);
+
+CREATE TABLE saved_reports (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(120) NOT NULL, 
+    source VARCHAR(20) NOT NULL, 
+    setup JSONB NOT NULL, 
+    is_shared BOOLEAN DEFAULT false NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_saved_reports PRIMARY KEY (id), 
+    CONSTRAINT fk_saved_reports_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE CASCADE
+);
+
+UPDATE alembic_version SET version_num='0013' WHERE alembic_version.version_num = '0012';
+
 COMMIT;
 

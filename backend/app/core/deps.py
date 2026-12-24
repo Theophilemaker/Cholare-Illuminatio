@@ -2,6 +2,7 @@
 import hmac
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from time import monotonic
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select, text
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..models import AuditLog, LoginSession, User
 from .config import get_settings
-from .db import get_db
+from .db import SessionLocal, get_db
 from .permissions import PERMISSIONS
 from .security import token_hash
 
@@ -99,7 +100,21 @@ def basic_user(user: User | None = Depends(optional_user)) -> User:
     return user
 
 
+_maintenance = {"at": 0.0, "on": False}
+
+
+def closed_for(user: User) -> bool:
+    """During maintenance only the Admin works in CIMS. The setting is read again after ten seconds."""
+    from ..services.site import get_group
+    if monotonic() - _maintenance["at"] > 10 or not _maintenance["at"]:
+        with SessionLocal() as db:
+            _maintenance.update(at=monotonic(), on=get_group(db, "system").maintenance)
+    return _maintenance["on"] and not is_full_access(user)
+
+
 def current_user(user: User = Depends(basic_user)) -> User:
+    if closed_for(user):
+        raise HTTPException(503, {"code": "maintenance", "message": "CIMS is closed for maintenance. Please come back soon."})
     if user.must_change_password:
         raise HTTPException(403, {"code": "password_change_required", "message": "Choose a new password first."})
     return user

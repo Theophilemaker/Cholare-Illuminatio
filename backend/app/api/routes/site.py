@@ -7,6 +7,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ... import models as m
+from ...core import deps
 from ...core.db import get_db
 from ...core.deps import (audit, current_user, is_member, jsonable, now, optional_user, permissions_of, rate_limit, require, require_any)
 from ...models import User
@@ -32,6 +33,7 @@ def public_settings(db: Session) -> dict:
     T = m.Theme
     s["themes"] = [{"code": t.code, "name": t.name, "description": t.description, "category": t.category, "light": t.light, "dark": t.dark} for t in db.scalars(select(T).where(T.is_active).order_by(T.position, T.name))]
     sysg = get_group(db, "system")
+    s["maintenance"] = sysg.maintenance_text if sysg.maintenance else ""
     s["registration_open"], s["ai_public_assistant"], s["timezone"] = sysg.registration_open, sysg.ai_public_assistant, sysg.timezone
     return s
 
@@ -237,6 +239,8 @@ def write_settings(group: str, request: Request, data: dict = Body(), user: User
         raise HTTPException(422, {"field": str(err["loc"][0]) if err["loc"] else "", "message": err["msg"].removeprefix("Value error, ")})
     if group == "system" and value["currency"] != before["currency"] and db.scalar(select(m.FinanceEntry.id).limit(1)):
         raise HTTPException(409, {"field": "currency", "message": "The currency cannot change after finance records exist, because the totals would be wrong."})
+    if group == "system":
+        deps._maintenance["at"] = 0.0
     row = db.get(m.SiteSetting, group)
     if row:
         row.value, row.updated_by = value, user.id

@@ -79,7 +79,7 @@ def run_birthdays(db: Session) -> dict:
             announced += notify(db, [x for x in people if x.id != u.id], f"Today is {u.full_name}'s birthday", "Celebrate with us!", "/dashboard/birthdays")
         db.commit()
         done += 1
-        if cfg.birthday_emails and send(db, u.email, "birthday", say(u.language, "birthday", name=name), [greeting, ident.motto]) == "accepted":
+        if cfg.birthday_emails and send(db, u.email, "birthday", say(db, u.language, "birthday", name=name), [greeting, ident.motto]) == "accepted":
             emailed += 1
     return {"celebrated": done, "emails_accepted": emailed, "choir_notices": announced}
 

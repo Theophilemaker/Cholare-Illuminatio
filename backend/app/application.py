@@ -6,10 +6,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .api.routes import (ai, alumni, appearance, auth, automation, birthdays, care, certificates, custom_forms, daily, developer, documents, finance, followup, forms, groups, guestbook, handover, inventory, languages, music, oauth, people, polls, recognition, reports, resources, search, social,
+from .api.routes import (ai, alumni, appearance, auth, automation, birthdays, care, certificates, custom_forms, daily, developer, documents, finance, followup, forms, groups, guestbook, handover, inventory, languages, messages, music, oauth, people, polls, recognition, report_builder, reports, resources, search, social,
                          site, travel, videos, work)
 from .core.config import get_settings
 from .core.db import engine
+from .services import push  # noqa: F401  sends notifications after each saved change
+from .services.table import EXCEL
 
 cfg = get_settings()
 log = logging.getLogger("cims")
@@ -24,7 +26,16 @@ async def guard(request: Request, call_next):
         origin = request.headers.get("origin")
         if request.headers.get("x-cims-request") != "1" or (origin and origin.rstrip("/") != cfg.app_url):
             return JSONResponse({"message": "This request did not come from the CIMS website."}, 403)
-    response = await call_next(request)
+    path = request.scope["path"]
+    excel = path.startswith("/api/") and path.endswith(".xlsx")  # every list that exists as CSV exists as an Excel file too
+    if excel:
+        request.scope["path"] = path[:-5] + ".csv"
+        request.scope["raw_path"] = request.scope["path"].encode()
+    mark = EXCEL.set(excel)
+    try:
+        response = await call_next(request)
+    finally:
+        EXCEL.reset(mark)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Cache-Control", "no-store")
     return response
@@ -63,7 +74,7 @@ def health():
     """Says what is wrong in plain words, without showing any address or password."""
     try:
         with engine.connect() as c:
-            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.change_requests') is not null")).scalar()
+            tables = c.execute(text("select to_regclass('public.users') is not null and to_regclass('public.push_subscriptions') is not null")).scalar()
     except Exception as e:
         log.error("Health check failed", exc_info=e)
         t = str(e).lower()
@@ -76,5 +87,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router, videos.router, travel.router, custom_forms.router, search.router, followup.router, groups.router, social.router, appearance.router, daily.router):
+for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router, videos.router, travel.router, custom_forms.router, search.router, followup.router, groups.router, social.router, appearance.router, daily.router, report_builder.router, messages.router):
     app.include_router(r, prefix="/api")

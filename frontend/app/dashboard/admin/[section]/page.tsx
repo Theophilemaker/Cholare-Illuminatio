@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 import { RES } from '@/components/admin/config';
 import { AlumniAdmin } from '@/components/alumni';
 import { AutomationCentre } from '@/components/admin/automation';
+import { Emails } from '@/components/admin/emails';
 import { Developer } from '@/components/admin/developer';
 import { FormBuilder } from '@/components/custom-forms';
 import { FollowUp } from '@/components/followup';
@@ -18,7 +19,7 @@ import { useUser } from '@/components/session';
 import { Notice, useTx } from '@/components/ui';
 
 const PAGES: Record<string, [string, ComponentType]> = {
-  design: ['content.manage', Design], media: ['media.manage', MediaLibrary], members: ['members.view', Members], users: ['users.manage', Staff], messages: ['submissions.manage', Messages], reports: ['reports.view', Reports],
+  emails: ['content.manage', Emails], design: ['content.manage', Design], media: ['media.manage', MediaLibrary], members: ['members.view', Members], users: ['users.manage', Staff], messages: ['submissions.manage', Messages], reports: ['reports.view', Reports],
   events: ['events.manage', EventsAdmin], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings], alumni: ['alumni.manage', AlumniAdmin], automation: ['automation.manage', AutomationCentre], developer: ['developer.manage', Developer], followup: ['members.follow', FollowUp], placement: ['families.manage', Placement], themes: ['themes.manage', ThemeAdmin], 'form-builder': ['forms.manage', FormBuilder],
 };
 const ANY: Record<string, string[]> = { placement: ['families.manage', 'sections.manage'] };

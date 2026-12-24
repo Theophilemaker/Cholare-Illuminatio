@@ -1,13 +1,11 @@
 """Own profile, member administration, staff accounts, roles, attendance and reports."""
-import csv
-import io
 import secrets
 import string
 from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.orm import Session
@@ -21,6 +19,7 @@ from ...core.security import hash_password
 from ...models import User
 from ...services.accounts import end_sessions, full_access_count, give_role, send_verification, user_out
 from ...services.emailer import send
+from ...services.table import csv_file
 from ...services.texts import say
 from ...services.groups import leads, may_place, place
 from ...services.notify import TOPICS, active_members, for_person, full_ids, is_alum, notify, reaches, users_with
@@ -339,11 +338,11 @@ def decide(uid: UUID, body: DecisionIn, request: Request, actor: User = Depends(
             last = db.scalar(select(func.max(User.membership_number)).where(User.membership_number.like(f"CI-{year}-%")))
             u.membership_number = f"CI-{year}-{(int(last.rsplit('-', 1)[1]) if last else 0) + 1:04d}"
     db.add(m.MembershipEvent(user_id=u.id, actor_id=actor.id, from_status=old, to_status=body.decision, note=body.note))
-    title, line = say(u.language, body.decision + ".title"), say(u.language, body.decision)
+    title, line = say(db, u.language, body.decision + ".title"), say(db, u.language, body.decision)
     notify(db, [u], title, " ".join(x for x in (line, body.note) if x), "/dashboard/profile" if body.decision == "info_requested" else "/dashboard")
     audit(db, actor, f"member.{body.decision}", "user", u.id, u.full_name, before={"membership_status": old}, after={"membership_status": body.decision}, request=request)
     db.commit()
-    status = send(db, u.email, "membership", title, [say(u.language, "hello", name=u.full_name), line] + ([body.note] if body.note else []), (say(u.language, "open"), get_settings().app_url + "/dashboard"))
+    status = send(db, u.email, "membership", title, [say(db, u.language, "hello", name=u.full_name), line] + ([body.note] if body.note else []), (say(db, u.language, "open"), get_settings().app_url + "/dashboard"))
     return {"user": user_out(u), "email_status": status}
 
 
@@ -839,19 +838,13 @@ def export(name: Literal["members", "attendance", "registrations"], request: Req
         tz = local_now(db).tzinfo
         rows = [[e.starts_at.astimezone(tz).strftime("%Y-%m-%d %H:%M"), e.title, u.full_name, a.status, a.note] for a, e, u in db.execute(
             select(m.AttendanceRecord, m.Event, User).join(m.Event, m.Event.id == m.AttendanceRecord.event_id)
-            .join(User, User.id == m.AttendanceRecord.user_id).order_by(m.Event.starts_at.desc(), User.full_name))]
+            .join(User, User.id == m.AttendanceRecord.user_id).where(User.id.not_in(full_ids())).order_by(m.Event.starts_at.desc(), User.full_name))]
     else:
         head = ["Event", "Name", "Email", "Phone", "Registered"]
         q = select(m.EventRegistration, m.Event).join(m.Event, m.Event.id == m.EventRegistration.event_id)
         if event_id:
             q = q.where(m.Event.id == event_id)
         rows = [[e.title, r.full_name, r.email, r.phone, r.created_at.isoformat()] for r, e in db.execute(q.order_by(m.EventRegistration.created_at))]
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(head)
-    for r in rows:
-        # A leading = + - @ would run as a formula in Excel, so it is made plain text.
-        w.writerow([("'" + str(v)) if str(v or "")[:1] in ("=", "+", "-", "@", "\t") else ("" if v is None else v) for v in r])
     audit(db, user, "report.exported", "report", name, f"{name}: {len(rows)} rows", request=request)
     db.commit()
-    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="cims-{name}.csv"', "Cache-Control": "no-store"})
+    return csv_file(f"cims-{name}", head, rows)

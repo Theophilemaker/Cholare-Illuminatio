@@ -1461,3 +1461,41 @@ class ChangeRequest(Base):
     decided_by: Mapped[uuid.UUID | None] = fk("users.id")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (CheckConstraint("field in ('full_name')", name="ck_change_requests_field"), CheckConstraint("status in ('waiting','accepted','declined')", name="ck_change_requests_status"))
+
+
+# ---------------------------------------------------------------- reports, email texts, phone notifications
+class SavedReport(Base, Stamped):
+    __tablename__ = "saved_reports"
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120))
+    source: Mapped[str] = mapped_column(String(20))
+    setup: Mapped[dict] = mapped_column(JSONB)  # columns, filters, group
+    is_shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id", "CASCADE")
+
+
+class EmailText(Base):
+    """The choir's own words for an email. Without a row, the built-in text is used."""
+    __tablename__ = "email_texts"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    lang: Mapped[str] = mapped_column(String(2), primary_key=True)
+    text: Mapped[str] = mapped_column(String(2000))
+    updated_by: Mapped[uuid.UUID | None] = fk("users.id")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", "CASCADE", False, index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(120))
+    auth: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ServerSecret(Base):
+    """Keys that CIMS makes for itself, always encrypted."""
+    __tablename__ = "server_secrets"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value_enc: Mapped[str] = mapped_column(Text)

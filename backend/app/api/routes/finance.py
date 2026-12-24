@@ -1,6 +1,4 @@
 """Finance records. One person records, a different person approves, and nothing approved is ever rewritten."""
-import csv
-import io
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -16,6 +14,7 @@ from ... import models as m
 from ...core.db import get_db
 from ...core.deps import audit, jsonable, now, rate_limit, require
 from ...models import User
+from ...services.table import csv_file
 from ...services.notify import notify, users_with
 from ...services.site import get_group, local_now
 from .site import read_upload, store
@@ -229,15 +228,8 @@ def summary(year: Annotated[int, Field(ge=2000, le=2100)], _: User = Depends(req
 def export(request: Request, year: Year = None, kind: str = "", status: str = "", category: UUID | None = None, q: str = "",
            user: User = Depends(require("finance.view")), db: Session = Depends(get_db)):
     n, c = names(db), cats(db)
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(["Number", "Date", "Type", "Category", "Description", "From or to", "Method", "Reference", "Amount", "Currency", "Status", "Recorded by", "Decided by", "Note"])
-    count = 0
-    safe = lambda v: "'" + v if v[:1] in ("=", "+", "-", "@", "\t") else v
-    for e in db.scalars(filtered(year, kind, status, category, q).order_by(E.occurred_on, E.number)):
-        w.writerow([e.number, e.occurred_on, e.kind, safe(c.get(e.category_id, "")), safe(e.description), safe(e.party), e.method, safe(e.external_ref), e.amount, e.currency, e.status,
-                    safe(n.get(e.created_by, "")), safe(n.get(e.decided_by, "") or ""), safe(e.note)])
-        count += 1
-    audit(db, user, "report.exported", "report", "finance", f"finance: {count} rows", request=request)
+    rows = [[e.number, e.occurred_on, e.kind, c.get(e.category_id, ""), e.description, e.party, e.method, e.external_ref, e.amount, e.currency, e.status, n.get(e.created_by, ""), n.get(e.decided_by, ""), e.note]
+            for e in db.scalars(filtered(year, kind, status, category, q).order_by(E.occurred_on, E.number))]
+    audit(db, user, "report.exported", "report", "finance", f"finance: {len(rows)} rows", request=request)
     db.commit()
-    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="cims-finance{"-" + str(year) if year else ""}.csv"', "Cache-Control": "no-store"})
+    return csv_file(f'cims-finance{"-" + str(year) if year else ""}', ["Number", "Date", "Type", "Category", "Description", "From or to", "Method", "Reference", "Amount", "Currency", "Status", "Recorded by", "Decided by", "Note"], rows)
