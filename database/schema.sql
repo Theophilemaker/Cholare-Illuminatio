@@ -2560,5 +2560,53 @@ insert into role_permissions (role_code, permission) select code, 'pages.propose
 
 UPDATE alembic_version SET version_num='0014' WHERE alembic_version.version_num = '0013';
 
+-- Running upgrade 0014 -> 0015
+
+CREATE TABLE private_files (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    file_backend VARCHAR(20) NOT NULL, 
+    file_key VARCHAR(300) NOT NULL, 
+    file_name VARCHAR(200) NOT NULL, 
+    file_mime VARCHAR(100) NOT NULL, 
+    file_size INTEGER NOT NULL, 
+    created_by UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_private_files PRIMARY KEY (id), 
+    CONSTRAINT ck_private_files_kind CHECK (kind in ('form','receipt')), 
+    CONSTRAINT fk_private_files_created_by FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_private_files_created_by ON private_files (created_by);
+
+CREATE TABLE event_ratings (
+    event_id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    stars INTEGER NOT NULL, 
+    comment VARCHAR(600) DEFAULT '' NOT NULL, 
+    CONSTRAINT pk_event_ratings PRIMARY KEY (event_id, user_id), 
+    CONSTRAINT ck_event_ratings_stars CHECK (stars between 1 and 5), 
+    CONSTRAINT fk_event_ratings_event_id FOREIGN KEY(event_id) REFERENCES events (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_event_ratings_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+ALTER TABLE ai_providers ADD COLUMN price NUMERIC(10, 4) DEFAULT '0' NOT NULL;
+
+ALTER TABLE documents ADD COLUMN summary TEXT DEFAULT '' NOT NULL;
+
+ALTER TABLE documents ADD COLUMN summary_status VARCHAR(10) DEFAULT '' NOT NULL;
+
+ALTER TABLE finance_entries ADD COLUMN receipt_file_id UUID;
+
+ALTER TABLE finance_entries ADD CONSTRAINT fk_finance_entries_receipt_file_id FOREIGN KEY(receipt_file_id) REFERENCES private_files (id) ON DELETE SET NULL;
+
+ALTER TABLE songs ADD COLUMN skills VARCHAR(1000) DEFAULT '' NOT NULL;
+
+ALTER TABLE songs ADD COLUMN guidance TEXT DEFAULT '' NOT NULL;
+
+ALTER TABLE tasks ADD COLUMN category VARCHAR(20) DEFAULT '' NOT NULL;
+
+UPDATE alembic_version SET version_num='0015' WHERE alembic_version.version_num = '0014';
+
 COMMIT;
 

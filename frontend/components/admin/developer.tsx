@@ -1,10 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, download } from '@/lib/api';
 import { when } from '@/lib/format';
 import { useData, Title, Wait } from '../session';
-import { Notice, useSite, useTx } from '../ui';
+import { Field, Notice, useSite, useTx } from '../ui';
 import { OkIcon } from './automation';
 import { SETTINGS } from './config';
 import { Settings } from './fields';
@@ -17,8 +17,8 @@ const FIX: Record<string, string> = { 'Tables are up to date': 'Run in the backe
 export function Developer() {
   const tx = useTx(); const [tab, setTab] = useState('health');
   return <><Title sub={tx('Technical health, own style rules and the list of API addresses.')}>{tx('Developer')}</Title>
-    <div role="tablist" className="mb-6 flex gap-6 overflow-x-auto border-b border-line">{[['health', 'Health'], ['style', 'Website style'], ['storage', 'Video storage'], ['api', 'API list'], ['code', 'Changing the code']].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-11 whitespace-nowrap border-b-[3px] font-semibold ${tab === k ? 'border-gold' : 'border-transparent text-muted'}`}>{tx(l)}</button>)}</div>
-    {tab === 'health' ? <Health /> : tab === 'style' ? <div className="card space-y-5 p-6"><p className="max-w-[70ch] text-muted">{tx('These rules change the look of the public website at once, without a new deployment. Sign-in and dashboard never use them, so a mistake cannot lock you out. You can undo each change in the activity log.')}</p><Settings group="custom" fields={SETTINGS.custom} /></div> : tab === 'storage' ? <Storage /> : tab === 'api' ? <Api /> : <Code />}</>;
+    <div role="tablist" className="mb-6 flex gap-6 overflow-x-auto border-b border-line">{[['health', 'Health'], ['style', 'Website style'], ['storage', 'Video storage'], ['backup', 'Backup'], ['api', 'API list'], ['code', 'Changing the code']].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-11 whitespace-nowrap border-b-[3px] font-semibold ${tab === k ? 'border-gold' : 'border-transparent text-muted'}`}>{tx(l)}</button>)}</div>
+    {tab === 'health' ? <Health /> : tab === 'style' ? <div className="card space-y-5 p-6"><p className="max-w-[70ch] text-muted">{tx('These rules change the look of the public website at once, without a new deployment. Sign-in and dashboard never use them, so a mistake cannot lock you out. You can undo each change in the activity log.')}</p><Settings group="custom" fields={SETTINGS.custom} /></div> : tab === 'storage' ? <Storage /> : tab === 'backup' ? <Backup /> : tab === 'api' ? <Api /> : <Code />}</>;
 }
 function Health() {
   const tx = useTx(); const tz = useSite().site.timezone; const { data: d, error, load } = useData<any>('/admin/developer'); if (!d) return <Wait error={error} />;
@@ -38,6 +38,12 @@ function Storage() {
   return <div className="card max-w-3xl space-y-5 p-6"><Notice kind={d.ready ? 'good' : 'warn'}>{d.ready ? tx('The storage keys are saved.') : tx('The private video storage is not set up yet.')}</Notice><p>{tx('Private videos need a bucket that speaks S3, for example Cloudflare R2. The files go directly between the browser and the bucket, with links that end after an hour.')}</p>
     <ol className="prose list-decimal pl-6">{['Create a private bucket. Never switch on public access.', 'Create a key that can read and write only this bucket.', 'Add S3_ENDPOINT_URL, S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY to the server project in Vercel, and redeploy.', 'Come back here and press the button.'].map((x) => <li key={x}>{tx(x)}</li>)}</ol><button className="btn-gold" disabled={!d.ready} onClick={go}>{tx('Allow this website')}</button>{msg && <Notice kind={msg[0] ? 'good' : 'warn'}>{tx(msg[1])}</Notice>}
     <div><h2 className="mb-2 font-sans font-semibold">{tx('Rule for the CORS policy')}</h2><pre className="overflow-x-auto rounded-lg bg-tint p-4 text-sm" tabIndex={0}>{JSON.stringify(d.rules, null, 2)}</pre></div></div>;
+}
+function Backup() {
+  const tx = useTx(); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<[boolean, string] | null>(null);
+  const go = async () => { setBusy(true); setMsg(null); try { await download('/admin/developer/backup', { password: pw }, `cims-backup-${new Date().toISOString().slice(0, 10)}.zip`); setPw(''); setMsg([true, 'The backup is downloaded. Keep it in a safe place: it contains private information of people.']); } catch (e) { setMsg([false, (e as ApiError).message]); } setBusy(false); };
+  return <form className="card max-w-3xl space-y-5 p-6" onSubmit={(e) => { e.preventDefault(); go(); }}><p>{tx('This file has the records of the choir: members, attendance, activities, finance, tasks and settings. Make one every month, and before each new version.')}</p><p className="text-muted">{tx('Passwords, keys, pictures, files and private requests are not inside. Neon keeps the complete backup, and only Neon can bring the whole system back.')}</p>
+    <Field label={tx('Your password')} required>{(p) => <input {...p} type="password" autoComplete="current-password" className="input max-w-sm" value={pw} onChange={(e) => setPw(e.target.value)} />}</Field><button className="btn-gold" disabled={busy}>{busy ? tx('Please wait…') : tx('Download the backup')}</button>{msg && <Notice kind={msg[0] ? 'good' : 'bad'}>{tx(msg[1])}</Notice>}</form>;
 }
 function Code() {
   const tx = useTx();

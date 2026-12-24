@@ -57,7 +57,7 @@
 | Leadership handover; open work moves to the new leader | 5 | Tested | |
 | Annual, activity and committee reports for printing | 5 | Tested | Texts written by leaders |
 | AI services in the dashboard, website assistant, 19 assistants, limits, own saved answers | 6 | Implemented; tested with simulated answers | API key |
-| Automation Centre: 26 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
+| Automation Centre: 29 automations, switches, settings, history, run again, drafts with approval | 7 | Tested | CRON_SECRET; email for messages to guests |
 | Developer page: health, own style, API list | 6 | Tested | |
 | Each person chooses which notices to receive | 6 | Tested | |
 | Upload to YouTube in parts, continue after a broken connection | 8 | Tested with a stand-in for Google, not yet with a real channel | Google project; YouTube check for public uploads |
@@ -86,6 +86,17 @@
 | Free times of members, own order of the dashboard | 11 | Tested | |
 | Applications: Under review and Archived | 11 | Tested | |
 | Comparison of the finance records with the bank, mobile money or cash | 11 | Tested | |
+| Activity types retreat, competition and celebration | 12 | Tested | |
+| Evaluation of every activity by the people who were there, without names, and by the leaders | 12 | Tested | |
+| Categories of tasks | 12 | Tested | |
+| Receipts as PDF | 12 | Tested | |
+| A file as an answer in a form of members | 12 | Tested | |
+| Summaries of documents: AI writes, a leader checks | 12 | Tested with a stand-in for the AI | An AI key. You can also write the summary yourself |
+| Skills and preparation help for each song, shown in the rehearsal plan | 12 | Tested | |
+| Estimated cost of the AI services | 12 | Tested | The price from the list of the service |
+| Backup of the records, for the Admin | 12 | Tested | |
+| Drafts for the report of the day and of the year | 12 | Tested | CRON_SECRET. The report of the day starts turned off |
+| Videos in groups, with Special Events in the menu | 12 | Tested | |
 
 ## Planned, not in this version
 

@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 from datetime import timedelta
 from uuid import UUID
 
@@ -119,7 +120,7 @@ def forget_answer(aid: UUID, user: User = Depends(current_user), db: Session = D
 
 # ---------------------------------------------------------------- provider settings
 def provider_out(p: m.AIProvider) -> dict:
-    return {k: getattr(p, k) for k in ("id", "name", "base_url", "key_hint", "model", "priority", "is_enabled", "last_test_ok", "last_test_message")}
+    return {k: getattr(p, k) for k in ("id", "name", "base_url", "key_hint", "model", "priority", "is_enabled", "price", "last_test_ok", "last_test_message")}
 
 
 class ProviderIn(BaseModel):
@@ -129,6 +130,7 @@ class ProviderIn(BaseModel):
     model: str = Field(default="", max_length=120)
     priority: int = Field(default=1, ge=1, le=99)
     is_enabled: bool = False
+    price: Decimal = Field(default=Decimal(0), ge=0, le=1000, decimal_places=4)  # US dollars for a million tokens
 
 
 @router.get("/admin/ai")
@@ -136,8 +138,10 @@ def ai_settings(_: User = Depends(require("ai.configure")), db: Session = Depend
     U = m.AIUsage
     usage = db.execute(select(U.assistant, U.provider, func.count(), func.count().filter(U.ok.is_(False)), func.coalesce(func.sum(U.tokens), 0))
                        .where(U.created_at > now() - timedelta(days=30)).group_by(U.assistant, U.provider).order_by(func.count().desc())).all()
-    return {"presets": PRESETS, "providers": [provider_out(p) for p in db.scalars(select(m.AIProvider).order_by(m.AIProvider.priority))],
-            "usage": [{"assistant": a, "provider": p, "requests": n, "failed": f, "tokens": t} for a, p, n, f, t in usage]}
+    price = dict(db.execute(select(m.AIProvider.name, m.AIProvider.price)).all())
+    cost = lambda p, t: float(round(Decimal(t) * price.get(p, 0) / 1_000_000, 4))  # noqa: E731
+    return {"presets": PRESETS, "cost": round(sum(cost(p, t) for _, p, _, _, t in usage), 4), "providers": [provider_out(p) for p in db.scalars(select(m.AIProvider).order_by(m.AIProvider.priority))],
+            "usage": [{"assistant": a, "provider": p, "requests": n, "failed": f, "tokens": t, "cost": cost(p, t)} for a, p, n, f, t in usage]}
 
 
 def apply(p: m.AIProvider, body: ProviderIn) -> None:
@@ -145,6 +149,7 @@ def apply(p: m.AIProvider, body: ProviderIn) -> None:
     if p.id and url != p.base_url and not body.api_key:
         raise HTTPException(422, {"field": "api_key", "message": "Enter the key again when you change the address."})
     p.name, p.base_url, p.model, p.priority, p.is_enabled = body.name, url, body.model.strip(), body.priority, body.is_enabled
+    p.price = body.price
     if body.api_key:
         key = body.api_key.strip()
         p.api_key_enc, p.key_hint = encrypt(key), "…" + key[-4:]

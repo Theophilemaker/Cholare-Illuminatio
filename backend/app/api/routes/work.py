@@ -133,10 +133,14 @@ def edit_committee(cid: UUID, body: CommitteeIn, request: Request, actor: User =
 OPEN = ("pending", "in_progress", "under_review")
 
 
+TaskCategory = Literal["", "music", "liturgy", "event", "members", "finance", "communication", "logistics", "documents", "other"]
+
+
 class TaskIn(In):
     title: str = Field(min_length=2, max_length=200)
     description: str = Field(default="", max_length=8000)
     priority: Literal["low", "normal", "high", "urgent"] = "normal"
+    category: TaskCategory = ""
     due_on: date | None = None
     committee_id: UUID | None = None
     meeting_id: UUID | None = None
@@ -154,13 +158,15 @@ def task_ctx(db: Session):
 
 
 @router.get("/tasks")
-def tasks(view: Literal["mine", "all"] = "mine", status: str = "open", q: str = "", page: int = 1, user: User = Depends(member), db: Session = Depends(get_db)):
+def tasks(view: Literal["mine", "all"] = "mine", status: str = "open", category: TaskCategory = "", q: str = "", page: int = 1, user: User = Depends(member), db: Session = Depends(get_db)):
     T, mine = m.Task, select(m.TaskAssignee.task_id).where(m.TaskAssignee.user_id == user.id)
     s = select(T)
     if view == "mine":
         s = s.where(T.id.in_(mine))
     elif "tasks.manage" not in permissions_of(user):
         s = s.where(or_(T.id.in_(mine), T.committee_id.in_(my_committees(db, user))))
+    if category:
+        s = s.where(T.category == category)
     n, com, today = task_ctx(db)
     if status == "open":
         s = s.where(T.status.in_(OPEN))
@@ -198,7 +204,7 @@ def save_task(db: Session, t: m.Task, body: TaskIn, actor: User, request: Reques
     if body.meeting_id and not can_run(db, actor, db.get(m.Meeting, body.meeting_id)):
         raise HTTPException(422, {"field": "meeting_id", "message": "This meeting is not available."})
     check_people(db, [i for i in body.assignee_ids if i not in {a.user_id for a in t.assignees}], "assignee_ids")
-    for k in ("title", "description", "priority", "due_on", "committee_id", "meeting_id"):
+    for k in ("title", "description", "priority", "category", "due_on", "committee_id", "meeting_id"):
         setattr(t, k, getattr(body, k))
     if new:
         t.created_by, t.status = actor.id, "pending"

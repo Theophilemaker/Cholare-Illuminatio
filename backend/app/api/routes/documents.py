@@ -56,6 +56,8 @@ def out(d: D, user: User | None, names: dict, full: bool = False) -> dict:
     cur, last, work = current(d), d.versions[-1] if d.versions else None, staff(user)
     r = {"id": d.id, "title": d.title, "category": d.category, "description": d.description, "audience": d.audience, "is_archived": d.is_archived, "updated_at": d.updated_at,
          "current": {"id": cur.id, "number": cur.number, "file_name": cur.file_name, "file_size": cur.file_size, "date": cur.decided_at} if cur else None}
+    if cur and d.summary and (work or d.summary_status == "checked"):
+        r["summary"], r["summary_status"] = d.summary, d.summary_status
     if work:
         r["last"] = {"status": last.status, "number": last.number} if last else None
         r["people_ids"] = [p.user_id for p in d.people]
@@ -155,6 +157,7 @@ def edit(did: UUID, body: DocIn, request: Request, user: User = Depends(require(
     set_people(d, body, db)
     if d.audience == "people":
         doctext.forget(db, d)
+        d.summary = d.summary_status = ""
     audit(db, user, "document.updated", "document", d.id, label(d), request=request)
     db.commit()
     return out(d, user, names(db), True)
@@ -209,6 +212,7 @@ def decide(vid: UUID, body: Decide, request: Request, user: User = Depends(curre
         if body.action == "approve":
             db.flush()
             doctext.index(db, d, v)
+            d.summary = d.summary_status = ""  # the old summary belonged to the old text
         if v.created_by:
             notify(db, [db.get(User, v.created_by)], f"{'Document approved' if body.action == 'approve' else 'Document returned'}: {d.title}", v.decision_note[:300], "/dashboard/documents")
         if body.action == "approve" and d.audience == "people":
@@ -239,3 +243,37 @@ def delete(did: UUID, request: Request, user: User = Depends(require(MANAGE)), d
     for f in files:
         discard(*f)
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- summaries
+class SummaryIn(BaseModel):
+    text: str = Field(max_length=4000)
+
+
+@router.post("/documents/{did}/summary")
+def make_summary(did: UUID, user: User = Depends(require(MANAGE)), db: Session = Depends(get_db)):
+    """AI writes a draft. Readers see it only after a leader has checked it."""
+    from ...ai.provider import AIUnavailable
+    rate_limit(db, f"summary:{user.id}", 20, 3600)
+    d = find(db, did, user)
+    if not current(d) or d.audience == "people":
+        raise HTTPException(409, "Only an approved document for a group can have a summary by AI.")
+    try:
+        done = doctext.summarise(db, d, current(d), user.id)
+    except AIUnavailable as e:
+        raise HTTPException(503, f"The AI service does not answer now. {e}".strip())
+    if not done:
+        raise HTTPException(409, "This file has no text that CIMS can read. Write the summary yourself.")
+    return out(d, user, names(db), True)
+
+
+@router.put("/documents/{did}/summary")
+def check_summary(did: UUID, body: SummaryIn, request: Request, user: User = Depends(require(MANAGE)), db: Session = Depends(get_db)):
+    d = find(db, did, user)
+    if not current(d):
+        raise HTTPException(409, "This document is not approved yet.")
+    d.summary = body.text.strip()
+    d.summary_status = "checked" if d.summary else ""
+    audit(db, user, "document.summary_checked", "document", d.id, label(d), request=request)
+    db.commit()
+    return out(d, user, names(db), True)

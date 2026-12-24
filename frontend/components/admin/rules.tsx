@@ -19,7 +19,7 @@ const WHY: Record<string, [string, string, string]> = {
   weekly: ['Every week on one day', 'Message of the week', ''], monthly: ['Every month on one day', 'Message of the month', ''],
 };
 const NUM: Record<string, string> = { count: 'How many times', days: 'Number of days', day: 'Day of the month' };
-const KIND: [string, string][] = [['', 'Every activity'], ['rehearsal', 'Rehearsal'], ['concert', 'Concert'], ['mass', 'Holy Mass or service'], ['prayer', 'Prayer meeting'], ['workshop', 'Workshop or class'], ['meeting', 'Meeting'], ['outreach', 'Community outreach'], ['reunion', 'Alumni reunion'], ['event', 'Other event']];
+const KIND: [string, string][] = [['', 'Every activity'], ['rehearsal', 'Rehearsal'], ['concert', 'Concert'], ['mass', 'Holy Mass or service'], ['prayer', 'Prayer meeting'], ['workshop', 'Workshop or class'], ['meeting', 'Meeting'], ['outreach', 'Community outreach'], ['retreat', 'Retreat'], ['competition', 'Competition'], ['celebration', 'Celebration'], ['reunion', 'Alumni reunion'], ['event', 'Other event']];
 
 export function OwnRules() {
   const tx = useTx(); const tz = useSite().site.timezone; const { data: d, error, load } = useData<any>('/admin/rules'); const [edit, setEdit] = useState<any>(null); const [del, setDel] = useState<any>(null); const [err, setErr] = useState('');

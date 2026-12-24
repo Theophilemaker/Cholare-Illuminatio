@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from .. import models as m
 from ..core.deps import now
 from ..models import User
-from . import bucket
+from . import bucket, files
 from .emailer import send
 from .notify import active_members, alumni_users, notify, users_with
 from .site import get_group, local_now
@@ -44,14 +44,15 @@ class Auto:
     run: Callable | None = None
     params: list[Param] = field(default_factory=list)
     draft: bool = False
+    on: bool = True  # before the Admin decides
 
 
 REGISTRY: dict[str, Auto] = {}
 
 
-def auto(code, group, name, description, when="daily", need="automation.manage", params=(), draft=False):
+def auto(code, group, name, description, when="daily", need="automation.manage", params=(), draft=False, on=True):
     def add(fn):
-        REGISTRY[code] = Auto(code, group, name, description, when, need, fn, list(params), draft)
+        REGISTRY[code] = Auto(code, group, name, description, when, need, fn, list(params), draft, on)
         return fn
     return add
 
@@ -59,7 +60,7 @@ def auto(code, group, name, description, when="daily", need="automation.manage",
 def config(db: Session, code: str) -> tuple[bool, dict]:
     a, row = REGISTRY[code], db.get(m.Automation, code)
     saved = row.params if row else {}
-    return (row.is_enabled if row else True), {p.k: saved.get(p.k, p.default) for p in a.params}
+    return (row.is_enabled if row else a.on), {p.k: saved.get(p.k, p.default) for p in a.params}
 
 
 def enabled(db: Session, code: str) -> bool:
@@ -253,10 +254,10 @@ def guest_reminders(db, p):
     return {"emails": sent}
 
 
-@auto("event_preparation", "Activities", "Prepare big activities", "Reminds the organisers some days before a concert, mass, outreach or reunion.", need="events.manage", params=[DAYS("Days before", 7, 30)])
+@auto("event_preparation", "Activities", "Prepare big activities", "Reminds the organisers some days before a concert, mass, retreat, competition, outreach or reunion.", need="events.manage", params=[DAYS("Days before", 7, 30)])
 def event_preparation(db, p):
     today, n, tz = local_now(db).date(), 0, local_now(db).tzinfo
-    for e in db.scalars(select(m.Event).where(m.Event.status == "published", m.Event.kind.in_(["concert", "mass", "outreach", "reunion", "event"]), m.Event.starts_at > now(), m.Event.starts_at < now() + timedelta(days=int(p["days"]) + 1))):
+    for e in db.scalars(select(m.Event).where(m.Event.status == "published", m.Event.kind.in_(["concert", "mass", "outreach", "reunion", "retreat", "competition", "celebration", "event"]), m.Event.starts_at > now(), m.Event.starts_at < now() + timedelta(days=int(p["days"]) + 1))):
         day = e.starts_at.astimezone(tz).date()
         if 1 < (day - today).days <= int(p["days"]):
             n += tell_once(db, f"prepare:{e.id}:{day}", users_with(db, "events.manage"), f"Prepare now: {e.title}", f"{e.starts_at.astimezone(tz):%A %d %B, %H:%M}", "/dashboard/events")
@@ -391,7 +392,7 @@ def annual_reminder(db, p):
 
 
 # ---------------------------------------------------------------- report drafts, always checked by a person
-W = {"week": {"en": "Report of the week", "fr": "Rapport de la semaine", "rw": "Raporo y’icyumweru", "sw": "Ripoti ya wiki"}, "month": {"en": "Report of the month", "fr": "Rapport du mois", "rw": "Raporo y’ukwezi", "sw": "Ripoti ya mwezi"},
+W = {"week": {"en": "Report of the week", "fr": "Rapport de la semaine", "rw": "Raporo y’icyumweru", "sw": "Ripoti ya wiki"}, "day": {"en": "Report of the day", "fr": "Rapport du jour", "rw": "Raporo y’umunsi", "sw": "Ripoti ya siku"}, "year": {"en": "Report of the year", "fr": "Rapport de l’année", "rw": "Raporo y’umwaka", "sw": "Ripoti ya mwaka"}, "month": {"en": "Report of the month", "fr": "Rapport du mois", "rw": "Raporo y’ukwezi", "sw": "Ripoti ya mwezi"},
      "members": {"en": "Active members", "fr": "Membres actifs", "rw": "Abanyamuryango bakora", "sw": "Wanachama hai"}, "joined": {"en": "New members", "fr": "Nouveaux membres", "rw": "Abanyamuryango bashya", "sw": "Wanachama wapya"},
      "applicants": {"en": "Applications that wait", "fr": "Demandes en attente", "rw": "Ubusabe butegereje", "sw": "Maombi yanayosubiri"}, "activities": {"en": "Activities held", "fr": "Activités réalisées", "rw": "Ibikorwa byabaye", "sw": "Shughuli zilizofanyika"},
      "attendance": {"en": "Attendance", "fr": "Présence", "rw": "Ubwitabire", "sw": "Mahudhurio"}, "tasks_done": {"en": "Tasks completed", "fr": "Tâches terminées", "rw": "Imirimo yarangiye", "sw": "Kazi zilizokamilika"},
@@ -444,6 +445,45 @@ def report_month(db, p):
     return draft(db, "month", (first - timedelta(days=1)).replace(day=1), first, p)
 
 
+@auto("report_day", "Reports", "Report of the day", "The same for yesterday, every morning. It is off at the start, because each draft needs a leader who reads it.", "daily", "reports.view", REPORT, True, False)
+def report_day(db, p):
+    t = local_now(db).date()
+    return draft(db, "day", t - timedelta(days=1), t, p)
+
+
+@auto("report_year", "Reports", "Report of the year", "The same for the last full year, in January. The long annual report with your own words is under Printable reports.", "monthly", "reports.view", REPORT, True)
+def report_year(db, p):
+    t = local_now(db).date()
+    if t.month != 1:
+        return {"skipped": "Only in January"}
+    return draft(db, "year", date(t.year - 1, 1, 1), date(t.year, 1, 1), p)
+
+
+@auto("document_summaries", "Documents", "Summaries of documents", "AI writes a short draft for newly approved documents. A leader checks it before readers see it. The text of the document goes to your AI service.", need="documents.manage",
+      params=[Param("language", "Language of the text", "en", "language"), Param("leaders", "Also documents that only leaders read", False, "bool")], on=False)
+def document_summaries(db, p):
+    from ..ai.provider import AIUnavailable
+    from .doctext import summarise
+    n = 0
+    for d in db.scalars(select(m.Document).where(~m.Document.is_archived, m.Document.summary_status == "", m.Document.audience.in_(["members", "public", *(["leaders"] if p["leaders"] else [])])).order_by(m.Document.updated_at.desc()).limit(40)).all():
+        cur = next((v for v in reversed(d.versions) if v.status == "approved"), None)
+        if not cur or not once(db, f"job:summary:{cur.id}"):
+            continue
+        try:
+            n += summarise(db, d, cur, None, p["language"])
+        except AIUnavailable as e:
+            db.execute(delete(m.RateLimit).where(m.RateLimit.key == f"job:summary:{cur.id}"))  # try again tomorrow
+            db.commit()
+            return {"summaries": n, "skipped": str(e)}
+        if n >= 3:
+            break
+    db.commit()
+    if n:
+        notify(db, users_with(db, "documents.manage"), "Summaries of documents to check", "", "/dashboard/documents")
+        db.commit()
+    return {"summaries": n}
+
+
 @auto("travel_reminders", "Activities", "Journeys", "Reminds people to answer three days before a journey, and tells everyone the time and place one day before.", need="travel.manage")
 def travel_reminders(db, p):
     tz, today, n = local_now(db).tzinfo, local_now(db).date(), 0
@@ -468,6 +508,13 @@ def cleanup(db, p):
     for v in db.scalars(select(m.PrivateVideo).where(m.PrivateVideo.status == "uploading", m.PrivateVideo.created_at < now() - timedelta(days=2))):
         bucket.remove(v.file_key)
         db.delete(v)
+    used = {x for e in db.scalars(select(m.FormEntry.answers)) for x in e.values() if isinstance(x, str)}
+    for f in db.scalars(select(m.PrivateFile).where(m.PrivateFile.created_at < now() - timedelta(days=2))).all():
+        if str(f.id) not in used if f.kind == "form" else not db.scalar(select(m.FinanceEntry.id).where(m.FinanceEntry.receipt_file_id == f.id)):
+            key = (f.file_backend, f.file_key)
+            db.delete(f)
+            db.flush()
+            files.discard(*key)
     for t, col, keep in ((m.LoginSession, m.LoginSession.expires_at, 0), (m.OneTimeToken, m.OneTimeToken.expires_at, 7), (m.RateLimit, m.RateLimit.window_start, 40), (m.AIAnswer, m.AIAnswer.created_at, 90), (R, R.started_at, 400)):
         db.execute(delete(t).where(col < now() - timedelta(days=keep)))
     return {"private_requests_deleted": n}

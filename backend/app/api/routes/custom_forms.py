@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from ...core.config import get_settings
 from ...core.db import get_db
 from ...core.deps import audit, client_ip, current_user, is_full_access, is_leader, is_member, jsonable, now, permissions_of, rate_limit, require
 from ...models import User
+from ...services import files
 from ...services.emailer import send
 from ...services.notify import active_members, notify
 from ...services.table import csv_file
@@ -30,7 +31,7 @@ class Strict(BaseModel):
 
 class Question(Strict):
     id: str = Field(default="", max_length=12, pattern=r"^[a-z0-9]*$")
-    kind: Literal["text", "area", "number", "date", "one", "many", "yes"]
+    kind: Literal["text", "area", "number", "date", "one", "many", "yes", "file"]
     label: str = Field(min_length=1, max_length=300)
     hint: str = Field(default="", max_length=300)
     options: list[Annotated[str, Field(min_length=1, max_length=160)]] = Field(default=[], max_length=30)
@@ -54,6 +55,12 @@ class FormIn(Strict):
     steps: list[str] = Field(default=[], max_length=3)
     closes_at: datetime | None = None
     once: bool = False
+
+    @model_validator(mode="after")
+    def files_need_an_account(self):
+        if self.audience == "public" and any(q.kind == "file" for q in self.fields):
+            raise ValueError("Visitors cannot send files. Remove that question, or choose members")
+        return self
 
 
 def may_fill(f: F, user: User | None) -> bool:
@@ -90,11 +97,13 @@ def form_out(f: F) -> dict:
 def entry_out(db: Session, e: E, user: User, whole: bool = False) -> dict:
     d = {"id": e.id, "reference": e.reference, "title": db.get(F, e.form_id).title, "name": e.name, "status": e.status, "step": e.step, "steps": e.steps, "created_at": e.created_at, "mine": e.user_id == user.id, "can_decide": decides(e, user)}
     if whole:
+        ids = [UUID(e.answers[q["id"]]) for q in e.fields if q["kind"] == "file" and e.answers.get(q["id"])]
+        d["files"] = {str(i): n for i, n in db.execute(select(m.PrivateFile.id, m.PrivateFile.file_name).where(m.PrivateFile.id.in_(ids)))} if ids else {}
         d |= {"fields": e.fields, "answers": e.answers, "history": [{k: v for k, v in h.items() if k != "id"} for h in e.history], "email": e.email if e.user_id != user.id else "", "can_edit": e.user_id == user.id and e.status == "returned", "can_withdraw": e.user_id == user.id and e.status in ("waiting", "returned")}
     return d
 
 
-def clean(fields: list[dict], answers: dict) -> dict:
+def clean(fields: list[dict], answers: dict, db: Session | None = None, user: User | None = None) -> dict:
     """Checks each answer against its question. Anything else is refused."""
     out = {}
     for q in fields:
@@ -125,6 +134,14 @@ def clean(fields: list[dict], answers: dict) -> dict:
             if not isinstance(v, list) or not set(map(str, v)) <= set(q["options"]):
                 raise bad("Choose from the list.")
             v = [o for o in q["options"] if o in v]
+        elif k == "file":
+            try:
+                f = db.get(m.PrivateFile, UUID(str(v))) if db and user else None
+            except ValueError:
+                f = None
+            if not f or f.kind != "form" or f.created_by != user.id:
+                raise bad("Upload the file again.")
+            v = str(f.id)
         elif v is not True:
             raise bad("Please tick this box.") if q["required"] else bad("Choose from the list.")
         out[q["id"]] = v
@@ -268,7 +285,7 @@ def fill(fid: UUID, body: AnswersIn, user: User = Depends(current_user), db: Ses
     if f.once and db.scalar(select(E.id).where(E.form_id == fid, E.user_id == user.id, E.status != "withdrawn").limit(1)):
         raise HTTPException(409, "You have already sent this form.")
     rate_limit(db, f"form:{user.id}", 20, 3600)
-    answers = clean(f.fields, body.answers)
+    answers = clean(f.fields, body.answers, db, user)
     e = E(reference=reference(db), form_id=fid, user_id=user.id, name=user.full_name, email=user.email, fields=f.fields, answers=answers, steps=f.steps, status="waiting" if f.steps else "received", history=[])
     log(e, "sent", user.full_name)
     db.add(e)
@@ -295,7 +312,7 @@ def again(eid: UUID, body: AnswersIn, user: User = Depends(current_user), db: Se
     e = find_entry(db, eid, user)
     if e.user_id != user.id or e.status != "returned":
         raise HTTPException(409, "This form can no longer be changed.")
-    e.answers, e.status = clean(e.fields, body.answers), "waiting"
+    e.answers, e.status = clean(e.fields, body.answers, db, user), "waiting"
     log(e, "sent again", user.full_name)
     tell_next(db, e, db.get(F, e.form_id).title)
     db.commit()
@@ -347,6 +364,31 @@ def decide(eid: UUID, body: DecideIn, request: Request, user: User = Depends(cur
     if e.status in ("approved", "rejected") and not sender and e.email:
         send(db, e.email, "form_decision", f"{title} ({e.reference})", [f"Hello {e.name},", "Your request was approved." if e.status == "approved" else "Your request was not accepted.", *([body.note] if body.note else [])])
     return entry_out(db, e, user, True)
+
+
+@router.post("/form-files", status_code=201)
+def form_file(file: UploadFile = File(), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """A file that waits for its form. Without a form it is deleted after two days."""
+    if not (is_member(user) or is_leader(user)):
+        raise HTTPException(403, "This area opens when your membership is approved.")
+    rate_limit(db, f"files:{user.id}", 30, 3600)
+    f = m.PrivateFile(kind="form", created_by=user.id, **files.store(file, "forms", files.sniff_document, "Upload a PDF, Word, Excel, PowerPoint, JPG or PNG file. Files with macros are not accepted."))
+    db.add(f)
+    db.commit()
+    return {"id": f.id, "name": f.file_name}
+
+
+@router.get("/private-files/{fid}")
+def open_private(fid: UUID, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    f = db.get(m.PrivateFile, fid)
+    ok = False
+    if f and f.kind == "receipt":
+        ok = "finance.view" in permissions_of(user)
+    elif f:
+        ok = f.created_by == user.id or any(reads(e, user) for e in db.scalars(select(E).where(E.user_id == f.created_by)) if str(f.id) in e.answers.values())
+    if not ok:
+        raise HTTPException(404, "There is no file here.")
+    return files.send_file(f, request)
 
 
 # ---------------------------------------------------------------- visitors

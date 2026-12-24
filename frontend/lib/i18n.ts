@@ -19,6 +19,7 @@ const W = {
   activities: ['Activities', 'Ibikorwa', 'Activités', 'Shughuli'],
   rehearsals: ['Rehearsals', 'Imyitozo', 'Répétitions', 'Mazoezi'],
   events: ['Events', 'Ibirori', 'Événements', 'Matukio'],
+  special: ['Special Events', 'Ibirori byihariye', 'Événements spéciaux', 'Matukio maalumu'],
   performances: ['Concerts and Performances', 'Ibitaramo', 'Concerts et prestations', 'Matamasha na maonyesho'],
   calendar: ['Choir Calendar', 'Ingengabihe ya korali', 'Calendrier du chœur', 'Kalenda ya kwaya'],
   music: ['Music & Resources', "Umuziki n'imfashanyigisho", 'Musique et ressources', 'Muziki na rasilimali'],

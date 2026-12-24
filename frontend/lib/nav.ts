@@ -11,7 +11,7 @@ export const NAV: NavItem[] = [
     { key: 'rehearsals', href: '/activities/rehearsals' }, { key: 'events', href: '/activities/events' }, { key: 'performances', href: '/activities/performances' }, { key: 'calendar', href: '/activities/calendar' }] },
   { key: 'music', href: '/music/repertoire', children: [
     { key: 'repertoire', href: '/music/repertoire' }, { key: 'library', href: '/music/library' }, { key: 'learning', href: '/music/learning' }, { key: 'development', href: '/music/development' }] },
-  { key: 'media', href: '/media/gallery', children: [{ key: 'gallery', href: '/media/gallery' }, { key: 'videos', href: '/media/videos' }, { key: 'live', href: '/live' }, { key: 'performances', href: '/activities/performances' }] },
+  { key: 'media', href: '/media/gallery', children: [{ key: 'gallery', href: '/media/gallery' }, { key: 'videos', href: '/media/videos' }, { key: 'special', href: '/media/videos?group=special_event' }, { key: 'live', href: '/live' }, { key: 'performances', href: '/activities/performances' }] },
   { key: 'news', href: '/news', children: [
     { key: 'announcements', href: '/news/announcements' }, { key: 'latest', href: '/news' }, { key: 'achievements', href: '/news/achievements' }, { key: 'upcoming', href: '/activities/events' }] },
   { key: 'alumni', href: '/alumni', children: [

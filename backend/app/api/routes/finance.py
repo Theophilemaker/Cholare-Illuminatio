@@ -14,6 +14,7 @@ from ... import models as m
 from ...core.db import get_db
 from ...core.deps import audit, jsonable, now, rate_limit, require
 from ...models import User
+from ...services import files
 from ...services.table import csv_file
 from ...services.notify import notify, users_with
 from ...services.site import get_group, local_now
@@ -36,6 +37,7 @@ class EntryIn(BaseModel):
     method: Literal["cash", "mobile_money", "bank", "cheque", "other"] = "cash"
     external_ref: str = Field(default="", max_length=80)
     receipt_id: UUID | None = None
+    receipt_file_id: UUID | None = None
 
 
 def out(e: E, n: dict, cats: dict) -> dict:
@@ -90,6 +92,10 @@ def check(db: Session, body: EntryIn, user: User) -> None:
     if body.receipt_id:
         a = db.get(m.MediaAsset, body.receipt_id)
         if not a or a.category != "receipt":
+            raise HTTPException(422, {"field": "receipt_id", "message": "Upload the receipt again."})
+    if body.receipt_file_id:
+        f = db.get(m.PrivateFile, body.receipt_file_id)
+        if not f or f.kind != "receipt":
             raise HTTPException(422, {"field": "receipt_id", "message": "Upload the receipt again."})
 
 
@@ -149,9 +155,16 @@ def decide(eid: UUID, body: DecideIn, request: Request, user: User = Depends(req
 @router.post("/receipts", status_code=201)
 def receipt(file: UploadFile = File(), user: User = Depends(require("finance.manage")), db: Session = Depends(get_db)):
     rate_limit(db, f"upload:{user.id}", 120, 3600)
+    if file.file.read(5) == b"%PDF-":
+        file.file.seek(0)
+        f = m.PrivateFile(kind="receipt", created_by=user.id, **files.store(file, "receipts", files.sniff_document, "Upload a PDF or a photo."))
+        db.add(f)
+        db.commit()
+        return {"id": None, "file_id": f.id, "name": f.file_name}
+    file.file.seek(0)
     a = store(db, read_upload(file), file.filename or "", user, title="Receipt", alt_text="Receipt", category="receipt", is_public=False)
     db.commit()
-    return {"id": a.id}
+    return {"id": a.id, "file_id": None}
 
 
 # ---------------------------------------------------------------- categories, budgets, summary

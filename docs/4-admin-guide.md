@@ -327,6 +327,26 @@ Under **Design and banner > Menu**, change the order, hide parts or add own link
 
 Open **Finance > Compare with the statement**. Choose the account and write the balance of the statement. Mark each record that you find on it. CIMS shows the difference. A difference needs an explanation before you close. A closed comparison never changes.
 
+## Evaluation of activities
+
+**Programme > Evaluation of activities** shows the activities that are over. Write what went well, what to improve and the next steps. Members who were marked present or late get the button **How was it?** under **Events and rehearsals > Past**, for 30 days. You see the average and the words without names, and only after three answers. All of it appears in the printed report of the activity.
+
+## Summaries of documents
+
+Open a document with **Manage**. Write a short summary yourself, or press **Write a draft with AI** and correct it. Readers see it only after **Save and show it**. The automation **Summaries of documents** can write the drafts by itself. It is off at the start, because the text of the document goes to your AI service. A document for chosen people is never sent.
+
+## Files in forms
+
+Choose **File** as the type of answer. It works in forms for members and leaders. Only the sender and the people who may read the answer can open the file.
+
+## Cost of the AI services
+
+Under **System > AI settings**, open a service and write the price for a million tokens. The table below then shows an estimate for 30 days. The bill of the service is the exact amount.
+
+## Backup of the records
+
+**System > Developer > Backup** gives the Admin one zip file. Your password is asked again. It has no passwords, keys, pictures, files or private requests. It is for reading and for safety; only a Neon backup can bring the whole system back.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

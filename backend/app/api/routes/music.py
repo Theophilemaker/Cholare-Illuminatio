@@ -523,7 +523,7 @@ def get_event(db: Session, eid: UUID, user: User) -> m.Event:
 @router.get("/rehearsals")
 def rehearsals(user: User = Depends(member), db: Session = Depends(get_db)):
     E = m.Event
-    s = select(E).where(E.kind.in_(["rehearsal", "workshop", "concert", "mass"]), E.starts_at > now() - timedelta(days=60), E.status.in_(["published", "draft"] if teaches(user) else ["published"]))
+    s = select(E).where(E.kind.in_(["rehearsal", "workshop", "concert", "mass", "competition", "celebration", "outreach", "retreat"]), E.starts_at > now() - timedelta(days=60), E.status.in_(["published", "draft"] if teaches(user) else ["published"]))
     if not teaches(user):
         s = s.where(for_person(E, user))
     n = dict(db.execute(select(m.RehearsalItem.event_id, func.count()).group_by(m.RehearsalItem.event_id)).all())
@@ -534,7 +534,8 @@ def rehearsals(user: User = Depends(member), db: Session = Depends(get_db)):
 def rehearsal(eid: UUID, user: User = Depends(member), db: Session = Depends(get_db)):
     e, r = get_event(db, eid, user), db.get(m.RehearsalReview, eid)
     songs, secs = lookups(db)
-    items = [{**jsonable(i), "song": songs.get(i.song_id), "section": secs.get(i.section_id)} for i in db.scalars(select(m.RehearsalItem).where(m.RehearsalItem.event_id == eid).order_by(m.RehearsalItem.position))]
+    help_ = {i: (a, b) for i, a, b in db.execute(select(m.Song.id, m.Song.skills, m.Song.guidance))}
+    items = [{**jsonable(i), "skills": help_.get(i.song_id, ("", ""))[0], "guidance": help_.get(i.song_id, ("", ""))[1], "song": songs.get(i.song_id), "section": secs.get(i.section_id)} for i in db.scalars(select(m.RehearsalItem).where(m.RehearsalItem.event_id == eid).order_by(m.RehearsalItem.position))]
     review = jsonable(r, hide=("event_id", "updated_by", "created_at", "updated_at")) if r else {"objectives": "", "went_well": "", "to_improve": "", "next_steps": "", "share_review": False}
     if not teaches(user) and not review["share_review"]:
         review = {**review, "went_well": "", "to_improve": "", "next_steps": ""}

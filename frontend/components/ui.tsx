@@ -101,7 +101,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <dialog ref={ref} aria-labelledby={id} onClose={onClose} onCancel={onClose} className={`max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-line bg-card p-0 text-ink ${wide ? 'max-w-3xl' : 'max-w-lg'}`}>
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-line bg-card px-5 py-3.5"><h2 id={id} className="text-xl">{tx(title)}</h2><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 place-items-center rounded-full hover:bg-tint"><X size={20} /></button></div>
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-card px-5 py-3.5"><h2 id={id} className="min-w-0 text-xl [overflow-wrap:anywhere]">{tx(title)}</h2><button type="button" onClick={onClose} aria-label={tx('Close')} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-tint"><X size={20} /></button></div>
       <div className="p-5">{children}</div>
     </dialog>
   );

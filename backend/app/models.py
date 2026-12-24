@@ -318,6 +318,8 @@ class Song(Base, Stamped):
     voice_parts: Mapped[str] = mapped_column(String(80), default="SATB", server_default="SATB")
     learning_status: Mapped[str] = mapped_column(String(30), default="planned", server_default="planned")
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    skills: Mapped[str] = mapped_column(String(1000), default="", server_default="")  # what a singer needs for it
+    guidance: Mapped[str] = mapped_column(Text, default="", server_default="")  # how to prepare it
     is_public: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
 
 
@@ -684,6 +686,7 @@ class AIProvider(Base, Stamped):
     model: Mapped[str] = mapped_column(String(120), default="", server_default="")
     priority: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # 1 is tried first
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 4), default=0, server_default="0")  # US dollars for a million tokens, from the price list of the service
     last_test_ok: Mapped[bool | None] = mapped_column(Boolean)
     last_test_message: Mapped[str] = mapped_column(String(300), default="", server_default="")
 
@@ -779,6 +782,7 @@ class Task(Base, Stamped):
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     priority: Mapped[str] = mapped_column(String(10), default="normal", server_default="normal")
+    category: Mapped[str] = mapped_column(String(20), default="", server_default="")
     status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending", index=True)
     due_on: Mapped[date | None] = mapped_column(Date, index=True)
     committee_id: Mapped[uuid.UUID | None] = fk("committees.id", index=True)
@@ -1095,6 +1099,8 @@ class Document(Base, Stamped):
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     audience: Mapped[str] = mapped_column(String(10), default="leaders", server_default="leaders")
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    summary: Mapped[str] = mapped_column(Text, default="", server_default="")
+    summary_status: Mapped[str] = mapped_column(String(10), default="", server_default="")  # empty | draft (by AI, not checked) | checked
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     people: Mapped[list[DocumentPerson]] = relationship(cascade="all, delete-orphan", lazy="selectin")
     versions: Mapped[list[DocumentVersion]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="DocumentVersion.number")
@@ -1321,6 +1327,7 @@ class FinanceEntry(Base, Stamped):
     method: Mapped[str] = mapped_column(String(20), default="cash", server_default="cash")
     external_ref: Mapped[str] = mapped_column(String(80), default="", server_default="")
     receipt_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
+    receipt_file_id: Mapped[uuid.UUID | None] = fk("private_files.id")
     status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     decided_by: Mapped[uuid.UUID | None] = fk("users.id")
@@ -1586,3 +1593,29 @@ class FinanceMatch(Base):
     __tablename__ = "finance_matches"
     entry_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("finance_entries.id", ondelete="CASCADE"), primary_key=True)
     statement_id: Mapped[uuid.UUID] = fk("finance_statements.id", "CASCADE", False, index=True)
+
+
+# ---------------------------------------------------------------- version 12
+class PrivateFile(Base):
+    """A file inside a form, or a receipt as PDF. Who may open it depends on the form or the finance record."""
+    __tablename__ = "private_files"
+    id: Mapped[uuid.UUID] = pk()
+    kind: Mapped[str] = mapped_column(String(10))
+    file_backend: Mapped[str] = mapped_column(String(20))
+    file_key: Mapped[str] = mapped_column(String(300))
+    file_name: Mapped[str] = mapped_column(String(200))
+    file_mime: Mapped[str] = mapped_column(String(100))
+    file_size: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (CheckConstraint("kind in ('form','receipt')", name="ck_private_files_kind"),)
+
+
+class EventRating(Base):
+    """What a person thought of an activity. Leaders see the average, and the words without the name."""
+    __tablename__ = "event_ratings"
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    stars: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str] = mapped_column(String(600), default="", server_default="")
+    __table_args__ = (CheckConstraint("stars between 1 and 5", name="ck_event_ratings_stars"),)

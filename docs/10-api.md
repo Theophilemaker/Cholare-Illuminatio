@@ -1,0 +1,559 @@
+# API list
+
+370 addresses of version 12, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+
+- Every address begins with the address of the website. The website passes it to the server.
+- Sign-in uses a cookie that scripts cannot read. There are no API keys for outsiders.
+- Every change (POST, PUT, DELETE) needs the header `X-CIMS-Request: 1`.
+- The server checks the permission of the person on every call. 401 = please sign in, 403 = not allowed, 404 = not found or not for you, 422 = something in the form is wrong, 429 = too many tries.
+- Every address that ends with `.csv` also answers with `.xlsx`.
+
+## AI
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| POST | `/api/ai/chat` | Public Chat |
+| GET | `/api/ai/assistants` | Assistants |
+| POST | `/api/ai/assist` | Assist |
+| GET | `/api/ai/answers` | Only the person who kept them. Leaders cannot open them. |
+| DELETE | `/api/ai/answers/{aid}` | Forget Answer |
+| GET | `/api/admin/ai` | Ai Settings |
+| POST | `/api/admin/ai/providers` | Add Provider |
+| PUT | `/api/admin/ai/providers/{pid}` | Edit Provider |
+| DELETE | `/api/admin/ai/providers/{pid}` | Delete Provider |
+| GET | `/api/admin/ai/providers/{pid}/models` | Models |
+| POST | `/api/admin/ai/providers/{pid}/test` | Test Provider |
+
+## Alumni
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/alumni/home` | Home |
+| PUT | `/api/alumni/profile` | What the public can read is checked again when it changes. Hiding something works at once. |
+| GET | `/api/alumni/directory` | Directory |
+| PUT | `/api/alumni/events/{eid}/reply` | Reply |
+| GET | `/api/opportunities` | Opportunities |
+| POST | `/api/opportunities` | Offer |
+| POST | `/api/opportunities/{oid}` | Decide Opportunity |
+| GET | `/api/mentorship` | Mentorship |
+| POST | `/api/mentorship` | Ask |
+| POST | `/api/mentorship/{mid}` | Step |
+| POST | `/api/admin/alumni/{aid}/account` | Gives a checked record its own sign-in. The account can open the alumni area only. |
+| POST | `/api/admin/members/{uid}/to-alumni` | The person leaves the choir but stays connected. All other roles end now; the history stays. |
+| GET | `/api/admin/alumni-report` | Report |
+| POST | `/api/admin/contributions` | Thank |
+| DELETE | `/api/admin/contributions/{cid}` | Forget |
+| GET | `/api/admin/alumni.csv` | Export |
+
+## Appearance
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| PUT | `/api/me/look` | Save Look |
+| DELETE | `/api/me/look` | Forget Look |
+| GET | `/api/admin/themes` | Themes |
+| PUT | `/api/admin/themes` | The look of the website for a new visitor. Everybody can still choose another one. |
+| POST | `/api/admin/themes` | Add |
+| PUT | `/api/admin/themes/{code}` | Change |
+| DELETE | `/api/admin/themes/{code}` | Remove |
+| POST | `/api/admin/themes/{code}/reset` | Reset |
+
+## Authentication
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/auth/providers` | Providers |
+| POST | `/api/auth/register` | Register |
+| POST | `/api/auth/verify-email` | Verify Email |
+| POST | `/api/auth/resend-verification` | Resend |
+| POST | `/api/auth/forgot-password` | Same answer whether or not the account exists. |
+| POST | `/api/auth/reset-password` | Reset |
+| POST | `/api/auth/login` | Login |
+| POST | `/api/auth/mfa` | Mfa |
+| POST | `/api/auth/logout` | Logout |
+| GET | `/api/auth/me` | Me |
+| POST | `/api/auth/change-password` | Change Password |
+| GET | `/api/auth/security` | Security |
+| DELETE | `/api/auth/sessions/{sid}` | Drop Session |
+| POST | `/api/auth/2fa/setup` | Totp Setup |
+| POST | `/api/auth/2fa/enable` | Totp Enable |
+| POST | `/api/auth/2fa/disable` | Totp Disable |
+| GET | `/api/auth/oauth/{provider}/start` | Start |
+| GET | `/api/auth/oauth/{provider}/callback` | Callback |
+
+## Automation Centre
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/admin/automation` | Centre |
+| GET | `/api/admin/automation/runs` | Runs |
+| PUT | `/api/admin/automation/{code}` | Change |
+| POST | `/api/admin/automation/{code}/run` | Run |
+| POST | `/api/admin/automation/runs/{rid}/decide` | Decide |
+| GET | `/api/admin/rules` | Rules |
+| POST | `/api/admin/rules` | Create |
+| POST | `/api/admin/rules/preview` | Who would hear about it today, and in which words. Nothing is sent. |
+| PUT | `/api/admin/rules/{rid}` | Change |
+| DELETE | `/api/admin/rules/{rid}` | Remove |
+
+## Birthdays
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| POST | `/api/admin/jobs/daily` | Run Now |
+| GET | `/api/admin/jobs` | Jobs |
+| GET | `/api/birthdays` | Birthdays |
+| POST | `/api/birthdays/{uid}/wish` | Only today, only for a birthday that the whole choir may see, and once. |
+
+## Certificates
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/certificates` | Certificates |
+| POST | `/api/certificates` | Issue |
+| GET | `/api/certificates/options` | Options |
+| GET | `/api/certificates/{cid}` | Certificate |
+| POST | `/api/certificates/{cid}/withdraw` | Withdraw |
+| GET | `/api/site/certificate/{code}` | Anyone with the paper can check it. The answer shows only what is printed on the certificate. |
+
+## Committees, tasks and meetings
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/work/options` | What this person can choose from when creating work. Names only, and only for people who organise something. |
+| GET | `/api/committees` | Committees |
+| POST | `/api/committees` | Add Committee |
+| PUT | `/api/committees/{cid}` | Edit Committee |
+| GET | `/api/tasks` | Tasks |
+| POST | `/api/tasks` | Add Task |
+| GET | `/api/tasks/{tid}` | Task |
+| PUT | `/api/tasks/{tid}` | Edit Task |
+| POST | `/api/tasks/{tid}/progress` | The person doing the task reports progress. The organiser accepts it as completed, or sends it back. |
+| GET | `/api/meetings` | Meetings |
+| POST | `/api/meetings` | Add Meeting |
+| GET | `/api/meetings/{mid}` | Meeting |
+| PUT | `/api/meetings/{mid}` | Edit Meeting |
+| PUT | `/api/meetings/{mid}/minutes` | Save Minutes |
+| POST | `/api/meetings/{mid}/minutes/decision` | Decide Minutes |
+| GET | `/api/decisions` | Decisions |
+| POST | `/api/decisions` | Add Decision |
+| PUT | `/api/decisions/{did}` | Edit Decision |
+
+## Content management
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/admin/content/{name}` | List Items |
+| POST | `/api/admin/content/{name}` | Create |
+| PUT | `/api/admin/content/{name}/{item_id}` | Update |
+| DELETE | `/api/admin/content/{name}/{item_id}` | Remove |
+
+## Daily life
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/files/{kind}/{tid}` | List Files |
+| POST | `/api/files/{kind}/{tid}` | Add File |
+| GET | `/api/attachments/{aid}` | Open File |
+| DELETE | `/api/attachments/{aid}` | Delete File |
+| GET | `/api/admin/changes` | Changes |
+| POST | `/api/admin/changes/{qid}` | Decide |
+| GET | `/api/card` | Card |
+| POST | `/api/card/renew` | After a lost phone or a shared picture: the old code stops working at once. |
+| POST | `/api/checkin/{eid}` | A leader scans the card, or types the member number. Fifteen minutes after the start it counts as late. |
+
+## Developer
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/admin/developer` | Status |
+| GET | `/api/admin/developer/api` | Read from the running code, so it is always right. |
+| POST | `/api/admin/developer/backup` | The records as one zip file, for the Admin only. Passwords, keys, files and private requests stay out. Neon keeps the complete backup. |
+
+## Documents
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/documents` | Restricted documents never appear, not even their title. |
+| POST | `/api/documents` | Create |
+| GET | `/api/documents/{did}` | Document |
+| PUT | `/api/documents/{did}` | Edit |
+| DELETE | `/api/documents/{did}` | Delete |
+| GET | `/api/documents/files/{vid}` | Download |
+| POST | `/api/documents/{did}/versions` | A draft that was not approved yet is replaced. An approved version always stays in the history. |
+| POST | `/api/documents/versions/{vid}` | Decide |
+| POST | `/api/documents/{did}/archive` | Archive |
+| POST | `/api/documents/{did}/summary` | AI writes a draft. Readers see it only after a leader has checked it. |
+| PUT | `/api/documents/{did}/summary` | Check Summary |
+
+## Feedback and care
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/care` | Overview |
+| POST | `/api/care` | Create |
+| POST | `/api/care/code` | An anonymous sender reads the answer, and may write back, with the code shown once. |
+| POST | `/api/care/{rid}/answer` | Answer |
+| GET | `/api/care/inbox` | Inbox |
+| GET | `/api/care/inbox/{rid}` | One |
+| POST | `/api/care/inbox/{rid}` | Handle |
+
+## Finance
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/finance/entries` | Entries |
+| POST | `/api/finance/entries` | Add |
+| PUT | `/api/finance/entries/{eid}` | Edit |
+| POST | `/api/finance/entries/{eid}/decision` | Decide |
+| POST | `/api/finance/receipts` | Receipt |
+| GET | `/api/finance/categories` | Categories |
+| POST | `/api/finance/categories` | Save Category |
+| PUT | `/api/finance/categories/{cid}` | Save Category |
+| PUT | `/api/finance/budget/{year}` | Budget |
+| GET | `/api/finance/summary/{year}` | Summary |
+| GET | `/api/finance/export.csv` | Export |
+| GET | `/api/finance/statements` | Statements |
+| POST | `/api/finance/statements` | Create |
+| GET | `/api/finance/statements/{sid}` | Records of this account up to that day which no other statement has. |
+| DELETE | `/api/finance/statements/{sid}` | Remove |
+| PUT | `/api/finance/statements/{sid}/found` | Found |
+| POST | `/api/finance/statements/{sid}/close` | Close |
+
+## Follow-up of members
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/followup` | The last eight recorded activities of each member in four months. An excuse is not an absence. |
+| GET | `/api/followup/{uid}` | History |
+| POST | `/api/followup/{uid}` | Contacted |
+| DELETE | `/api/followup/{uid}/{fid}` | Remove |
+
+## Forms
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| POST | `/api/forms/contact` | Contact |
+| POST | `/api/forms/alumni` | An update is stored as a new pending record. It never changes an approved one until a leader checks it. |
+| POST | `/api/forms/events/{eid}/register` | Event Register |
+| POST | `/api/forms/newsletter` | Newsletter |
+| GET | `/api/admin/submissions` | Inbox |
+| PUT | `/api/admin/submissions/{sid}` | Update Submission |
+| GET | `/api/admin/registrations/{eid}` | Registrations |
+
+## Forms builder
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/form-builder` | Builder |
+| POST | `/api/form-builder` | New Form |
+| PUT | `/api/form-builder/{fid}` | Edit Form |
+| DELETE | `/api/form-builder/{fid}` | Delete Form |
+| POST | `/api/form-builder/{fid}/status` | Open Form |
+| GET | `/api/form-builder/{fid}/answers.csv` | Export |
+| GET | `/api/my-forms` | My Forms |
+| GET | `/api/form-roles` | Role Names |
+| POST | `/api/my-forms/{fid}` | Fill |
+| GET | `/api/form-entries/{eid}` | One |
+| PUT | `/api/form-entries/{eid}` | Again |
+| POST | `/api/form-entries/{eid}/withdraw` | Withdraw |
+| POST | `/api/form-entries/{eid}/decide` | Decide |
+| POST | `/api/form-files` | A file that waits for its form. Without a form it is deleted after two days. |
+| GET | `/api/private-files/{fid}` | Open Private |
+| GET | `/api/site/forms` | Public Forms |
+| GET | `/api/site/forms/{fid}` | Public Form |
+| POST | `/api/site/forms/{fid}` | Public Fill |
+
+## Guestbook
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/site/guestbook` | Guestbook |
+| POST | `/api/forms/guestbook` | Write |
+| GET | `/api/admin/guestbook` | Queue |
+| POST | `/api/admin/guestbook/{gid}` | Decide |
+
+## Inventory
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/inventory` | Items |
+| GET | `/api/inventory/items/{iid}` | One |
+| PUT | `/api/inventory/items/{iid}` | Edit |
+| POST | `/api/inventory/items` | Add |
+| POST | `/api/inventory/items/{iid}/move` | Move |
+| POST | `/api/inventory/items/{iid}/loans` | A manager lends directly. A member sends a request. |
+| POST | `/api/inventory/loans/{lid}` | Loan |
+| GET | `/api/inventory/export.csv` | Export |
+
+## Languages
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/site/interface/{lang}` | Corrections of interface words. The built-in translations are part of the website itself. |
+| GET | `/api/admin/translations/{lang}` | Content |
+| PUT | `/api/admin/translations/{lang}` | Save |
+| POST | `/api/admin/translations/{lang}/suggest` | Suggest |
+
+## Leadership handover
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/handovers` | Handovers |
+| POST | `/api/handovers` | Start |
+| GET | `/api/handovers/{hid}` | One |
+| PUT | `/api/handovers/{hid}` | Edit |
+| DELETE | `/api/handovers/{hid}` | Delete |
+| PUT | `/api/handovers/{hid}/report` | Write |
+| POST | `/api/handovers/{hid}/complete` | Complete |
+
+## Messages
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/admin/emails` | Emails |
+| PUT | `/api/admin/emails` | Write |
+| POST | `/api/admin/emails/test` | Goes only to the person who asks. |
+| GET | `/api/push/key` | Key |
+| POST | `/api/push` | Subscribe |
+| POST | `/api/push/off` | Unsubscribe |
+| POST | `/api/push/test` | Try Push |
+
+## Music learning
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/music/resources` | Resources |
+| POST | `/api/music/resources` | Add |
+| GET | `/api/music/resources/{rid}` | Resource |
+| PUT | `/api/music/resources/{rid}` | Edit |
+| DELETE | `/api/music/resources/{rid}` | Remove |
+| POST | `/api/music/resources/{rid}/done` | Done |
+| PUT | `/api/music/resources/{rid}/file` | Upload |
+| GET | `/api/music/resources/{rid}/file` | Download |
+| GET | `/api/music/overview` | Overview |
+| POST | `/api/music/goals` | Add Goal |
+| PUT | `/api/music/goals/{gid}` | Edit Goal |
+| DELETE | `/api/music/goals/{gid}` | Drop Goal |
+| PUT | `/api/music/plan` | Save Plan |
+| POST | `/api/music/sessions` | Add Session |
+| DELETE | `/api/music/sessions/{sid}` | Drop Session |
+| GET | `/api/music/quizzes` | Quizzes |
+| POST | `/api/music/quizzes` | Add Quiz |
+| GET | `/api/music/quizzes/{qid}` | Quiz |
+| PUT | `/api/music/quizzes/{qid}` | Edit Quiz |
+| DELETE | `/api/music/quizzes/{qid}` | Drop Quiz |
+| POST | `/api/music/quizzes/{qid}/submit` | Submit |
+| POST | `/api/music/quizzes/draft` | The AI suggests questions. Nothing is saved: the Maestro checks them in the editor first. |
+| GET | `/api/music/rehearsals` | Rehearsals |
+| GET | `/api/music/rehearsals/{eid}` | Rehearsal |
+| PUT | `/api/music/rehearsals/{eid}` | Save Rehearsal |
+| POST | `/api/music/feedback` | Feedback |
+| GET | `/api/music/progress` | The leader of a voice sees that voice. What members completed. Practice minutes are what each person wrote down themselves. |
+
+## People
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/profile` | My Profile |
+| PUT | `/api/profile` | Save Profile |
+| POST | `/api/profile/photo` | Photo |
+| GET | `/api/dashboard` | Dashboard |
+| GET | `/api/notifications` | Notifications |
+| PUT | `/api/notifications/settings` | Mute |
+| POST | `/api/notifications/read` | Read All |
+| GET | `/api/admin/members` | Members |
+| GET | `/api/admin/members/{uid}` | Member Detail |
+| PUT | `/api/admin/members/{uid}` | Edit Member |
+| POST | `/api/admin/members/{uid}/decision` | Decide |
+| POST | `/api/admin/members/{uid}/verify-email` | For when email delivery is not set up yet: the leader confirms the address in person. |
+| POST | `/api/admin/users` | Create Staff |
+| PUT | `/api/admin/users/{uid}` | Edit Staff |
+| POST | `/api/admin/users/{uid}/reset-password` | Admin Reset |
+| GET | `/api/admin/roles` | Roles |
+| POST | `/api/admin/roles` | An office that this choir has, for example Protocol or Logistics. It never starts with more than its maker has. |
+| DELETE | `/api/admin/roles/{code}` | Remove Role |
+| PUT | `/api/admin/roles/{code}` | Edit Role |
+| GET | `/api/member/events` | Member Events |
+| PUT | `/api/member/events/{eid}/rating` | Only people who were there, up to 30 days later. The name is never shown to anybody. |
+| GET | `/api/events/evaluations` | The last 60 activities that are over, with what is still missing. |
+| GET | `/api/events/{eid}/evaluation` | Evaluation |
+| PUT | `/api/events/{eid}/evaluation` | Write Evaluation |
+| PUT | `/api/member/events/{eid}/reply` | Reply |
+| GET | `/api/admin/events/{eid}/people` | Who said they can come, and who registered on the website. |
+| GET | `/api/events/{eid}/checklist` | Read Checklist |
+| PUT | `/api/events/{eid}/checklist` | Write Checklist |
+| PUT | `/api/events/{eid}/checklist/{item}` | A person ticks the own points. Organisers tick every point. |
+| GET | `/api/attendance/events` | Attendance Events |
+| GET | `/api/attendance/events/{eid}` | Attendance Sheet |
+| PUT | `/api/attendance/events/{eid}` | Save Attendance |
+| POST | `/api/member/events/{eid}/correct` | A member explains an absence or a mistake. The record changes only when a leader accepts. |
+| GET | `/api/attendance/requests` | Corrections |
+| POST | `/api/attendance/requests/{qid}` | Decide Correction |
+| GET | `/api/dashboard/stats` | Stats |
+| GET | `/api/admin/reports` | Reports |
+| GET | `/api/admin/reports/{name}.csv` | Export |
+
+## Polls and surveys
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/polls` | Polls |
+| POST | `/api/polls` | Create |
+| GET | `/api/polls/{pid}` | Poll |
+| PUT | `/api/polls/{pid}` | Edit |
+| DELETE | `/api/polls/{pid}` | Delete |
+| POST | `/api/polls/{pid}/status` | Status |
+| POST | `/api/polls/{pid}/vote` | Vote |
+| GET | `/api/polls/{pid}/export.csv` | Export |
+
+## Printable reports
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/reports/options` | Options |
+| GET | `/api/reports/annual/{year}` | Annual |
+| PUT | `/api/reports/annual/{year}` | Write |
+| GET | `/api/reports/event/{eid}` | Event |
+| GET | `/api/reports/committee/{cid}/{year}` | Committee |
+
+## Recognition
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/recognition` | Overview |
+| POST | `/api/recognition` | Give |
+| GET | `/api/recognition/ideas` | Facts from the records of the last 90 days. A leader decides; nothing is awarded automatically. |
+| PUT | `/api/recognition/{aid}` | Edit |
+| DELETE | `/api/recognition/{aid}` | Remove |
+| POST | `/api/recognition/{aid}/share` | The member decides if other members see it. |
+
+## Reports
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/report-builder` | Overview |
+| POST | `/api/report-builder/preview` | Preview |
+| POST | `/api/report-builder/file.csv` | Download |
+| POST | `/api/report-builder/saved` | Save |
+| PUT | `/api/report-builder/saved/{pid}` | Change |
+| DELETE | `/api/report-builder/saved/{pid}` | Remove |
+
+## Search and own data
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/search` | Search |
+| GET | `/api/my-data` | Everything that is stored under the own account, as one file. Keys and passwords stay out. |
+
+## Social activities
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/social` | Overview |
+| POST | `/api/social` | Create |
+| PUT | `/api/social/{eid}` | Change |
+| DELETE | `/api/social/{eid}` | Remove |
+| POST | `/api/social/{eid}/decide` | Decide |
+| POST | `/api/social/{eid}/finish` | Finish |
+
+## System
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/health` | Says what is wrong in plain words, without showing any address or password. |
+
+## Travel
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/travel` | Journeys |
+| POST | `/api/travel` | Create |
+| GET | `/api/travel/{tid}` | One |
+| PUT | `/api/travel/{tid}` | Edit |
+| DELETE | `/api/travel/{tid}` | Delete |
+| POST | `/api/travel/{tid}/status` | Status |
+| PUT | `/api/travel/{tid}/answer` | Answer |
+| PUT | `/api/travel/{tid}/places` | Who sits where and sleeps where. A vehicle or room is never fuller than it is. |
+| GET | `/api/travel/{tid}/list.csv` | Export |
+
+## Version 11
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| POST | `/api/ai/documents` | Each person gets answers only from documents that this person may open. |
+| GET | `/api/pages/proposals` | Proposals |
+| POST | `/api/pages/proposals` | Propose |
+| POST | `/api/pages/proposals/{pid}` | Decide |
+| GET | `/api/free-times` | Numbers for planning. Names are shown only to leaders who may see members. |
+| PUT | `/api/me/dashboard` | Arrange |
+
+## Videos
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/videos/studio` | Studio |
+| GET | `/api/videos/youtube/connect` | Connect |
+| GET | `/api/videos/youtube/callback` | Callback |
+| DELETE | `/api/videos/youtube` | Disconnect |
+| POST | `/api/videos/youtube/uploads` | Begin |
+| PUT | `/api/videos/youtube/uploads/{uid}` | Part |
+| GET | `/api/videos/youtube/uploads/{uid}` | After a lost connection: how much does YouTube have? |
+| DELETE | `/api/videos/youtube/uploads/{uid}` | Forget |
+| POST | `/api/videos/youtube/refresh` | Asks YouTube who can watch each video now. |
+| GET | `/api/videos/private` | Private List |
+| POST | `/api/videos/private` | Private New |
+| POST | `/api/videos/private/{vid}/finish` | Looks at the file itself before anyone can watch it. |
+| GET | `/api/videos/private/{vid}/watch` | Watch |
+| PUT | `/api/videos/private/{vid}` | Private Edit |
+| DELETE | `/api/videos/private/{vid}` | Private Delete |
+| GET | `/api/videos/storage` | Storage |
+| POST | `/api/videos/storage/allow` | Allow |
+
+## Voices and families
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/groups/board` | Board |
+| POST | `/api/groups/place` | Place People |
+| GET | `/api/groups/suggest` | A fair division: every family gets members of every voice. Nothing changes until somebody accepts it. |
+| GET | `/api/groups/moves` | Moves |
+| GET | `/api/groups/{kind}/{gid}` | Read |
+| POST | `/api/groups/{kind}/{gid}/posts` | An official announcement to the group. It cannot be answered, so it never becomes a chat. |
+| DELETE | `/api/groups/{kind}/{gid}/posts/{pid}` | Unpost |
+| POST | `/api/groups/{kind}/{gid}/refer` | A leader asks Suivi des membres to contact somebody. Only that office reads the note. |
+
+## Website
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/site` | Site |
+| GET | `/api/site/home` | Home |
+| GET | `/api/site/pages/{slug}` | Page |
+| GET | `/api/site/page-list` | Page List |
+| GET | `/api/site/news` | News |
+| GET | `/api/site/news/{slug}` | News Item |
+| GET | `/api/site/events` | Events |
+| GET | `/api/site/events/{event_id}` | Event |
+| GET | `/api/site/limits` | How much more a member sees. The pages tell it to visitors. |
+| GET | `/api/site/streams` | Site Streams |
+| GET | `/api/site/gallery` | Gallery |
+| GET | `/api/site/videos` | Videos |
+| GET | `/api/site/songs` | Songs |
+| GET | `/api/site/sections` | The four voices. |
+| GET | `/api/site/families` | Public Families |
+| GET | `/api/site/leaders` | Leaders |
+| GET | `/api/site/history` | Published moments, oldest first, and leaders of earlier years. |
+| GET | `/api/site/faqs` | Faqs |
+| GET | `/api/site/alumni` | Only people who agreed to be listed, and never their email or phone. |
+| GET | `/api/site/search` | Search |
+| GET | `/api/admin/settings/{group}` | Read Settings |
+| PUT | `/api/admin/settings/{group}` | Write Settings |
+| GET | `/api/media/{media_id}/{width}` | Serve |
+| GET | `/api/media/{media_id}/file/download` | The largest size as a file. By default only for approved members who are signed in. |
+| GET | `/api/admin/media` | List Media |
+| POST | `/api/admin/media` | Upload |
+| PUT | `/api/admin/media/{media_id}` | Edit Media |
+| DELETE | `/api/admin/media/{media_id}` | Pages that used the picture fall back to the built-in one. The file is kept, so this can be undone. |
+| GET | `/api/admin/audit` | Audit List |
+| POST | `/api/admin/audit/{log_id}/restore` | Put a setting, record or picture back to how it was before the logged change. |

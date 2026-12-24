@@ -1,25 +1,32 @@
 """For the developer of CIMS: is everything working, and which addresses does the API have? Values of secrets are never shown."""
+import io
+import json
 import platform
 import sys
 import time
+import zipfile
 from datetime import timedelta
+from decimal import Decimal
 from importlib.metadata import version
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, select, text
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.encoders import jsonable_encoder
+from pydantic import BaseModel, Field
+from sqlalchemy import LargeBinary, func, select, text
 from sqlalchemy.orm import Session
 
 from ... import models as m
 from ...core.config import get_settings
 from ...core.db import get_db
-from ...core.deps import now, require
-from ...models import User
+from ...core.deps import audit, is_full_access, now, rate_limit, require
+from ...core.security import verify_password
+from ...models import Base, User
 from ...services import bucket
 
 router = APIRouter(prefix="/admin/developer", tags=["Developer"])
 CAN = require("developer.manage")
-VERSION = "11.0"
+VERSION = "12.0"
 
 
 @router.get("")
@@ -54,3 +61,37 @@ def api_list(request: Request, _: User = Depends(CAN)):
         for method, o in ops.items():
             out.setdefault((o.get("tags") or ["Other"])[0], []).append({"method": method.upper(), "path": path, "text": (o.get("description") or o.get("summary") or "").split("\n")[0]})
     return [{"group": g, "items": v} for g, v in sorted(out.items())]
+
+
+# ---------------------------------------------------------------- backup
+class BackupIn(BaseModel):
+    password: str = Field(max_length=200)
+
+
+SKIP = {"login_sessions", "one_time_tokens", "rate_limits", "stored_files", "server_secrets", "push_subscriptions", "oauth_identities", "document_texts", "care_requests", "care_notes", "care_views", "poll_voters", "event_ratings"}
+
+
+@router.post("/backup")
+def backup(body: BackupIn, request: Request, user: User = Depends(CAN), db: Session = Depends(get_db)):
+    """The records as one zip file, for the Admin only. Passwords, keys, files and private requests stay out. Neon keeps the complete backup."""
+    if not is_full_access(user):
+        raise HTTPException(403, "Only the Admin can do this.")
+    rate_limit(db, f"backup:{user.id}", 5, 3600)
+    if not user.password_hash or not verify_password(body.password, user.password_hash):
+        raise HTTPException(422, {"field": "password", "message": "The password is not correct."})
+    hide = lambda c: c.endswith(("_enc", "_hash", "_token", "_key")) or c.startswith("totp") or "password" in c or c == "card_code"  # noqa: E731
+    buf, total = io.BytesIO(), 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for t in Base.metadata.sorted_tables:
+            if t.name in SKIP:
+                continue
+            cols = [c for c in t.columns if not hide(c.name) and not isinstance(c.type, LargeBinary)]
+            rows = [dict(r._mapping) for r in db.execute(select(*cols))]
+            total += len(rows)
+            z.writestr(f"{t.name}.json", json.dumps(jsonable_encoder(rows, custom_encoder={Decimal: str}), ensure_ascii=False, indent=1))
+        z.writestr("README.txt", f"CIMS {VERSION}, {now():%Y-%m-%d %H:%M} UTC, {total} records.\nThis file contains private information of people. Keep it in a safe place.\nIt has no passwords, keys, pictures, files or private requests. The complete backup is in Neon.\n")
+    if buf.tell() > 4_200_000:
+        raise HTTPException(413, "The records are too large for one download. Use the backup of Neon.")
+    audit(db, user, "system.backup", "system", "backup", f"{total} records", request=request)
+    db.commit()
+    return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="cims-backup-{now():%Y-%m-%d}.zip"', "Cache-Control": "no-store"})

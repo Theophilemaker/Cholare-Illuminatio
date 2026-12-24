@@ -7,7 +7,10 @@ Website: Next.js, React, TypeScript, Tailwind CSS (`frontend`). Server: Python, 
 3. What is finished and what is planned: [docs/3-features.md](docs/3-features.md)
 4. Daily use, and who does what: [docs/4-admin-guide.md](docs/4-admin-guide.md)
 5. Already using the first version: [docs/5-upgrade.md](docs/5-upgrade.md)
-6. YouTube upload and private videos: [docs/7-youtube-and-videos.md](docs/7-youtube-and-videos.md)
+6. For members: [docs/8-member-guide.md](docs/8-member-guide.md)
+7. Technical maintenance: [docs/9-maintenance.md](docs/9-maintenance.md)
+8. List of the API: [docs/10-api.md](docs/10-api.md)
+9. YouTube upload and private videos: [docs/7-youtube-and-videos.md](docs/7-youtube-and-videos.md)
 
 ## How the parts work together
 

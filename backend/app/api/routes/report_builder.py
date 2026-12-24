@@ -85,7 +85,7 @@ def tasks(db, f, tz):
     T = m.Task
     names, teams = dict(db.execute(select(User.id, User.full_name)).all()), dict(db.execute(select(m.Committee.id, m.Committee.name)).all())
     for t in db.scalars(select(T).where(*between(T.due_on, f.since, f.until)).order_by(T.due_on.desc().nulls_last()).limit(MOST + 1)):
-        yield {"title": t.title, "people": ", ".join(sorted(names.get(a.user_id, "") for a in t.assignees)), "committee": teams.get(t.committee_id, ""), "priority": t.priority, "status": t.status, "due": t.due_on, "finished": day(t.completed_at, tz)}
+        yield {"title": t.title, "people": ", ".join(sorted(names.get(a.user_id, "") for a in t.assignees)), "committee": teams.get(t.committee_id, ""), "category": t.category, "priority": t.priority, "status": t.status, "due": t.due_on, "finished": day(t.completed_at, tz)}
 
 
 def practice(db, f, tz):
@@ -118,7 +118,7 @@ SOURCES = {
     "attendance": Source("Attendance", "reports.view", "date", [Col("date", "Date", "time"), Col("activity", "Activity"), Col("kind", "Type", "choice"), Col("name", "Name"), VOICE, FAMILY, Col("status", "Status", "choice"), Col("note", "Note")], attendance),
     "events": Source("Activities", "reports.view", "date", [Col("date", "Date", "time"), Col("title", "Title"), Col("kind", "Type", "choice"), Col("category", "Category", "choice"), Col("venue", "Place"), Col("status", "Status", "choice"),
                                                              Col("audience", "Audience", "choice"), FAMILY, Col("present", "Present", "number"), Col("absent", "Absent", "number"), Col("percent", "Attendance %", "number")], events),
-    "tasks": Source("Tasks", "tasks.manage", "due", [Col("title", "Title"), Col("people", "Responsible"), Col("committee", "Committee", "choice"), Col("priority", "Priority", "choice"), Col("status", "Status", "choice"), Col("due", "Due", "date"), Col("finished", "Finished", "time")], tasks),
+    "tasks": Source("Tasks", "tasks.manage", "due", [Col("title", "Title"), Col("people", "Responsible"), Col("committee", "Committee", "choice"), Col("category", "Category", "choice"), Col("priority", "Priority", "choice"), Col("status", "Status", "choice"), Col("due", "Due", "date"), Col("finished", "Finished", "time")], tasks),
     "practice": Source("Music learning", "music.teach", "", [Col("name", "Name"), VOICE, FAMILY, Col("lessons", "Lessons done", "number"), Col("minutes", "Practice minutes", "number"), Col("quiz", "Quiz average %", "number"), Col("tries", "Quizzes done", "number")], practice),
     "finance": Source("Finance", "finance.view", "date", [Col("number", "Number"), Col("date", "Date", "date"), Col("type", "Type", "choice"), Col("category", "Category", "choice"), Col("description", "Description"), Col("party", "From or to"),
                                                           Col("method", "Method", "choice"), Col("amount", "Amount", "money"), Col("status", "Status", "choice")], finance),

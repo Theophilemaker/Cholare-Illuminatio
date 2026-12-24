@@ -328,6 +328,8 @@ class SongIn(In):
     voice_parts: S(80) = "SATB"
     learning_status: Literal["planned", "learning", "ready"] = "planned"
     notes: S(4000) = ""
+    skills: S(1000) = ""
+    guidance: S(4000) = ""
     is_public: bool = True
 
 
@@ -432,7 +434,7 @@ class GreetingIn(In):
 
 
 class EventIn(In):
-    kind: Literal["rehearsal", "event", "concert", "mass", "prayer", "workshop", "meeting", "outreach", "reunion"] = "event"
+    kind: Literal["rehearsal", "event", "concert", "mass", "prayer", "workshop", "meeting", "outreach", "reunion", "retreat", "competition", "celebration"] = "event"
     title: S(160, True)
     summary: S(300) = ""
     description: S(10000) = ""

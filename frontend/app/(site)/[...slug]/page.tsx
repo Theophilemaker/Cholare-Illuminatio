@@ -79,6 +79,7 @@ async function Timeline() { const tx = await getTx();
 type Song = { id: string; title: string; composer: string; arranger: string; language: string; category: string; difficulty: string; voice_parts: string };
 type Alum = { full_name: string; years_active: string; voice_family: string; occupation: string; location: string; story: string; offers_mentorship: boolean };
 
+const GROUP: Record<string, string> = { performance: 'Concerts and performances', worship: 'Worship and praise', rehearsal: 'Choir rehearsals', family_practice: 'Choir family practices', tutorial: 'Tutorials and vocal training', special_event: 'Special events', other: 'Other recordings' };
 async function extra(slug: string, q: Record<string, string | undefined>): Promise<ReactNode> { const tx = await getTx();
   const site = await getSite(), tz = site.timezone;
   switch (slug) {
@@ -96,7 +97,9 @@ async function extra(slug: string, q: Record<string, string | undefined>): Promi
     case 'activities/calendar': return <Calendar month={q.month} tz={tz} />;
     case 'music/repertoire': { const s = (await getMine<Song[]>('/site/songs'))!; return s.length ? <><div className="overflow-x-auto rounded-xl border border-line bg-card"><table className="w-full min-w-[640px] text-left"><thead className="bg-navy text-white"><tr>{['Song', 'Composer', 'Language', 'Category', 'Voices'].map((x) => <th key={x} className="px-4 py-3 text-sm">{tx(x)}</th>)}</tr></thead><tbody>{s.map((x) => <tr key={x.id} className="border-t border-line"><td className="px-4 py-3 font-semibold">{x.title}</td><td className="px-4 py-3">{x.composer}{x.arranger && tx(' (arr. {0})', x.arranger)}</td><td className="px-4 py-3">{x.language}</td><td className="px-4 py-3">{x.category}</td><td className="px-4 py-3">{x.voice_parts}</td></tr>)}</tbody></table></div><More kind="songs" /></> : <Empty>{tx('The song list is being prepared by the Maestro.')}</Empty>; }
     case 'media/gallery': { const g = (await getMine<Media[]>('/site/gallery'))!; const l = await limits(); return g.length ? <><Gallery items={g} download={l.can_download} small={!l.can_download} /><More kind="gallery" /></> : <Empty>{tx('Photos will appear here soon.')}</Empty>; }
-    case 'media/videos': { const v = (await getMine<VideoItem[]>('/site/videos'))!; return v.length ? <><Videos items={v} /><More kind="videos" /></> : <Empty>{tx('Videos will appear here soon.')}</Empty>; }
+    case 'media/videos': { const all = (await getMine<VideoItem[]>('/site/videos'))!; const v = q.group ? all.filter((x) => x.category === q.group) : all; const groups = [...new Set(all.map((x) => x.category))];
+      const bar = (groups.length > 1 || q.group) && <nav aria-label={tx('Video groups')} className="mb-6 flex flex-wrap gap-2">{['', ...groups.filter((g) => GROUP[g])].map((g) => <Link key={g} href={g ? `/media/videos?group=${g}` : '/media/videos'} aria-current={(q.group ?? '') === g ? 'page' : undefined} className={`btn btn-sm border ${(q.group ?? '') === g ? 'border-link bg-navy text-white' : 'border-line bg-card hover:bg-tint'}`}>{g ? tx(GROUP[g]) : tx('All videos')}</Link>)}</nav>;
+      return v.length ? <>{bar}<Videos items={v} /><More kind="videos" /></> : q.group ? <>{bar}<Empty>{tx('There are no videos in this group yet.')}</Empty></> : <Empty>{tx('Videos will appear here soon.')}</Empty>; }
     case 'news': case 'news/announcements': case 'news/achievements': case 'alumni/stories': {
       const kind = { news: '', 'news/announcements': 'announcement', 'news/achievements': 'achievement', 'alumni/stories': 'story' }[slug];
       const n = (await get<NewsItem[]>(`/site/news?kind=${kind}`))!; return n.length ? n.map((x) => <NewsRow key={x.id} n={x} />) : <Empty>{tx('Nothing has been published here yet.')}</Empty>; }

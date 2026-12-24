@@ -12,6 +12,7 @@ from ... import models as m
 from ...core.db import get_db
 from ...core.deps import audit, is_member, permissions_of, require
 from ...models import User
+from .people import rating_of
 from ...services.notify import active_members
 from ...services.site import get_group, local_now
 
@@ -106,7 +107,7 @@ def event(eid: UUID, _: User = Depends(VIEW), db: Session = Depends(get_db)):
     return {"title": e.title, "kind": e.kind, "starts_at": e.starts_at, "venue": e.venue, "summary": e.summary, "status": e.status, "attendance": marks([(s, sum(1 for r in rows if r.status == s)) for s in {r.status for r in rows}]),
             "people": [{"name": names.get(r.user_id, ""), "status": r.status} for r in sorted(rows, key=lambda r: names.get(r.user_id, ""))],
             "registrations": db.scalar(select(func.count()).select_from(m.EventRegistration).where(m.EventRegistration.event_id == eid)),
-            "review": {k: getattr(rv, k) for k in ("went_well", "to_improve", "next_steps")} if rv else None,
+            "rating": rating_of(db, eid), "review": {k: getattr(rv, k) for k in ("went_well", "to_improve", "next_steps")} if rv else None,
             "guestbook": [{"name": g.name, "note": g.message} for g in db.scalars(select(m.GuestbookEntry).where(m.GuestbookEntry.event_id == eid, m.GuestbookEntry.status == "approved"))]}
 
 

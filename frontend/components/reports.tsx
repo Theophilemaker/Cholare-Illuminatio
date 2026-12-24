@@ -8,7 +8,7 @@ import { Empty, useSite, useTx } from './ui';
 import { FormModal, Select, TASK } from './work';
 
 type Opt = [string, string][];
-const EVENT: Record<string, string> = { rehearsal: 'Rehearsals', concert: 'Concerts', mass: 'Masses', prayer: 'Prayers', workshop: 'Workshops', meeting: 'Meetings', outreach: 'Outreach', reunion: 'Reunions', event: 'Other activities' };
+const EVENT: Record<string, string> = { rehearsal: 'Rehearsals', concert: 'Concerts', mass: 'Masses', prayer: 'Prayers', workshop: 'Workshops', meeting: 'Meetings', outreach: 'Outreach', reunion: 'Reunions', retreat: 'Retreats', competition: 'Competitions', celebration: 'Celebrations', event: 'Other activities' };
 const MARK: Opt = [['present', 'Present'], ['late', 'Late'], ['excused', 'Excused'], ['absent', 'Absent']];
 const MEET: Record<string, string> = { planned: 'Planned', held: 'Held', cancelled: 'Cancelled' };
 const DEC: Record<string, string> = { open: 'Open', in_progress: 'In progress', done: 'Done', withdrawn: 'Withdrawn' };
@@ -53,6 +53,7 @@ function EventReport({ id }: { id: string }) {
     <Part title={tx('Attendance')}>{d.people.length ? <><Rows rows={marks(tx, d.attendance)} /><div className="mt-5"><Table head={[tx('Name'), tx('Status')]} rows={d.people.map((p: any) => [p.name, tx(MARK.find(([k]) => k === p.status)?.[1] ?? p.status)])} /></div></> : <p className="text-muted">{tx('Nothing recorded yet.')}</p>}</Part>
     {d.registrations > 0 && <Part title={tx('Guests')}><Rows rows={[[tx('Website registrations'), d.registrations]]} /></Part>}
     {d.review && (d.review.went_well || d.review.to_improve || d.review.next_steps) && <Part title={tx('Review')}><div className="space-y-4">{([['went_well', 'What went well'], ['to_improve', 'What to improve'], ['next_steps', 'Next steps']] as Opt).filter(([k]) => d.review[k]).map(([k, l]) => <div key={k}><h3 className="font-semibold">{tx(l)}</h3><Lines>{d.review[k]}</Lines></div>)}</div></Part>}
+    {d.rating.average !== null && <Part title={tx('What members thought')}><p className="mb-3 font-semibold">{tx('{0} of 5, from {1} answers', d.rating.average, d.rating.answers)}</p>{d.rating.comments.length > 0 && <ul className="list-disc space-y-1 pl-5">{d.rating.comments.map((c: string, i: number) => <li key={i} className="whitespace-pre-wrap">{c}</li>)}</ul>}</Part>}
     {d.guestbook.length > 0 && <Part title={tx('What guests said')}><ul className="space-y-3">{d.guestbook.map((g: any, i: number) => <li key={i}><Lines>{g.note}</Lines><p className="text-sm text-muted">{g.name}</p></li>)}</ul></Part>}</article>;
 }
 

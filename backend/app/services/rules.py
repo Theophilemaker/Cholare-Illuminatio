@@ -14,7 +14,7 @@ from .site import local_now
 
 log = logging.getLogger("cims.rules")
 R = m.AutomationRule
-KINDS = ("rehearsal", "concert", "mass", "prayer", "workshop", "meeting", "outreach", "reunion", "event")
+KINDS = ("rehearsal", "concert", "mass", "prayer", "workshop", "meeting", "outreach", "reunion", "retreat", "competition", "celebration", "event")
 # trigger: (permission of the leader who makes it, numbers with limits, words, about a person?, page for the person, page for leaders)
 TRIGGERS = {
     "absences": ("members.follow", {"count": (1, 20, 3), "days": (7, 180, 30)}, ("name", "count", "days"), True, "/dashboard/events", "/dashboard/admin/followup"),

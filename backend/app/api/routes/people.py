@@ -589,13 +589,81 @@ def member_events(when: str = "upcoming", user: User = Depends(member), db: Sess
     q = q.where(E.starts_at >= cut).order_by(E.starts_at) if when == "upcoming" else q.where(E.starts_at < cut).order_by(E.starts_at.desc())
     mine = {a.event_id: a.status for a in db.scalars(select(m.AttendanceRecord).where(m.AttendanceRecord.user_id == user.id))}
     reply = {r.event_id: r.answer for r in db.scalars(select(m.EventReply).where(m.EventReply.user_id == user.id))}
+    rated = {r.event_id: {"stars": r.stars, "comment": r.comment} for r in db.scalars(select(m.EventRating).where(m.EventRating.user_id == user.id))}
     asked = {q.event_id: q.status for q in db.scalars(select(m.AttendanceRequest).where(m.AttendanceRequest.user_id == user.id))}
-    return [{**jsonable(e, hide=("budget", "decision_note", "outcome")), "asked": asked.get(e.id), "my_attendance": mine.get(e.id), "my_reply": reply.get(e.id), "checklist": [x for x in e.checklist if x.get("user_id") == str(user.id)]} for e in db.scalars(q.limit(100))]
+    return [{**jsonable(e, hide=("budget", "decision_note", "outcome")), "asked": asked.get(e.id), "my_attendance": mine.get(e.id), "my_rating": rated.get(e.id), "my_reply": reply.get(e.id), "checklist": [x for x in e.checklist if x.get("user_id") == str(user.id)]} for e in db.scalars(q.limit(100))]
 
 
 class ReplyIn(BaseModel):
     answer: Literal["yes", "no", "maybe"]
     note: str = Field(default="", max_length=200)
+
+
+class RatingIn(BaseModel):
+    stars: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=600)
+
+
+@router.put("/member/events/{eid}/rating")
+def rate_event(eid: UUID, body: RatingIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    """Only people who were there, up to 30 days later. The name is never shown to anybody."""
+    A, e = m.AttendanceRecord, db.get(m.Event, eid)
+    here = db.scalar(select(A.id).where(A.event_id == eid, A.user_id == user.id, A.status.in_(["present", "late"])))
+    if not e or not here or e.starts_at > now() or e.starts_at < now() - timedelta(days=30):
+        raise HTTPException(409, "You can evaluate an activity where you were present, up to 30 days later.")
+    db.merge(m.EventRating(event_id=eid, user_id=user.id, stars=body.stars, comment=body.comment.strip()))
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/events/evaluations")
+def evaluations(_: User = Depends(require("events.manage")), db: Session = Depends(get_db)):
+    """The last 60 activities that are over, with what is still missing."""
+    E, R = m.Event, m.EventRating
+    n = dict(db.execute(select(R.event_id, func.count()).group_by(R.event_id)).all())
+    done = {r.event_id for r in db.scalars(select(m.RehearsalReview)) if r.went_well or r.to_improve or r.next_steps}
+    return [{"id": e.id, "title": e.title, "kind": e.kind, "starts_at": e.starts_at, "answers": n.get(e.id, 0), "reviewed": e.id in done} for e in db.scalars(select(E).where(E.status == "published", E.starts_at < now()).order_by(E.starts_at.desc()).limit(60))]
+
+
+REVIEW = ("went_well", "to_improve", "next_steps")
+
+
+class ReviewIn(BaseModel):
+    went_well: str = Field(default="", max_length=4000)
+    to_improve: str = Field(default="", max_length=4000)
+    next_steps: str = Field(default="", max_length=4000)
+
+
+@router.get("/events/{eid}/evaluation")
+def evaluation(eid: UUID, _: User = Depends(require("events.manage")), db: Session = Depends(get_db)):
+    e = db.get(m.Event, eid)
+    if not e or e.status == "private":
+        raise HTTPException(404, "Activity not found.")
+    return {"title": e.title, **rating_of(db, eid), "review": {k: getattr(rv, k) if (rv := db.get(m.RehearsalReview, eid)) else "" for k in REVIEW}}
+
+
+def rating_of(db: Session, eid: UUID) -> dict:
+    """With fewer than three answers a leader could guess who wrote them, so only the number is shown."""
+    rows = list(db.scalars(select(m.EventRating).where(m.EventRating.event_id == eid)))
+    enough = len(rows) >= 3
+    return {"answers": len(rows), "average": round(sum(r.stars for r in rows) / len(rows), 1) if enough else None, "comments": sorted(r.comment for r in rows if r.comment) if enough else []}
+
+
+@router.put("/events/{eid}/evaluation")
+def write_evaluation(eid: UUID, body: ReviewIn, request: Request, user: User = Depends(require("events.manage")), db: Session = Depends(get_db)):
+    e = db.get(m.Event, eid)
+    if not e or e.status == "private":
+        raise HTTPException(404, "Activity not found.")
+    rv = db.get(m.RehearsalReview, eid)
+    if not rv:
+        rv = m.RehearsalReview(event_id=eid)
+        db.add(rv)
+    for k in REVIEW:
+        setattr(rv, k, getattr(body, k).strip())
+    rv.updated_by = user.id
+    audit(db, user, "event.evaluated", "events", eid, e.title, request=request)
+    db.commit()
+    return evaluation(eid, user, db)
 
 
 @router.put("/member/events/{eid}/reply")
