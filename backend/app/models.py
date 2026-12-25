@@ -211,6 +211,27 @@ class RateLimit(Base):
 
 
 # ---------------------------------------------------------------- website content
+class Album(Base, Stamped):
+    """What happened: the pictures of one Mass, concert or journey share these words."""
+    __tablename__ = "albums"
+    id: Mapped[uuid.UUID] = pk()
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    happened_on: Mapped[date | None] = mapped_column(Date)
+    place: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    credit: Mapped[str] = mapped_column(String(120), default="", server_default="")
+
+
+class ShortFilm(Base, Stamped):
+    """The short film without sound that plays on the homepage. One small file; the browser makes it small before the upload."""
+    __tablename__ = "short_films"
+    id: Mapped[uuid.UUID] = pk()
+    file_backend: Mapped[str] = mapped_column(String(20))
+    file_key: Mapped[str] = mapped_column(String(200))
+    file_mime: Mapped[str] = mapped_column(String(60))
+    file_size: Mapped[int] = mapped_column(Integer)
+
+
 class MediaAsset(Base, Stamped):
     __tablename__ = "media_assets"
     id: Mapped[uuid.UUID] = pk()
@@ -223,6 +244,8 @@ class MediaAsset(Base, Stamped):
     credit: Mapped[str] = mapped_column(String(120), default="", server_default="")  # who took the picture
     category: Mapped[str] = mapped_column(String(30), default="general", server_default="general")
     in_gallery: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    album_id: Mapped[uuid.UUID | None] = fk("albums.id")
+    album: Mapped["Album | None"] = relationship(lazy="selectin")
     is_public: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     storage_backend: Mapped[str] = mapped_column(String(20))
     storage_key: Mapped[str] = mapped_column(String(200))  # folder that holds original + WebP sizes

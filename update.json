@@ -1,6 +1,6 @@
 {
-  "version": "24.1",
-  "before": "24.0",
+  "version": "24.2",
+  "before": "24.1",
   "needs": "backend/alembic/versions/0028_planner.py",
-  "message": "storage page and start checklist"
+  "message": "three developers, pictures in groups, whole logo, moving pictures, short film"
 }

@@ -87,10 +87,10 @@ dialog[open].from-left { animation-name: slide-in; } dialog[open].from-right { a
 /* Changing background pictures: each one moves inside its frame, and comes in with a fade or as a ring on water. */
 .bg-layer { position: absolute; inset: 0; overflow: hidden; }
 .bg-move-0, .bg-move-1, .bg-move-2, .bg-move-3 { animation: move-0 7s linear both; will-change: transform; } .bg-move-1 { animation-name: move-1; } .bg-move-2 { animation-name: move-2; } .bg-move-3 { animation-name: move-3; }
-@keyframes move-0 { from { transform: scale(1.02); } to { transform: scale(1.18); } }
-@keyframes move-1 { from { transform: scale(1.16) translateX(4%); } to { transform: scale(1.16) translateX(-4%); } }
-@keyframes move-2 { from { transform: scale(1.2); } to { transform: scale(1.03); } }
-@keyframes move-3 { from { transform: scale(1.16) translate(-3.5%, 3%); } to { transform: scale(1.16) translate(3.5%, -3%); } }
+@keyframes move-0 { from { transform: scale(1.02); } to { transform: scale(1.26); } }
+@keyframes move-1 { from { transform: scale(1.22) translateX(7%); } to { transform: scale(1.22) translateX(-7%); } }
+@keyframes move-2 { from { transform: scale(1.28); } to { transform: scale(1.03); } }
+@keyframes move-3 { from { transform: scale(1.22) translate(-6%, 5%); } to { transform: scale(1.22) translate(6%, -5%); } }
 [data-motion=reduced] [class*=bg-move-] { animation: none; } [data-motion=reduced] .bg-ripple { animation-name: bg-fade; } [data-motion=reduced] .bg-ripple::before, [data-motion=reduced] .bg-ripple::after { display: none; }
 .bg-fade { animation: bg-fade 1.3s ease-in-out both; } @keyframes bg-fade { from { opacity: 0; } }
 .bg-ripple { animation: bg-ripple 1.5s cubic-bezier(.4,.1,.3,1) both; } @keyframes bg-ripple { from { clip-path: circle(0 at var(--rx) var(--ry)); } to { clip-path: circle(150% at var(--rx) var(--ry)); } }
@@ -99,7 +99,10 @@ dialog[open].from-left { animation-name: slide-in; } dialog[open].from-right { a
 .hero-mask { mask-image: linear-gradient(to right, transparent, #000 38%); }
 @media (max-width: 767px) { .hero-mask { mask-image: linear-gradient(to bottom, #000 62%, transparent); } }
 [data-motion='reduced'] :is(*, *::before, *::after) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { *:not(.bg-stage *), *:not(.bg-stage *)::before, *:not(.bg-stage *)::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* Windows says "few animations": the background pictures still change with a soft fade. They move again when the visitor presses play. */
+  .bg-stage:not(.bg-live) [class*=bg-move-] { animation: none; } .bg-stage:not(.bg-live) .bg-ripple { animation-name: bg-fade; } .bg-stage:not(.bg-live) .bg-ripple::before, .bg-stage:not(.bg-live) .bg-ripple::after { display: none; } }
+.film-box { container-type: size; } .film-tube { position: absolute; left: 50%; top: 50%; width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw); translate: -50% -50%; border: 0; pointer-events: none; }
 @media print {
   html { font-size: 100% !important; }
   header, footer, .no-print { display: none !important; }

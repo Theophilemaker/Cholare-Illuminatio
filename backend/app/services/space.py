@@ -14,7 +14,7 @@ from .storage import get_storage
 
 F = m.StoredFile
 # the first word of the key says where a file comes from
-KIND = {"media": "Pictures", "documents": "Documents", "attachments": "Files of activities, meetings and tasks", "receipts": "Receipts", "centres": "Files and recordings of the centres", "voices": "Voice recordings", "forms": "Files of forms", "care": "Files of private requests", "elections": "Files of candidates"}
+KIND = {"media": "Pictures", "films": "Short film of the homepage", "documents": "Documents", "attachments": "Files of activities, meetings and tasks", "receipts": "Receipts", "centres": "Files and recordings of the centres", "voices": "Voice recordings", "forms": "Files of forms", "care": "Files of private requests", "elections": "Files of candidates"}
 WARN, FULL = 70, 90
 
 

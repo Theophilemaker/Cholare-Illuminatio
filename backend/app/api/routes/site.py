@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field, ValidationError, field_validator
-from sqlalchemy import or_, select
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session
 
 from ... import models as m
@@ -38,6 +38,9 @@ def public_settings(db: Session) -> dict:
         s[g]["images"] = pictures(db, s[g]["image_id"], s[g]["image_ids"])
     # Without own pictures, the sign-in and registration pages show the pictures of the banner, and never a logo.
     s["banner_pictures"] = [p for p in home_pictures(db) if p["category"] != "logo"][:8]
+    f = s["film"]
+    f["film_id"] = f["film_id"] if f["film_id"] and db.get(m.ShortFilm, f["film_id"]) else None
+    f["show"] = f["show"] and bool(f["film_id"] or f["youtube_id"])
     s["contact"]["image"] = media_by_id(db, s["contact"]["image_id"])
     s["live_now"] = any(x["state"] == "live" for x in streams(db, False))
     T = m.Theme
@@ -189,8 +192,20 @@ def gallery(user: User | None = Depends(optional_user), db: Session = Depends(ge
 
 
 def all_pictures(db: Session) -> list[dict]:
+    """The newest event comes first. One picture of each event, then the second one of each: so a visitor who sees only some pictures still sees every event."""
     A = m.MediaAsset
-    return [media_out(a) for a in db.scalars(select(A).where(A.in_gallery, A.is_public, A.deleted_at.is_(None)).order_by(A.created_at.desc()).limit(120))]
+    groups: dict = {}
+    for a in db.scalars(select(A).where(A.in_gallery, A.is_public, A.deleted_at.is_(None)).order_by(A.created_at.desc()).limit(400)):
+        groups.setdefault(a.album_id, []).append(a)
+    when = lambda g: (g[0].album.happened_on if g[0].album else None) or g[0].created_at.date()  # noqa: E731
+    rows = []
+    for g in sorted(groups.values(), key=when, reverse=True):
+        for n, a in enumerate(g):
+            x = media_out(a)
+            if x["album"]:
+                x["album"]["count"] = len(g)
+            rows.append((n, x))
+    return [x for _, x in sorted(rows, key=lambda r: r[0])]
 
 
 @router.get("/site/videos")
@@ -318,6 +333,8 @@ def write_settings(group: str, request: Request, data: dict = Body(), user: User
         for place, link in (("location", "map_url"), ("rehearsal_place", "rehearsal_map_url")):
             if value[place] != before[place] and value[link] == before[link]:
                 value[link] = ""
+    if group == "film" and value["youtube_id"] and value["youtube_id"] != before["youtube_id"]:
+        value["film_id"] = None  # the newest choice plays
     if group == "system" and value["currency"] != before["currency"] and db.scalar(select(m.FinanceEntry.id).limit(1)):
         raise HTTPException(409, {"field": "currency", "message": "The currency cannot change after finance records exist, because the totals would be wrong."})
     if group == "system":
@@ -392,6 +409,16 @@ def read_upload(file: UploadFile) -> bytes:
     return file.file.read(images.MAX_BYTES + 1)
 
 
+@router.get("/media/{media_id}/logo")
+def serve_logo(media_id: UUID, db: Session = Depends(get_db)):
+    """The logo without its empty white edge, so that all of it fits into the space of the page."""
+    a = db.get(m.MediaAsset, media_id)
+    data = get_storage(a.storage_backend).get(f"{a.storage_key}/{a.widths[-1]}.webp") if a and not a.deleted_at and a.is_public else None
+    if data is None:
+        raise HTTPException(404, "Picture not found.")
+    return Response(images.fit_logo(data), media_type="image/png", headers={"Cache-Control": "public, max-age=86400, s-maxage=2592000", "Content-Disposition": "inline"})
+
+
 @router.get("/media/{media_id}/{width}")
 def serve(media_id: UUID, width: int, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     a = db.get(m.MediaAsset, media_id)
@@ -426,13 +453,15 @@ def download_picture(media_id: UUID, user: User | None = Depends(optional_user),
 
 
 @router.get("/admin/media")
-def list_media(q: str = "", category: str = "", page: int = 1, _: User = Depends(require_any("media.manage", "content.manage", "news.manage")), db: Session = Depends(get_db)):
+def list_media(q: str = "", category: str = "", page: int = 1, album: str = "", _: User = Depends(require_any("media.manage", "content.manage", "news.manage")), db: Session = Depends(get_db)):
     A = m.MediaAsset
     s = select(A).where(A.deleted_at.is_(None), A.category.not_in(PRIVATE))
     if q:
         s = s.where(or_(A.title.icontains(q, autoescape=True), A.alt_text.icontains(q, autoescape=True)))
     if category:
         s = s.where(A.category == category)
+    if album:
+        s = s.where(A.album_id.is_(None), A.category != "logo") if album == "none" else s.where(cast(A.album_id, String) == album)
     rows = list(db.scalars(s.order_by(A.created_at.desc()).limit(49).offset((max(page, 1) - 1) * 48)))
     return {"items": [media_out(a) for a in rows[:48]], "more": len(rows) > 48}
 
@@ -440,10 +469,14 @@ def list_media(q: str = "", category: str = "", page: int = 1, _: User = Depends
 @router.post("/admin/media", status_code=201)
 def upload(request: Request, file: UploadFile = File(), title: str = Form("", max_length=160), alt_text: str = Form("", max_length=300),
            category: str = Form("general", pattern="^(general|logo|hero|login|register|event|news|people)$"),
+           album_id: UUID | None = Form(None),
            user: User = Depends(require_any("media.manage", "content.manage", "news.manage")), db: Session = Depends(get_db)):
     rate_limit(db, f"upload:{user.id}", 120, 3600)
-    a = store(db, read_upload(file), file.filename or "", user, title=title or (file.filename or "Picture").rsplit(".", 1)[0][:160], alt_text=alt_text, category=category)
-    audit(db, user, "media.uploaded", "media", a.id, a.title, request=request)
+    if album_id and not db.get(m.Album, album_id):
+        raise HTTPException(404, "This group of pictures does not exist.")
+    more = {"album_id": album_id, "in_gallery": True} if album_id else {}
+    a = store(db, read_upload(file), file.filename or "", user, **more, title=title if album_id else title or (file.filename or "Picture").rsplit(".", 1)[0][:160], alt_text=alt_text, category=category)
+    audit(db, user, "media.uploaded", "media", a.id, a.title or a.original_name, request=request)
     db.commit()
     return media_out(a)
 
@@ -458,6 +491,7 @@ class MediaIn(BaseModel):
     place: str = Field(default="", max_length=160)
     credit: str = Field(default="", max_length=120)
     in_gallery: bool = False
+    album_id: UUID | None = None
 
     @field_validator("taken_on", mode="before")
     @classmethod
@@ -470,7 +504,9 @@ def edit_media(media_id: UUID, body: MediaIn, request: Request, user: User = Dep
     a = db.get(m.MediaAsset, media_id)
     if not a or a.deleted_at or a.category in PRIVATE:
         raise HTTPException(404, "Picture not found.")
-    if body.in_gallery:  # a photo in the gallery always comes with its information
+    if body.album_id and not db.get(m.Album, body.album_id):
+        raise HTTPException(404, "This group of pictures does not exist.")
+    if body.in_gallery and not body.album_id:  # a photo in the gallery always comes with its information, its own or that of its group
         for k in ("title", "caption", "description"):
             if not getattr(body, k).strip():
                 raise HTTPException(422, {"field": k, "message": "A photo in the gallery needs a title, a caption and a description."})

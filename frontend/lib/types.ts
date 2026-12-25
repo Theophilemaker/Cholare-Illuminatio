@@ -1,5 +1,6 @@
 export type Effect = 'mix' | 'fade' | 'ripple';
-export type Media = { id: string; alt: string; title: string; caption: string; description: string; taken_on: string | null; place: string; credit: string; width: number; height: number; widths: number[]; category: string; in_gallery: boolean; is_public: boolean; size_bytes: number; created_at: string };
+export type Media = { id: string; alt: string; title: string; caption: string; description: string; taken_on: string | null; place: string; credit: string; width: number; height: number; widths: number[]; category: string; in_gallery: boolean; is_public: boolean; size_bytes: number; created_at: string; album?: Album | null };
+export type Album = { id: string; title: string; description: string; happened_on: string | null; place: string; credit: string; count?: number; cover?: string | null };
 export type Highlight = { icon: string; title: string; text: string; url: string };
 export type Site = {
   custom: { css: string };
@@ -13,7 +14,8 @@ export type Site = {
   } & Record<`show_${string}`, boolean>;
   contact: { email: string; phone: string; location: string; map_url: string; rehearsal_place: string; rehearsal_map_url: string; tiktok: string; whatsapp: string; facebook: string; youtube: string; x: string; instagram: string; linkedin: string; more_social: { title: string; url: string }[]; office_name: string; office_hours: string; office_text: string; rehearsal_times: string; reply_text: string; map_embed: string; image: Media | null };
   menu: { order: string[]; hidden: string[]; extra: { title: string; url: string; under: string }[] }; video_groups: { items: { key: string; name: string }[] }; live_now: boolean;
-  footer: { copyright: string; install_title: string; install_text: string; developer_name?: string; developer_url?: string };
+  footer: { copyright: string; install_title: string; install_text: string; developer_name?: string; developer_url?: string; developer2_name?: string; developer2_url?: string; developer3_name?: string; developer3_url?: string };
+  film: { show: boolean; title: string; subtitle: string; text: string; primary_label: string; primary_url: string; film_id: string | null; youtube_id: string };
   banner_pictures: Media[]; maintenance: string; registration_open: boolean; ai_public_assistant: boolean; timezone: string;
 };
 export type Slide = { id: string; eyebrow: string; title: string; subtitle: string; caption: string; primary_label: string; primary_url: string; secondary_label: string; secondary_url: string; image: Media | null; images: Media[]; fallback_image: string; focal_x: number; focal_y: number; overlay: number };

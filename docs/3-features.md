@@ -177,6 +177,11 @@
 | Reminders: clashes, next year, handover, private requests that wait | 24.0 | Tested | |
 | Storage: space used, steps, test, move of files to a private storage, removal of deleted pictures, warnings | 24.1 | Tested with a stand-in for the storage, not yet with a real Cloudflare account | A private S3 storage |
 | Ready to start? What is still missing, with links | 24.1 | Tested | |
+| Up to three developers in the footer, each with a portfolio | 24.2 | Tested | |
+| Gallery in groups: one title, date, place and description for all pictures of an event | 24.2 | Tested | |
+| The whole logo without its empty white edge, also on PDF papers | 24.2 | Tested | |
+| Stronger movement of the pictures on the homepage, sign-in and registration pages | 24.2 | Tested | A computer that shows few animations gets a soft fade, until the visitor presses play |
+| Short film on the homepage: own video, film from pictures, or YouTube | 24.2 | Own video and pictures tested in Chromium; the YouTube film not yet tested with the real YouTube | Chrome or Edge makes the film. iPhone not yet tested |
 
 ## Not in this version
 

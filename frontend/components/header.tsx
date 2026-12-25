@@ -94,7 +94,7 @@ export function Header() { const tx = useTx();
           <nav aria-label={t('menu')} className={`hidden big:hidden! ${long ? 'min-[1640px]:block' : 'xl:block'}`}><ul className="flex items-center">
             {nav.map((n) => n.children ? <Drop key={n.key} item={n} active={isIn(n, path)} /> : <li key={n.key + n.href}><Link href={n.href} aria-current={path === n.href ? 'page' : undefined} className="flex h-11 items-center whitespace-nowrap border-b-[3px] border-transparent px-2 text-[.90625rem] font-semibold text-heading aria-[current]:border-gold">{n.label ?? t(n.key)}</Link></li>)}
           </ul></nav>
-          <Link href="/register" className={`btn-gold hidden big:ml-auto whitespace-nowrap px-4 text-[.9375rem] ${long ? 'min-[1840px]:inline-flex' : 'min-[1420px]:inline-flex'}`}><Users size={19} aria-hidden />{t('join')}</Link>
+          <Link href="/register" className={`btn-gold hidden big:ml-auto whitespace-nowrap px-4 text-[.9375rem] ${long ? 'min-[1840px]:inline-flex' : 'min-[1500px]:inline-flex'}`}><Users size={19} aria-hidden />{t('join')}</Link>
           <span className={`ml-auto big:block! ${long ? 'min-[1640px]:hidden' : 'xl:hidden'}`}><Access dark={false} /></span>
           <button type="button" onClick={() => setMenu(true)} aria-label={t('menu')} aria-haspopup="dialog" className={`grid size-12 place-items-center rounded-full text-heading hover:bg-tint big:grid! ${long ? 'min-[1640px]:hidden' : 'xl:hidden'}`}><Menu size={28} /></button>
         </div>

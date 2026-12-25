@@ -30,10 +30,10 @@ export function Pic({ media, fallback, alt, sizes = '100vw', className = '', x =
 
 export function Logo({ onDark = false, big = false }: { onDark?: boolean; big?: boolean }) {
   const { identity: i } = useSite().site;
-  const [first, ...rest] = i.name.split(' '); const round = !!i.logo && i.logo.width / i.logo.height > .75 && i.logo.width / i.logo.height < 1.34; // a square picture loses its white corners
+  const [first, ...rest] = i.name.split(' '); const [bad, setBad] = useState(false); // the server cuts the empty edge off, so the whole logo fills its space
   return (
     <span className="flex items-center gap-3" style={onDark ? { '--gold': i.gold } as React.CSSProperties : undefined /* the official gold, in every theme */}>
-      {i.logo ? <Pic media={i.logo} alt="" sizes="160px" eager className={round ? `${big ? 'size-24' : 'size-16'} shrink-0 rounded-full bg-white object-cover` : `${big ? 'h-24' : 'h-16'} w-auto max-w-36 object-contain`} /> : <img src="/brand/logo-mark.svg" alt="" width={46} height={64} className={big ? 'h-28 w-auto' : 'h-16 w-auto'} />}
+      {i.logo && !bad ? <img src={`/api/media/${i.logo.id}/logo`} alt="" onError={() => setBad(true)} className={`${big ? 'h-28 max-w-52' : 'h-16 max-w-32'} w-auto shrink-0 object-contain`} /> : <img src="/brand/logo-mark.svg" alt="" width={46} height={64} className={big ? 'h-28 w-auto' : 'h-16 w-auto'} />}
       <span className="block">
         <span className={`block font-serif leading-[1.05] tracking-wide uppercase ${big ? 'text-[clamp(1.5rem,8vw,1.875rem)] sm:text-4xl' : 'text-xl'} ${onDark ? 'text-white' : 'text-heading'}`}>{first}{rest.length > 0 && <><br />{rest.join(' ')}</>}</span>
         <span className={`mt-1 block whitespace-nowrap border-t border-gold pt-1 font-serif italic ${big ? 'text-[clamp(.95rem,4.8vw,1.125rem)]' : 'text-xs'} ${onDark ? 'text-gold' : 'text-warn'}`}>{i.motto}</span>

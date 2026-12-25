@@ -506,6 +506,29 @@ The words are on their own tabs and do not change with the pictures.
 
 Open **Website**, then **Pictures**, and press **Edit** under a photo. A photo in the gallery needs a title, a caption and a description. Date, place and photographer are optional. Older photos without words show the sign "Information is missing".
 
+### Pictures of one event together
+
+1. Open **Website → Pictures** and press **Upload pictures of an event**.
+2. Write **What happened?**, for example "Easter Mass at Saint Dominique". Add the date, place, photographer and description.
+3. Press **Choose pictures**, choose all pictures of that day, then press **Save and upload**.
+4. For another event, press the button again and write another title.
+
+Pictures that are already here: choose **Not in a group**, tick the pictures, choose the group and press **Put in this group**. Visitors see 12 pictures unless you change the number in **Design and banner → What visitors see**.
+
+## Short film on the homepage
+
+Open **Website → Design and banner → Short film**. There are three ways:
+
+- **Choose a video:** pick the best part, up to 30 seconds. Chrome or Edge makes it small. Keep the page open until it is ready.
+- **Choose pictures:** 3 to 8 pictures become a film.
+- **YouTube:** paste the link of a video of the choir.
+
+The film plays without sound and starts again when it ends. Until you choose a film, the homepage does not show this part. A new film takes the place of the old one.
+
+## Developers in the footer
+
+Open **Website → Design and banner → Footer**. There is place for three names and three portfolio links. An empty name is not shown.
+
 ## Write an article
 
 Open **Website**, then **News**, and press **Add article**. Write the title and the text, choose a picture, tick **Publish** and save. CIMS makes the web address by itself, and it stays the same when you change the title later.

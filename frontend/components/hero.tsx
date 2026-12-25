@@ -14,7 +14,7 @@ export function Hero({ slide: s }: { slide: Slide }) { const tx = useTx();
     <section aria-label={tx('Welcome')} className="relative isolate overflow-hidden bg-navy text-white">
       <div className="relative h-[660px] md:h-[clamp(480px,42vw,680px)]">
         <div className="absolute inset-x-0 top-0 h-[300px] overflow-hidden md:inset-y-0 md:left-[38%] md:h-auto">
-          <div className="hero-mask absolute inset-0 overflow-hidden"><Layers images={pics} fallback={fallback} at={turns.at} play={turns.play && !hold} seconds={slide_seconds} effect={transition} x={s.focal_x} y={s.focal_y} eager sizes="(min-width:768px) 66vw, 100vw" /></div>
+          <div className="hero-mask absolute inset-0 overflow-hidden"><Layers images={pics} fallback={fallback} at={turns.at} asked={turns.asked} play={turns.play && !hold} seconds={slide_seconds} effect={transition} x={s.focal_x} y={s.focal_y} eager sizes="(min-width:768px) 66vw, 100vw" /></div>
           <div className="absolute inset-0 hidden md:block" style={{ background: `linear-gradient(to right, color-mix(in srgb, var(--navy) ${s.overlay}%, transparent), transparent 55%)` }} />
         </div>
         <div className="wrap relative flex h-full items-end pb-28 md:items-center md:pb-10">

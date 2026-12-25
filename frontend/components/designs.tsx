@@ -47,7 +47,7 @@ async function paint(c: HTMLCanvasElement, d: D, brand: { name: string; motto: s
   const ly = H - foot; if (logo) { const h = 104 * u, w = Math.min(h * (logo.width / logo.height), 200 * u); g.fillStyle = ink; g.font = serif.replace('$', `${38 * u}px`); const tw = g.measureText(brand.name.toUpperCase()).width; const x0 = cx - (w + 24 * u + tw) / 2; if (d.tint !== 'light') { g.drawImage(logo, x0, ly, w, h); } else { g.fillStyle = '#071C46'; g.beginPath(); g.roundRect(x0 - 14 * u, ly - 10 * u, w + 28 * u, h + 20 * u, 14 * u); g.fill(); g.drawImage(logo, x0, ly, w, h); } g.textAlign = 'left'; g.fillStyle = ink; g.fillText(brand.name.toUpperCase(), x0 + w + 26 * u, ly + 50 * u); g.fillStyle = gold; g.font = soft.replace('$', `${27 * u}px`); g.fillText(brand.motto, x0 + w + 26 * u, ly + 90 * u); g.textAlign = 'center'; }
 }
 function Paper({ data, photo = null, className, out }: { data: D; photo?: string | null; className?: string; out?: (c: HTMLCanvasElement) => void }) {
-  const ref = useRef<HTMLCanvasElement>(null); const { identity: i } = useSite().site; const logo = i.logo ? `/api/media/${i.logo.id}/640` : '/brand/logo-mark.svg';
+  const ref = useRef<HTMLCanvasElement>(null); const { identity: i } = useSite().site; const logo = i.logo ? `/api/media/${i.logo.id}/logo` : '/brand/logo-mark.svg';
   useEffect(() => { const c = ref.current; if (!c) return; const t = setTimeout(() => { paint(c, data, { name: i.name, motto: i.motto, logo }, photo).then(() => out?.(c)); }, 60); return () => clearTimeout(t); }, [JSON.stringify(data), photo, logo]); // eslint-disable-line
   return <canvas ref={ref} width={300} height={300} className={className} />;
 }

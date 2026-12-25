@@ -1,6 +1,6 @@
 # API list
 
-643 addresses of version 24, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+651 addresses of version 24, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
@@ -611,6 +611,7 @@
 | PUT | `/api/admin/settings/{group}` | Write Settings |
 | GET | `/api/admin/backgrounds` | The changing pictures of the homepage, the sign-in page and the registration page. Without any words. |
 | PUT | `/api/admin/backgrounds/{place}` | Only pictures, time and effect. The words of the page cannot change here. |
+| GET | `/api/media/{media_id}/logo` | The logo without its empty white edge, so that all of it fits into the space of the page. |
 | GET | `/api/media/{media_id}/{width}` | Serve |
 | GET | `/api/media/{media_id}/file/download` | The largest size as a file. By default only for approved members who are signed in. |
 | GET | `/api/admin/media` | List Media |
@@ -619,6 +620,13 @@
 | DELETE | `/api/admin/media/{media_id}` | Pages that used the picture fall back to the built-in one. The file is kept, so this can be undone. |
 | GET | `/api/admin/audit` | Audit List |
 | POST | `/api/admin/audit/{log_id}/restore` | Put a setting, record or picture back to how it was before the logged change. |
+| GET | `/api/admin/albums` | Albums |
+| POST | `/api/admin/albums` | Add Album |
+| PUT | `/api/admin/albums/{album_id}` | Edit Album |
+| DELETE | `/api/admin/albums/{album_id}` | The pictures stay. Each one keeps the words of the group, unless it has its own. |
+| POST | `/api/admin/albums/{album_id}/pictures` | Pictures that are already here come into the group and into the gallery. |
+| POST | `/api/admin/film` | The new film takes the place of the old one, so that films never fill the storage. |
+| GET | `/api/film/{film_id}` | Film |
 
 ## Singing studio
 

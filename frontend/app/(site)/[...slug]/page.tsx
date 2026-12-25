@@ -11,7 +11,7 @@ import { OfficialList } from '@/components/official';
 import { Pillars } from '@/components/pillars';
 import { AlumniForm, ContactForm, EventForm, Reveal } from '@/components/forms';
 import { Ribbon } from '@/components/hero';
-import { Gallery } from '@/components/gallery';
+import { Albums } from '@/components/gallery';
 import { EventRow, Families, Leaders, NewsRow, Videos } from '@/components/lists';
 import { VideoCard } from '@/components/video';
 import { Badge, Empty, Pic } from '@/components/ui';
@@ -102,7 +102,7 @@ async function extra(slug: string, q: Record<string, string | undefined>): Promi
     case 'alumni/events': return <Events kind="reunion" tz={tz} empty="The next reunion will be announced here." />;
     case 'activities/calendar': return <Calendar month={q.month} tz={tz} />;
     case 'music/repertoire': { const s = (await getMine<Song[]>('/site/songs'))!; return s.length ? <><div className="overflow-x-auto rounded-xl border border-line bg-card"><table className="w-full min-w-[640px] text-left"><thead className="bg-navy text-white"><tr>{['Song', 'Composer', 'Language', 'Category', 'Voices'].map((x) => <th key={x} className="px-4 py-3 text-sm">{tx(x)}</th>)}</tr></thead><tbody>{s.map((x) => <tr key={x.id} className="border-t border-line"><td className="px-4 py-3 font-semibold">{x.title}</td><td className="px-4 py-3">{x.composer}{x.arranger && tx(' (arr. {0})', x.arranger)}</td><td className="px-4 py-3">{x.language}</td><td className="px-4 py-3">{x.category}</td><td className="px-4 py-3">{x.voice_parts}</td></tr>)}</tbody></table></div><More kind="songs" /></> : <Empty>{tx('The song list is being prepared by the Maestro.')}</Empty>; }
-    case 'media/gallery': { const g = (await getMine<Media[]>('/site/gallery'))!; const l = await limits(); return g.length ? <><Gallery items={g} download={l.can_download ? 'yes' : 'locked'} /><More kind="gallery" /></> : <Empty>{tx('Photos will appear here soon.')}</Empty>; }
+    case 'media/gallery': { const g = (await getMine<Media[]>('/site/gallery'))!; const l = await limits(); return g.length ? <><Albums items={g} download={l.can_download ? 'yes' : 'locked'} /><More kind="gallery" /></> : <Empty>{tx('Photos will appear here soon.')}</Empty>; }
     case 'media/videos': { const all = (await getMine<VideoItem[]>('/site/videos'))!; const v = q.group ? all.filter((x) => x.category === q.group) : all; const groups = [...new Set(all.map((x) => x.category))];
       const bar = (groups.length > 1 || q.group) && <nav aria-label={tx('Video groups')} className="mb-6 flex flex-wrap gap-2">{['', ...groups.filter((g) => GROUP[g])].map((g) => <Link key={g} href={g ? `/media/videos?group=${g}` : '/media/videos'} aria-current={(q.group ?? '') === g ? 'page' : undefined} className={`btn btn-sm border ${(q.group ?? '') === g ? 'border-link bg-navy text-white' : 'border-line bg-card hover:bg-tint'}`}>{g ? tx(GROUP[g]) : tx('All videos')}</Link>)}</nav>;
       return v.length ? <>{bar}<Videos items={v} /><More kind="videos" /></> : q.group ? <>{bar}<Empty>{tx('There are no videos in this group yet.')}</Empty></> : <Empty>{tx('Videos will appear here soon.')}</Empty>; }

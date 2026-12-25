@@ -17,7 +17,7 @@ export function AuthShell({ look, fallback, left, children, wide }: { look: { im
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-navy text-white">
       <div className={`absolute inset-x-0 top-0 -z-10 h-[22rem] ${wide ? 'lg:right-[28%] lg:top-[9%] lg:h-[60%]' : 'lg:right-[22%] lg:top-[11%] lg:h-[89%]'}`}>
-        <Layers images={pics} fallback={fallback} at={turns.at} play={turns.play} seconds={look.seconds} effect={look.effect} eager x={look.focal_x} y={look.focal_y} sizes="(min-width:1024px) 86vw, 100vw" />
+        <Layers images={pics} fallback={fallback} at={turns.at} asked={turns.asked} play={turns.play} seconds={look.seconds} effect={look.effect} eager x={look.focal_x} y={look.focal_y} sizes="(min-width:1024px) 86vw, 100vw" />
         <div className="absolute inset-0 lg:hidden" style={{ background: `linear-gradient(to bottom, color-mix(in srgb, var(--navy) 88%, transparent), color-mix(in srgb, var(--navy) 45%, transparent) 55%, var(--navy))` }} />
         <div className="absolute inset-0 hidden lg:block" style={{ background: `linear-gradient(to bottom, var(--navy), transparent 20%), linear-gradient(to top, var(--navy) ${wide ? '3%' : '5%'}, color-mix(in srgb, var(--navy) 55%, transparent) ${wide ? '22%' : '24%'}, transparent ${wide ? '44%' : '46%'}), linear-gradient(to left, var(--navy), transparent 30%), linear-gradient(105deg, color-mix(in srgb, var(--navy) 94%, transparent) 12%, color-mix(in srgb, var(--navy) 62%, transparent) 34%, transparent 56%), color-mix(in srgb, var(--navy) ${Math.round(look.overlay / 5)}%, transparent)` }} />
       </div>

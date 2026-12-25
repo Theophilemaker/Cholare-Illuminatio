@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import HeroSlide, MediaAsset, SiteSetting
+from ..models import Album, HeroSlide, MediaAsset, SiteSetting
 from ..schemas import SETTING_GROUPS
 
 
@@ -20,12 +20,16 @@ def local_now(db: Session) -> datetime:
     return datetime.now(ZoneInfo(get_group(db, "system").timezone))
 
 
+def album_out(a: Album | None) -> dict | None:
+    return a and {"id": a.id, "title": a.title, "description": a.description, "happened_on": a.happened_on, "place": a.place, "credit": a.credit}
+
+
 def media_out(m: MediaAsset | None) -> dict | None:
     if not m or m.deleted_at:
         return None
     return {"id": m.id, "alt": m.alt_text, "title": m.title, "caption": m.caption, "description": m.description, "taken_on": m.taken_on, "place": m.place, "credit": m.credit, "width": m.width, "height": m.height,
             "widths": m.widths, "category": m.category, "in_gallery": m.in_gallery, "is_public": m.is_public,
-            "size_bytes": m.size_bytes, "created_at": m.created_at}
+            "size_bytes": m.size_bytes, "created_at": m.created_at, "album": album_out(m.album)}
 
 
 def pictures(db: Session, first, more) -> list[dict]:

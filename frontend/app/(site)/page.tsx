@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarDays, Eye, Music, Radio, Target, Users } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { Hero } from '@/components/hero';
+import { Film } from '@/components/film';
 import { Gallery } from '@/components/gallery';
 import { EventRow, Families, Leaders, NewsRow, Videos } from '@/components/lists';
 import { LiveNow } from '@/components/live';
@@ -32,6 +33,7 @@ export default async function HomePage() { const tx = await getTx();
       {h.highlights.map((x) => { const I = ICONS[x.icon] ?? Music; const body = <><span className="mx-auto grid size-12 place-items-center rounded-full bg-navy text-gold"><I size={24} aria-hidden /></span><span className="mt-2.5 block font-bold text-heading">{x.title}</span><span className="block text-sm text-muted">{x.text}</span></>;
         return <li key={x.title} className="border-line px-3 text-center xl:border-r xl:last:border-0">{x.url ? <Link href={x.url} className="block rounded-lg py-1 hover:underline">{body}</Link> : body}</li>; })}</ul>}
     {d.updates.length > 0 && <Updates title={h.updates_title} list={d.updates} tz={site.timezone} />}
+    {site.film.show && <Film />}
     {(h.show_events || h.show_news) && <div className="wrap grid gap-6 pb-14 lg:grid-cols-[1fr_1.05fr_1fr]">
       {h.show_events && <section className="card flex flex-col overflow-hidden"><div className="flex flex-wrap items-center justify-between bg-navy px-5 py-2 text-white"><h2 className="flex items-center gap-2.5 font-sans text-lg font-bold text-white"><CalendarDays size={22} className="text-gold" aria-hidden />{t('upcoming')}</h2><Link href="/activities/events" className="flex min-h-11 items-center text-sm font-semibold hover:underline">{t('viewAll')}</Link></div>
         <div className="px-5">{d.events.length ? d.events.slice(0, 2).map((e) => <EventRow key={e.id} e={e} tz={site.timezone} />) : <p className="py-10 text-center text-muted">{tx('New dates will appear here as soon as they are confirmed.')}</p>}</div></section>}

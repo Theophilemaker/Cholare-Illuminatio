@@ -86,7 +86,7 @@ def test_move_to_the_private_storage(monkeypatch):
 def test_every_file_table_is_known():
     names = {c.__tablename__ for c, *_ in space.owners()}
     columns = {t.name for t in m.Base.metadata.tables.values() if "file_backend" in t.c or "storage_backend" in t.c}
-    assert names == columns and len(names) == 8
+    assert names == columns and len(names) == 9
 
 
 def test_warning_at_70_and_90(monkeypatch):

@@ -288,6 +288,27 @@ class Footer(In):
     install_text: S(200) = "Get the best experience by installing our web app."
     developer_name: S(100) = ""
     developer_url: Network = ""
+    developer2_name: S(100) = ""
+    developer2_url: Network = ""
+    developer3_name: S(100) = ""
+    developer3_url: Network = ""
+
+
+class Film(In):
+    """The short film on the homepage: an own file, or a video of the choir on YouTube."""
+    show: bool = True
+    title: S(80) = "Sing, serve and shine"
+    subtitle: S(120) = "Chorale Illuminatio in motion"
+    text: S(500) = "Hear the harmony of our four voices, and meet a family that praises God with one song."
+    primary_label: S(40) = "Listen to the choir"
+    primary_url: Url = "/media/videos"
+    film_id: UUID | None = None
+    youtube_id: str = ""
+
+    @field_validator("youtube_id")
+    @classmethod
+    def yt(cls, v):
+        return VideoIn.yt(v) if v.strip() else ""
 
 
 class System(In):
@@ -335,7 +356,7 @@ class Custom(In):
         return v
 
 
-SETTING_GROUPS: dict[str, type[In]] = {"custom": Custom, "identity": Identity, "login_page": LoginPage, "register_page": RegisterPage, "home": Home,
+SETTING_GROUPS: dict[str, type[In]] = {"custom": Custom, "identity": Identity, "login_page": LoginPage, "register_page": RegisterPage, "home": Home, "film": Film,
                                        "contact": Contact, "footer": Footer, "system": System, "visitors": Visitors, "menu": Menu, "video_groups": VideoGroups}
 
 

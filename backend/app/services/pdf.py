@@ -106,6 +106,16 @@ def photos(db: Session, ids: list, side: int = 260) -> dict:
         return {k: v for k, v in pool.map(load, places.items()) if v}
 
 
+def logo_file(db: Session, i) -> bytes | None:
+    """The whole logo, without its empty edge."""
+    from .images import fit_logo
+    a = db.get(m.MediaAsset, i)
+    try:
+        return fit_logo(get_storage(a.storage_backend).get(f"{a.storage_key}/{a.widths[-1]}.webp"), 320)
+    except Exception:
+        return None
+
+
 def picture(data: bytes | None, size: float, lang: str = "en"):
     if data:
         return Image(io.BytesIO(data), size, size)
@@ -116,7 +126,7 @@ def paper(db: Session, name: str, title: str, sub: str, story: list, lang: str =
     ident, size = get_group(db, "identity"), landscape(A4) if wide else A4
     navy, gold = HexColor(ident.navy), HexColor(ident.gold)
     a = media_by_id(db, ident.logo_id)
-    logo = photos(db, [a["id"]], 200).get(a["id"]) if a else None
+    logo = logo_file(db, a["id"]) if a else None
     printed = say(lang, "Printed on {0}", day(lang, local_now(db).date()))
 
     def frame(c, doc):
@@ -129,12 +139,7 @@ def paper(db: Session, name: str, title: str, sub: str, story: list, lang: str =
         x = 14 * mm
         if logo:
             from reportlab.lib.utils import ImageReader
-            p = c.beginPath()
-            p.circle(x + 8 * mm, h - 12 * mm, 8 * mm)
-            c.saveState()
-            c.clipPath(p, stroke=0, fill=0)
-            c.drawImage(ImageReader(io.BytesIO(logo)), x, h - 20 * mm, 16 * mm, 16 * mm)
-            c.restoreState()
+            c.drawImage(ImageReader(io.BytesIO(logo)), x - 1 * mm, h - 21 * mm, 18 * mm, 18 * mm, mask="auto", preserveAspectRatio=True)
             x += 20 * mm
         c.setFillColor(white)
         c.setFont("CimsB", 14)
