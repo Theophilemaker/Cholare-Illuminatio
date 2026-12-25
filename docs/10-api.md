@@ -1,6 +1,6 @@
 # API list
 
-582 addresses of version 19, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+599 addresses of version 20, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
@@ -716,12 +716,14 @@
 | Method | Address | What it does |
 | --- | --- | --- |
 | GET | `/api/centres/{centre}` | Dashboard |
+| GET | `/api/centres/excellence/report` | The musical year on paper, for the leaders. It holds no result of a single person. |
 | GET | `/api/centres/{centre}/list.csv` | List File |
 | POST | `/api/centres/{centre}/records` | Create |
 | GET | `/api/centres/{centre}/records/{rid}` | Read |
 | PUT | `/api/centres/{centre}/records/{rid}` | Change |
 | DELETE | `/api/centres/{centre}/records/{rid}` | Only something that was never accepted, or that was stopped. Everything else keeps its history. |
 | POST | `/api/centres/{centre}/records/{rid}/tick` | One step of a checklist. Everybody who works on it may tick. |
+| POST | `/api/centres/production/records/{rid}/stage` | Moves a song one or more steps on the board. The rules about permission and approval stay the same. |
 | POST | `/api/centres/{centre}/records/{rid}/status` | State |
 | POST | `/api/centres/{centre}/records/{rid}/notes` | Comment |
 | GET | `/api/centres/{centre}/people` | Choose |
@@ -834,3 +836,23 @@
 | GET | `/api/site/papers` | Site Papers |
 | GET | `/api/site/papers/{code}` | Site Paper |
 | GET | `/api/site/papers/{code}/pdf` | Site Pdf |
+
+## Academies
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/courses/{academy}` | Dashboard |
+| POST | `/api/courses/{academy}` | Create |
+| POST | `/api/courses/{academy}/examples` | The first courses, as drafts. |
+| GET | `/api/course/options/{academy}` | The lists for the course form. |
+| GET | `/api/course/{cid}` | Read |
+| PUT | `/api/course/{cid}` | Change |
+| DELETE | `/api/course/{cid}` | Remove |
+| POST | `/api/course/{cid}/status` | State |
+| POST | `/api/course/{cid}/join` | Join |
+| POST | `/api/course/{cid}/leave` | Leave |
+| POST | `/api/course/{cid}/people` | Assign |
+| POST | `/api/course/{cid}/lessons/{lid}` | A learner finishes a lesson. An exercise that needs a check waits for the teacher. |
+| POST | `/api/course/{cid}/check` | Check |
+| POST | `/api/course/{cid}/finish` | The verification. Only then a certificate is possible. |
+| POST | `/api/course/{cid}/certificate` | Certificate |

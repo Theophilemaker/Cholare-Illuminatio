@@ -978,6 +978,67 @@ class MusicFeedback(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Course(Base, Stamped):
+    """A course of the Vocal Development Academy or of the Leadership Academy."""
+    __tablename__ = "courses"
+    id: Mapped[uuid.UUID] = pk()
+    academy: Mapped[str] = mapped_column(String(12), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    about: Mapped[str] = mapped_column(Text, default="", server_default="")
+    goals: Mapped[str] = mapped_column(Text, default="", server_default="")
+    category: Mapped[str] = mapped_column(String(40))
+    level: Mapped[str] = mapped_column(String(10), default="easy", server_default="easy")
+    section_id: Mapped[uuid.UUID | None] = fk("vocal_sections.id", index=True)  # empty = for every voice
+    teacher_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    certificate: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    lessons: Mapped[list[CourseLesson]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="CourseLesson.position")
+    __table_args__ = (CheckConstraint("academy in ('vocal','leadership')", name="ck_courses_academy"), CheckConstraint("status in ('draft','open','closed')", name="ck_courses_status"))
+
+
+class CourseLesson(Base):
+    __tablename__ = "course_lessons"
+    id: Mapped[uuid.UUID] = pk()
+    course_id: Mapped[uuid.UUID] = fk("courses.id", "CASCADE", False, index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(160))
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")
+    youtube_id: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    resource_id: Mapped[uuid.UUID | None] = fk("music_resources.id")
+    quiz_id: Mapped[uuid.UUID | None] = fk("quizzes.id")
+    at: Mapped[datetime | None] = ts()  # a workshop or an assessment where people meet
+    place: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    task: Mapped[str] = mapped_column(Text, default="", server_default="")  # what the learner does and answers
+    needs_check: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class CourseStudent(Base, Stamped):
+    __tablename__ = "course_students"
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    is_assigned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    finished_at: Mapped[datetime | None] = ts()  # only after a teacher has verified it
+    verified_by: Mapped[uuid.UUID | None] = fk("users.id")
+    note: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    certificate_id: Mapped[uuid.UUID | None] = fk("certificates.id")
+
+
+class LessonResult(Base, Stamped):
+    """What one learner did in one lesson. Only this person and the teachers of the course read it."""
+    __tablename__ = "lesson_results"
+    lesson_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course_lessons.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    answer: Mapped[str] = mapped_column(Text, default="", server_default="")
+    result: Mapped[str] = mapped_column(String(10), default="done", server_default="done")
+    feedback: Mapped[str] = mapped_column(String(2000), default="", server_default="")
+    checked_by: Mapped[uuid.UUID | None] = fk("users.id")
+    __table_args__ = (CheckConstraint("result in ('waiting','again','done')", name="ck_lesson_results_result"),)
+
+
 # ---------------------------------------------------------------- languages
 class Translation(Base, Stamped):
     """The English text is the key. When it is edited, its translation no longer matches and is listed as missing."""

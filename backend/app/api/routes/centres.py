@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, TypeAdapter, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from ... import models as m
@@ -14,7 +14,7 @@ from ...core.deps import audit, client_ip, is_head, member, now, permissions_of,
 from ...models import Record, User
 from ...schemas import _safe_url
 from ...services import files
-from ...services.centres import CENTRES, FREE, OPEN, STATUS, kind_of
+from ...services.centres import CENTRES, FREE, OPEN, READY, STAGES, STATUS, VOICES, kind_of
 from ...services.hooks import emit
 from ...services.notify import active_members, notify, users_with
 from ...services.leaders import public_leaders
@@ -48,7 +48,14 @@ def readable(db: Session, r: Record, user: User) -> bool:
     k = kind_of(r.centre, r.kind)
     if r.created_by == user.id or lead(user, r.centre):
         return True
+    if k["see"] == "people":
+        return r.status in OPEN and works_on(db, r, user)
     return k["see"] == "member" and (r.status in OPEN or works_on(db, r, user))
+
+
+def hush(k: dict) -> bool:
+    """About one person: the title stays out of logs and lists."""
+    return bool(k.get("secret")) or k["see"] == "people"
 
 
 def find(db: Session, centre: str, rid: UUID, user: User) -> Record:
@@ -76,7 +83,7 @@ def clean(k: dict, raw: dict, old: dict, is_lead: bool, full: bool) -> dict:
         raise HTTPException(422, {"field": key, "message": msg})
     for x in k["fields"]:
         key, t = x["key"], x["type"]
-        if key == "answer" and not is_lead:  # the answer belongs to the leaders
+        if key == "approved_by" or key == "answer" and not is_lead:  # written by CIMS, or by the leaders
             if old.get(key):
                 out[key] = old[key]
             continue
@@ -152,7 +159,7 @@ def visible(db: Session, centre: str, user: User) -> list[Record]:
     if lead(user, centre):
         return rows
     mine = set(db.scalars(select(m.RecordPerson.record_id).where(m.RecordPerson.user_id == user.id, m.RecordPerson.status == "active")))
-    return [r for r in rows if r.created_by == user.id or (kind_of(centre, r.kind) and kind_of(centre, r.kind)["see"] == "member" and (r.status in OPEN or r.id in mine))]
+    return [r for r in rows if r.created_by == user.id or (kind_of(centre, r.kind) and kind_of(centre, r.kind)["see"] in ("member", "people") and (r.id in mine and (r.status in OPEN or kind_of(centre, r.kind)["see"] == "member") or r.status in OPEN and kind_of(centre, r.kind)["see"] == "member"))]
 
 
 def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[dict]:
@@ -194,6 +201,15 @@ def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[
             g = is_("goal", *OPEN)
             p = [progress(kind_of("strategy", "goal"), r) or 0 for r in g]
             return [card("Active goals", len(is_("goal", "approved", "running")), "goal", "running"), card("Completed", len(is_("goal", "done")), "goal", "done"), card("Average progress (%)", round(sum(p) / len(p)) if p else 0), card("Goals that are late", sum(bool(r.ends_at and r.ends_at < t and r.status != "done") for r in g)), card("Open risks", len(is_("risk", "draft", "approved", "running")), "risk"), card("Risks to check again", sum(bool(r.ends_at and r.ends_at < t) for r in is_("risk", "draft", "approved", "running")), "risk")]
+        case "excellence":
+            open_, review = is_("aim", "approved", "running"), [r for r in is_("review", *OPEN) if r.created_at >= t - timedelta(days=365)]
+            C = m.Course
+            mine = [card("My personal plans", len(is_("personal", "approved", "running")), "personal")] if is_("personal") else []
+            return [card("Musical goals", len(open_), "aim", "running"), card("Goals we reached", len(is_("aim", "done")), "aim", "done"), card("Song targets", len(is_("song", "approved", "running")), "song"), card("Reviews in 12 months", len(review), "review"), card("Open courses", db.scalar(select(func.count()).select_from(C).where(C.academy == "vocal", C.status == "open"))), *mine]
+        case "production":
+            p = is_("piece", "approved", "running", "done")
+            at = lambda *names_: sum(r.data.get("stage") in names_ for r in p)  # noqa: E731
+            return [card("Planned songs", at(*STAGES[:2]), "piece"), card("In recording", at(*STAGES[2:4])), card("Waiting for approval", at(STAGES[4])), card("Approved songs", at(STAGES[5])), card("Published songs", at(*STAGES[6:])), card("Deadlines in 30 days", sum(bool(r.ends_at and t <= r.ends_at <= t + timedelta(days=30) and r.data.get("stage") not in STAGES[6:]) for r in p)), card("Albums", len(is_("album", *OPEN)), "album")]
         case "green":
             ok = is_("action", *OPEN)
             return [card("Active actions", len(is_("action", "approved", "running")), "action", "running"), card("Completed", len(is_("action", "done")), "action", "done"), card("Sheets of paper saved", total("sheets", ok)), card("Cars left at home", total("cars", ok)), card("Plastic bottles avoided", total("bottles", ok)), card("Trees planted", total("trees", ok))]
@@ -247,6 +263,14 @@ def panel(db: Session, centre: str, rows: list[Record], boss: bool) -> dict | No
         dressed = {r.event_id for r in rows if r.kind == "instruction" and r.status in OPEN}
         soon = db.execute(select(E.id, E.title, E.starts_at).where(E.starts_at >= now(), E.starts_at <= now() + timedelta(days=60), E.status == "published", E.kind.in_(["concert", "mass", "competition", "celebration", "reunion", "outreach", "event"])).order_by(E.starts_at).limit(20)).all()
         return {"undressed": [{"id": a, "title": b, "starts_at": c} for a, b, c in soon if a not in dressed]} if boss else None
+    if centre == "excellence":
+        return music_facts(db, boss)
+    if centre == "production":
+        t, year = now(), next((r for r in rows if r.kind == "plan" and r.status == "running"), None)
+        work = [r for r in rows if r.kind == "piece" and r.status in ("approved", "running", "done")]
+        songs = titles_of(db, work)
+        return {"year": {"id": year.id, "title": year.title, "target": year.data.get("target"), "ends_at": year.ends_at} if year else None, "stages": list(STAGES),
+                "pieces": [{"id": r.id, "title": r.title, "song": songs.get(r.song_id, ""), "stage": r.data.get("stage", STAGES[0]), "type": r.data.get("type", ""), "until": r.ends_at, "late": bool(r.ends_at and r.ends_at < t and r.data.get("stage") not in STAGES[6:]), "free": r.data.get("rights") in FREE, "approved_by": r.data.get("approved_by", "")} for r in work if not year or r.parent_id == year.id]}
     if centre == "strategy":
         goals = [r for r in rows if r.kind == "goal" and r.status in OPEN]
         k, areas = kind_of("strategy", "goal"), {}
@@ -256,6 +280,42 @@ def panel(db: Session, centre: str, rows: list[Record], boss: bool) -> dict | No
                 "risks": [{"id": r.id, "title": r.title, "chance": r.data.get("chance"), "harm": r.data.get("harm")} for r in rows if r.kind == "risk" and r.status not in ("done", "stopped")] if boss else None,
                 "money": sum(r.data.get("budget") or 0 for r in goals) if boss else None}
     return None
+
+
+def music_facts(db: Session, boss: bool) -> dict:
+    """How we rehearse and how ready the songs are. Counted for the choir and, for the music leaders, for each voice. Never for one person."""
+    E, A, S, P = m.Event, m.AttendanceRecord, m.VocalSection, m.ProgrammeItem
+    t = now()
+    start = t.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    counted = (A.status.in_(["present", "late", "absent", "excused"]), E.kind == "rehearsal", E.starts_at <= t)
+    came = func.sum(case((A.status.in_(["present", "late"]), 1), else_=0))
+    month = func.date_trunc("month", E.starts_at)
+    months = {a.month: (round(100 * int(c) / n), n) for a, c, n in db.execute(select(month, came, func.count()).join(E, E.id == A.event_id).where(*counted, E.starts_at >= start).group_by(month))}
+    voices = []
+    if boss:
+        by = {i: (int(c), n) for i, c, n in db.execute(select(User.section_id, came, func.count()).join(E, E.id == A.event_id).join(User, User.id == A.user_id).where(*counted, E.starts_at > t - timedelta(days=90)).group_by(User.section_id))}
+        for i, name in db.execute(select(S.id, S.name).order_by(S.position, S.name)):
+            c, n = by.get(i, (0, 0))
+            voices.append({"name": name, "present": round(100 * c / n) if n else None, "answers": n})
+    soon = list(db.scalars(select(E).where(E.status == "published", E.starts_at > t, E.starts_at < t + timedelta(days=90), E.id.in_(select(P.event_id))).order_by(E.starts_at).limit(4)))
+    concerts = []
+    for e in soon:
+        st = list(db.scalars(select(P.status).where(P.event_id == e.id)))
+        concerts.append({"id": e.id, "title": e.title, "starts_at": e.starts_at, "songs": len(st), "ready": sum(x in ("rehearsal", "approved") for x in st)})
+    training = [{"id": e.id, "title": e.title, "starts_at": e.starts_at} for e in db.scalars(select(E).where(E.status == "published", E.kind.in_(["rehearsal", "workshop"]), E.starts_at > t).order_by(E.starts_at).limit(6))]
+    ideas = []
+    if boss:
+        ideas += [["low_voice", v["name"], v["present"]] for v in voices if v["present"] is not None and v["answers"] >= 10 and v["present"] < 70]
+        ideas += [["not_ready", c["title"], c["songs"] - c["ready"]] for c in concerts if c["ready"] < c["songs"] and c["starts_at"] < t + timedelta(days=30)]
+        done = db.scalar(select(func.count()).select_from(E).where(E.kind == "rehearsal", E.status == "published", E.starts_at < t, E.starts_at > t - timedelta(days=30)))
+        written = db.scalar(select(func.count()).select_from(m.RehearsalReview).join(E, E.id == m.RehearsalReview.event_id).where(E.starts_at < t, E.starts_at > t - timedelta(days=30), m.RehearsalReview.went_well != ""))
+        if done > written:
+            ideas.append(["no_review", "", done - written])
+        L, C = m.LessonResult, m.Course
+        wait = db.scalar(select(func.count()).select_from(L).join(m.CourseLesson, m.CourseLesson.id == L.lesson_id).join(C, C.id == m.CourseLesson.course_id).where(C.academy == "vocal", L.result == "waiting"))
+        if wait:
+            ideas.append(["to_check", "", wait])
+    return {"months": [{"month": i, "present": months[i][0] if i in months else None} for i in range(1, 13)], "voices": voices, "concerts": concerts, "training": training, "ideas": ideas}
 
 
 def label_of(db: Session, r: Record) -> str:
@@ -269,15 +329,48 @@ def dashboard(centre: str, user: User = Depends(member), db: Session = Depends(g
     ids = {r.id: r for r in rows}
     # The names of people who asked for support stay out of the activity list.
     N = m.RecordNote
-    log = [x for x in db.scalars(select(N).where(N.record_id.in_(ids)).order_by(N.created_at.desc()).limit(12)) if not kind_of(centre, ids[x.record_id].kind).get("secret")] if ids else []
+    log = [x for x in db.scalars(select(N).where(N.record_id.in_(ids)).order_by(N.created_at.desc()).limit(12)) if not hush(kind_of(centre, ids[x.record_id].kind))] if ids else []
     by = names(db, {x.user_id for x in log})
     events = db.execute(select(m.Event.id, m.Event.title, m.Event.starts_at).where(m.Event.starts_at >= now() - timedelta(days=30), m.Event.status.in_(["published", "private"])).order_by(m.Event.starts_at).limit(100)).all() if any(k.get("event") for k in c["kinds"].values()) else []
     songs = db.execute(select(m.Song.id, m.Song.title).order_by(m.Song.title).limit(500)).all() if any(k.get("song") for k in c["kinds"].values()) else []
     return {"code": centre, "title": c["title"], "about": c["about"], "public": c.get("public", ""), "map": c.get("map", False), "browse": c.get("browse", []), "lead": boss,
-            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form", "live", "need_event")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
+            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form", "live", "need_event", "need_song")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
             "status": STATUS, "numbers": numbers(db, centre, rows, user.id), "panel": panel(db, centre, rows, boss), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
             "activity": [{"id": x.id, "record_id": x.record_id, "title": ids[x.record_id].title, "kind": x.kind, "text": x.text if x.kind == "status" else "", "by": by.get(x.user_id, ""), "at": x.created_at} for x in log],
             "events": [{"id": i, "title": t, "starts_at": s} for i, t, s in events], "songs": [{"id": i, "title": t} for i, t in songs]}
+
+
+@router.get("/centres/excellence/report")
+def music_report(year: int = 0, lang: str = "en", user: User = Depends(member), db: Session = Depends(get_db)):
+    """The musical year on paper, for the leaders. It holds no result of a single person."""
+    from reportlab.lib.units import mm
+
+    from ...services import pdf
+    if not lead(user, "excellence"):
+        raise HTTPException(403, "Your role does not allow this action.")
+    t = now()
+    year, lang = year if 2000 <= year <= t.year else t.year, lang if lang in ("en", "fr", "rw", "sw") else "en"
+    say = lambda s: pdf.say(lang, s)  # noqa: E731
+    rows = [r for r in db.scalars(select(Record).where(Record.centre == "excellence", Record.kind != "personal", Record.status.in_(OPEN)).order_by(Record.created_at)) if r.created_at.year <= year and (r.ends_at or t).year >= year or r.created_at.year == year]
+    facts, small = music_facts(db, True), pdf.style(9)
+    story = []
+
+    def table(title, heads, body, widths):
+        story.append(pdf.head(say(title)))
+        story.append(pdf.grid([[pdf.text(say(h), pdf.style(8.5, True)) for h in heads], *[[pdf.text(str(c), small) for c in line] for line in body]], [w * mm for w in widths]) if body else pdf.text(say("Nothing is written down yet."), small))
+    k = {x: kind_of("excellence", x) for x in ("aim", "song", "review")}
+    table("Musical goals", ("Title", "For", "Status", "Progress"), [(r.title, say(r.data.get("voice", "")), say(STATUS[r.status]), f"{progress(k['aim'], r) or 0} %") for r in rows if r.kind == "aim"], (85, 35, 35, 25))
+    table("Song targets", ("Title", "For", "Status", "Progress"), [(r.title, say(r.data.get("voice", "")), say(STATUS[r.status]), f"{progress(k['song'], r) or 0} %") for r in rows if r.kind == "song"], (85, 35, 35, 25))
+    if year == t.year:
+        table("Rehearsal participation", ("Month", "Present"), [(f"{x['month']:02d}.{year}", f"{x['present']} %") for x in facts["months"] if x["present"] is not None], (60, 40))
+        table("Participation of the voices in 90 days", ("Voice", "Present"), [(say(v["name"]), f"{v['present']} %") for v in facts["voices"] if v["present"] is not None], (60, 40))
+    for r in rows:
+        if r.kind == "review" and r.created_at.year == year:
+            story += [pdf.head(f"{say('Review of our singing')}: {r.title}"), pdf.text(r.data.get("about", ""), pdf.style(10))] + ([pdf.text(r.data["next"], pdf.style(10))] if r.data.get("next") else [])
+    C, P = m.Course, m.CourseStudent
+    done = db.execute(select(C.title, func.count()).join(P, P.course_id == C.id).where(C.academy == "vocal", func.extract("year", P.finished_at) == year).group_by(C.title).order_by(C.title)).all()
+    table("Finished courses", ("Course", "People"), [(a, n) for a, n in done], (120, 30))
+    return pdf.paper(db, f"cims-music-{year}", f"{say('Musical year')} {year}", say("Musical Excellence Centre"), story, lang)
 
 
 @router.get("/centres/{centre}/list.csv")
@@ -340,6 +433,8 @@ def fill(db: Session, r: Record, k: dict, b: RecordIn, user: User) -> None:
             if v and not db.get(model, v):
                 raise HTTPException(422, {"field": key, "message": "Choose from the list."})
             setattr(r, key, v)
+    if r.centre == "production" and r.kind == "piece":
+        stage_rule(r, user)
     if b.image_id and b.image_id != r.image_id:
         a = db.get(m.MediaAsset, b.image_id)
         if not a or a.deleted_at or a.category in ("profile", "receipt", "applicant"):
@@ -349,6 +444,19 @@ def fill(db: Session, r: Record, k: dict, b: RecordIn, user: User) -> None:
         r.progress = b.progress
     if r.is_public and not public_ok(k, r):
         r.is_public = False
+
+
+def stage_rule(r: Record, user: User) -> None:
+    """A song is approved only with a clear permission, and by another leader than the one who entered it."""
+    if r.data.get("stage") not in READY:
+        r.data = {x: v for x, v in r.data.items() if x != "approved_by"}
+        return
+    if r.data.get("rights") not in FREE:
+        raise HTTPException(422, {"field": "rights", "message": "Write the permission first. Then the song can be approved."})
+    if not r.data.get("approved_by"):
+        if r.created_by == user.id and not is_head(user):
+            raise HTTPException(422, {"field": "stage", "message": "Another leader must approve this song."})
+        r.data = {**r.data, "approved_by": user.full_name}
 
 
 def public_ok(k: dict, r: Record) -> bool:
@@ -396,8 +504,8 @@ def create(centre: str, body: RecordIn, request: Request, user: User = Depends(m
     if body.send:
         r.status = "waiting"
     elif boss and (k["make"] == "lead" or body.kind in STRAIGHT):
-        fill_all = clean(k, body.data, {}, True, full=True)
-        r.data, r.status = fill_all, "running" if body.kind in ("project", "plan", "goal") else "approved"
+        r.data = {**r.data, **clean(k, body.data, {}, True, full=True)}
+        r.status = "running" if body.kind in ("project", "plan", "goal", "aim", "song", "piece", "personal") else "approved"
     if r.status == "approved" and (c := clash(db, r)):
         raise HTTPException(409, {"field": "starts_at", "message": f"This venue is already booked at that time: {c.title}."})
     db.add(r)
@@ -407,7 +515,7 @@ def create(centre: str, body: RecordIn, request: Request, user: User = Depends(m
         tell(db, r, k, user)
     if k.get("tells") and r.status in OPEN:
         tell_dress(db, r, user)
-    audit(db, user, "record.created", "record", r.id, f"{CENTRES[centre]['title']}: {'' if k.get('secret') else r.title}", request=request)
+    audit(db, user, "record.created", "record", r.id, f"{CENTRES[centre]['title']}: {'' if hush(k) else r.title}", request=request)
     db.commit()
     return detail(db, r, user)
 
@@ -459,7 +567,7 @@ def change(centre: str, rid: UUID, body: RecordIn, request: Request, user: User 
         note(db, r, user, "edit", f"{before['version']}", before)
     if r.status != old_status:
         note(db, r, user, "status", r.status)
-    audit(db, user, "record.updated", "record", r.id, "" if k.get("secret") else r.title, request=request)
+    audit(db, user, "record.updated", "record", r.id, "" if hush(k) else r.title, request=request)
     db.commit()
     return detail(db, r, user)
 
@@ -485,6 +593,28 @@ def tick(centre: str, rid: UUID, body: TickIn, user: User = Depends(member), db:
     r.data = {**r.data, body.key: steps}
     db.commit()
     return detail(db, r, user)
+
+
+class StageIn(In):
+    stage: str
+
+
+@router.post("/centres/production/records/{rid}/stage")
+def next_stage(rid: UUID, body: StageIn, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
+    """Moves a song one or more steps on the board. The rules about permission and approval stay the same."""
+    r = find(db, "production", rid, user)
+    r = db.scalar(select(Record).where(Record.id == r.id).with_for_update().execution_options(populate_existing=True))
+    if r.kind != "piece" or not lead(user, "production"):
+        raise HTTPException(403, "Your role does not allow this action.")
+    if body.stage not in STAGES:
+        raise HTTPException(422, "Choose from the list.")
+    r.data = {**r.data, "stage": body.stage}
+    stage_rule(r, user)
+    r.version += 1
+    note(db, r, user, "note", body.stage)
+    audit(db, user, "record.updated", "record", r.id, f"{r.title}: {body.stage}", request=request)
+    db.commit()
+    return {"ok": True}
 
 
 class StateIn(In):
@@ -532,7 +662,7 @@ def state(centre: str, rid: UUID, body: StateIn, request: Request, user: User = 
             notify(db, [u], f"Answer of the leaders: {k['one'] if k.get('secret') else r.title}"[:160], body.note, f"/dashboard/centre/{centre}?open={r.id}")
     if body.note:
         note(db, r, user, "note", body.note)
-    audit(db, user, "record.status", "record", r.id, f"{'' if k.get('secret') else r.title}: {STATUS[r.status]}{', public' if r.is_public else ''}", before={"status": old}, after={"status": r.status}, request=request)
+    audit(db, user, "record.status", "record", r.id, f"{'' if hush(k) else r.title}: {STATUS[r.status]}{', public' if r.is_public else ''}", before={"status": old}, after={"status": r.status}, request=request)
     db.commit()
     return detail(db, r, user)
 
@@ -547,7 +677,7 @@ def remove(centre: str, rid: UUID, request: Request, user: User = Depends(member
         raise HTTPException(409, "Other entries belong to this one. It cannot be deleted.")
     for x in db.scalars(select(m.RecordFile).where(m.RecordFile.record_id == r.id)):
         files.discard(x.file_backend, x.file_key)
-    audit(db, user, "record.deleted", "record", r.id, "" if kind_of(centre, r.kind).get("secret") else r.title, request=request)
+    audit(db, user, "record.deleted", "record", r.id, "" if hush(kind_of(centre, r.kind)) else r.title, request=request)
     db.delete(r)
     db.commit()
     return {"ok": True}

@@ -12,9 +12,12 @@ def f(key, label, type=T, *options, hint="", req=False, half=None, cols=(), priv
 RIGHTS = ("Not checked", "Free to share", "Permission given", "Only inside the choir")
 LANGS = ("Kinyarwanda", "English", "French", "Kiswahili", "Latin", "Lingala", "Luganda", "Other")
 VOICES = ("Soprano", "Alto", "Tenor", "Bass")
+# The way of one song through the year. From READY on, the rights must be clear and a second leader must agree.
+STAGES = ("Chosen", "Rehearsal", "Recording", "Editing", "Listening together", "Approved", "Published", "In the archive")
+READY = STAGES[5:]
 
 # make: who may start one. member = every member (a leader decides), lead = only leaders of the centre, guest = also visitors of the website
-# see: who reads it when it is accepted. member | lead | own (only the person and the leaders of the centre)
+# see: who reads it when it is accepted. member | lead | own (only the person and the leaders of the centre) | people (only the people named in it, and the leaders)
 CENTRES: dict[str, dict] = {
     "heritage": {"title": "African Sacred Music Heritage Centre", "about": "Songs, stories and documents of African sacred music, with their origin and their rights.", "need": "history.manage", "public": "/heritage", "browse": ["country", "tradition", "language", "composer"],
         "kinds": {"item": {"one": "Archive item", "many": "Archive items", "add": "Add to the archive", "make": "member", "see": "member", "public": True, "files": "Recordings, sheet music and documents", "fields": [
@@ -85,6 +88,26 @@ CENTRES: dict[str, dict] = {
                 f("person", "Name", req=True), f("office", "Office", req=True), f("how", "How was the person chosen?", "select", "Election", "Appointment", "For the time being", req=True), f("about", "Note", A)]},
             "interest": {"one": "Declaration of interests", "many": "Declarations of interests", "add": "Declare an interest", "make": "member", "see": "own", "secret": True, "fields": [
                 f("about", "Which decision could touch your own interest, your family or your work?", A, req=True, hint="For example: the choir wants to buy uniforms from the shop of my brother."), f("answer", "What did the leaders decide?", A)]}}},
+    "excellence": {"title": "Musical Excellence Centre", "about": "What we want to improve in our music this year, together and fairly.", "need": "music.teach", "browse": ["voice"],
+        "kinds": {"aim": {"one": "Musical goal", "many": "Musical goals", "add": "New musical goal", "make": "lead", "see": "member", "dates": True, "progress": True, "roadmap": True, "fields": [
+                f("voice", "For", "select", "Whole choir", *VOICES, req=True), f("area", "Subject", "select", "Pitch", "Rhythm", "Breathing", "Pronunciation", "Harmony", "Reading notes", "Expression", "Repertoire", "Rehearsal discipline", req=True), f("about", "What do we want to reach?", A, req=True),
+                f("measure", "How do we hear that we reached it?"), f("steps", "Steps", "check")]},
+            "song": {"one": "Song target", "many": "Song targets", "add": "Prepare a song", "make": "lead", "see": "member", "dates": True, "song": True, "need_song": True, "progress": True, "parent": "aim", "fields": [
+                f("voice", "For", "select", "Whole choir", *VOICES, req=True), f("about", "What must be ready?", A, req=True), f("steps", "Steps", "check", hint="For example: notes, words, breathing, dynamics, by heart")]},
+            "review": {"one": "Review of our singing", "many": "Reviews of our singing", "add": "Write a review of our singing", "make": "lead", "see": "member", "event": True, "files": "Recordings", "audio": True, "fields": [
+                f("voice", "For", "select", "Whole choir", *VOICES, req=True), f("points", "What did we hear?", "rows", cols=("Subject", "What was good", "Next step")), f("about", "Summary", A, req=True, hint="Write about the choir or a voice, never about one person."), f("next", "What do we practise now?", A)]},
+            "personal": {"one": "Personal plan", "many": "Personal plans", "add": "Write a personal plan", "make": "lead", "see": "people", "dates": True, "people": "For whom", "fields": [
+                f("good", "What is already good?", A, req=True), f("about", "What do we improve together?", A, req=True), f("steps", "Steps", "check"), f("help", "Who helps?"), f("result", "What was reached?", A)]}}},
+    "production": {"title": "Annual Music Production Centre", "about": "From the plan of the year to the published song, step by step.", "need": "music.manage",
+        "kinds": {"piece": {"one": "Song to record", "many": "Songs to record", "add": "Add a song to record", "make": "lead", "see": "member", "dates": True, "song": True, "need_song": True, "parent": "plan", "need_parent": True, "people": "Team", "files": "Recordings", "audio": True, "voices": True, "fields": [
+                f("type", "Type", "select", "Audio", "Video", "Audio and video", req=True), f("stage", "Step", "select", *STAGES, req=True), f("lead", "Who is responsible?"), f("sessions", "Dates for recording", "rows", cols=("Voice or group", "Date and time", "Place", "Who leads?")),
+                f("rights", "Copyright and permission", "select", *RIGHTS, req=True, hint="Without a permission the song cannot be approved or published."), f("owner", "Who owns the song?"), f("tasks", "Tasks", "check", hint="For example: rehearse, record, choose, mix, listen together"), f("review", "What did we hear? What must change?", A), f("final", "Finished song or video (link)", U), f("approved_by", "Approved for publication by")]},
+            "plan": {"one": "Year plan", "many": "Year plans", "add": "Plan a production year", "make": "lead", "see": "member", "dates": True, "people": "Production team", "files": "Documents", "roadmap": True, "fields": [
+                f("about", "What do we want to record this year?", A, req=True), f("target", "How many songs?", N), f("budget", "Planned money", N, private=True), f("steps", "Steps", "check")]},
+            "album": {"one": "Album or video series", "many": "Albums and video series", "add": "Plan an album", "make": "lead", "see": "member", "dates": True, "parent": "plan", "files": "Cover and documents", "fields": [
+                f("type", "Type", "select", "Album", "Single", "Video series", "Live recording", req=True), f("tracks", "Songs in the right order", "rows", cols=("Song", "Minutes", "Composer")), f("about", "Description", A), f("thanks", "Who did what", A), f("final", "Where can people listen? (link)", U)]},
+            "licence": {"one": "Permission", "many": "Permissions", "add": "Write down a permission", "make": "lead", "see": "lead", "dates": True, "song": True, "files": "Proof", "fields": [
+                f("owner", "Who gave the permission?", req=True), f("allowed", "What is allowed?", "select", "Sing it", "Record it", "Publish it", "Change or arrange it", "Everything", req=True), f("terms", "Conditions and price", A), f("contact", "Contact", private=True)]}}},
     "green": {"title": "Green Choir & Sustainable Events Centre", "about": "Less paper, less waste and shared transport.", "need": "social.manage",
         "kinds": {"action": {"one": "Green action", "many": "Green actions", "add": "Propose an action", "make": "member", "see": "member", "dates": True, "event": True, "progress": True, "people": "Helpers", "join": True, "files": "Pictures and documents", "fields": [
             f("type", "Type", "select", "Paperless event", "Shared transport", "Less waste", "Reusable materials", "Awareness", "Planting trees", "Other", req=True), f("about", "Description", A), f("check", "Checklist for a green event", "check"),

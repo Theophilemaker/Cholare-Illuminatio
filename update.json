@@ -1,6 +1,6 @@
 {
-  "version": "19.0",
-  "before": "18.2",
-  "needs": "update-cims.ps1",
-  "message": "official documents, brand, uniform, governance and the five pillars"
+  "version": "20.0",
+  "before": "19.0",
+  "needs": "backend/alembic/versions/0023_institutional_foundation.py",
+  "message": "vocal and leadership academies, musical excellence and music production"
 }

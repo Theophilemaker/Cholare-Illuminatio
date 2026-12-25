@@ -50,6 +50,13 @@ Pop-Location
 
 Step "5 of 6  Saving the version"
 Push-Location $root
+$test = git status --porcelain 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0 -and $test -match "dubious ownership") {
+  # The folder belongs to another account of this computer. Git may trust this one folder.
+  git config --global --add safe.directory ($root.Replace("\", "/"))
+  git status --porcelain 2>&1 | Out-Null
+}
+if ($LASTEXITCODE -ne 0) { Pop-Location; Stop-Here "Git does not work in this folder. $test" }
 git add -A
 $found = git diff --cached --name-only | Select-String -Pattern $secret
 if ($found) { git reset -q; Pop-Location; Stop-Here "A secret file must not go to GitHub: $found" }

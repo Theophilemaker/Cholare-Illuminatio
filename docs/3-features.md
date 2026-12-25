@@ -152,6 +152,9 @@
 | Yearly plan with ten pillars, reviews and a risk map | 19.0 | Tested | |
 | Institutional knowledge: keywords and numbers for documents | 19.0 | Tested | |
 | Five pillars on the homepage and on Motto and Values | 19.0 | Tested | |
+| Vocal academy and leadership academy: courses, lessons, exercises checked by a teacher, verification, certificate | 20.0 | Tested | Read the example courses and open them |
+| Musical Excellence Centre: goals, song targets, reviews, private personal plans, report as PDF | 20.0 | Tested | |
+| Annual Music Production Centre: board with eight steps, permissions, approval by a second leader, albums | 20.0 | Tested | |
 
 ## Not in this version
 
