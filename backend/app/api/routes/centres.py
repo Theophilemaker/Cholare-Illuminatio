@@ -201,6 +201,16 @@ def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[
             g = is_("goal", *OPEN)
             p = [progress(kind_of("strategy", "goal"), r) or 0 for r in g]
             return [card("Active goals", len(is_("goal", "approved", "running")), "goal", "running"), card("Completed", len(is_("goal", "done")), "goal", "done"), card("Average progress (%)", round(sum(p) / len(p)) if p else 0), card("Goals that are late", sum(bool(r.ends_at and r.ends_at < t and r.status != "done") for r in g)), card("Open risks", len(is_("risk", "draft", "approved", "running")), "risk"), card("Risks to check again", sum(bool(r.ends_at and r.ends_at < t) for r in is_("risk", "draft", "approved", "running")), "risk")]
+        case "familyday":
+            d = family_day(db, rows, False)["day"] or {}
+            return [card("People who come", d.get("yes", 0)), card("Accepted games and activities", len(is_("game", *OPEN)), "game", "approved"), card("Waiting for a decision", len(is_("game", "waiting")), "game", "waiting"), card("Organisers", d.get("organisers", 0)), card("Family Days so far", len(is_("day", "done")), "day", "done")]
+        case "legacy":
+            P, M = m.AlumniProfile, m.Mentorship
+            n = lambda *c: db.scalar(select(func.count()).select_from(P).where(*c))  # noqa: E731
+            return [card("Registered former members", n(P.status != "rejected")), card("Checked by a leader", n(P.status == "approved")), card("Mentors", n(P.status == "approved", P.offers_mentorship)), card("Active mentorships", db.scalar(select(func.count()).select_from(M).where(M.status == "active"))), card("Memories and achievements", len(is_("moment", *OPEN)), "moment"), card("Legacy projects", len(is_("project", "approved", "running")), "project")]
+        case "wellness":
+            fresh = t - timedelta(days=60)
+            return [card("Good news in 60 days", sum(r.created_at > fresh for r in is_("milestone", *OPEN)), "milestone"), card("Ideas in progress", len(is_("idea", "approved", "running")), "idea", "approved"), card("Ideas we did", len(is_("idea", "done")), "idea", "done")]
         case "excellence":
             open_, review = is_("aim", "approved", "running"), [r for r in is_("review", *OPEN) if r.created_at >= t - timedelta(days=365)]
             C = m.Course
@@ -265,6 +275,15 @@ def panel(db: Session, centre: str, rows: list[Record], boss: bool) -> dict | No
         return {"undressed": [{"id": a, "title": b, "starts_at": c} for a, b, c in soon if a not in dressed]} if boss else None
     if centre == "excellence":
         return music_facts(db, boss)
+    if centre == "familyday":
+        return family_day(db, rows, boss)
+    if centre == "legacy":
+        P, C, E = m.AlumniProfile, m.Contribution, m.Event
+        meet = db.execute(select(E.id, E.title, E.starts_at, E.venue).where(E.kind == "reunion", E.status == "published", E.starts_at > now()).order_by(E.starts_at).limit(5)).all()
+        given = db.execute(select(C.kind, func.count()).group_by(C.kind).order_by(func.count().desc())).all()  # how often, never how much
+        past = db.scalars(select(m.HistoryEntry).order_by(m.HistoryEntry.happened_on.desc()).limit(5))
+        return {"reunions": [{"id": a, "title": b, "starts_at": c, "venue": d} for a, b, c, d in meet], "given": [{"kind": a, "count": b} for a, b in given], "history": [{"id": h.id, "title": h.title, "on": h.happened_on} for h in past],
+                "waiting": db.scalar(select(func.count()).select_from(P).where(P.status == "pending")) if boss else None}
     if centre == "production":
         t, year = now(), next((r for r in rows if r.kind == "plan" and r.status == "running"), None)
         work = [r for r in rows if r.kind == "piece" and r.status in ("approved", "running", "done")]
@@ -280,6 +299,23 @@ def panel(db: Session, centre: str, rows: list[Record], boss: bool) -> dict | No
                 "risks": [{"id": r.id, "title": r.title, "chance": r.data.get("chance"), "harm": r.data.get("harm")} for r in rows if r.kind == "risk" and r.status not in ("done", "stopped")] if boss else None,
                 "money": sum(r.data.get("budget") or 0 for r in goals) if boss else None}
     return None
+
+
+def family_day(db: Session, rows: list[Record], boss: bool) -> dict:
+    """The next Family Day. Numbers of the voices and families show if everybody is there. No list of who says no."""
+    E, Y = m.Event, m.EventReply
+    days = {r.event_id: r for r in rows if r.kind == "day" and r.status in OPEN and r.event_id}
+    e = db.scalar(select(E).where(E.id.in_(days), E.starts_at > now(), E.status == "published").order_by(E.starts_at).limit(1)) if days else None
+    if not e:
+        return {"day": None}
+    r = days[e.id]
+    said = dict(db.execute(select(Y.answer, func.count()).where(Y.event_id == e.id).group_by(Y.answer)).all())
+    S, F = m.VocalSection, m.ChoirFamily
+    part = lambda G, col: [{"name": n, "yes": c} for n, c in db.execute(select(G.name, func.count(Y.user_id)).select_from(G).outerjoin(User, col == G.id).outerjoin(Y, (Y.user_id == User.id) & (Y.event_id == e.id) & (Y.answer == "yes")).group_by(G.id, G.name, G.position).order_by(G.position, G.name)).all()]  # noqa: E731
+    games = [x for x in rows if x.kind == "game" and x.parent_id == r.id]
+    return {"day": {"id": r.id, "title": r.title, "event_id": e.id, "starts_at": e.starts_at, "venue": e.venue, "open": e.audience == "public" or e.kind == "reunion", "yes": said.get("yes", 0), "maybe": said.get("maybe", 0), "progress": progress(kind_of("familyday", "day"), r), "teams": len({x[0] for x in r.data.get("teams", [])}),
+                    "games": sum(x.status in OPEN for x in games), "asked": sum(x.status == "waiting" for x in games) if boss else 0, "organisers": db.scalar(select(func.count()).select_from(m.RecordPerson).where(m.RecordPerson.record_id == r.id, m.RecordPerson.status == "active")),
+                    "voices": part(S, User.section_id), "families": part(F, User.family_id), "money": {"planned": r.data.get("budget") or 0, "spent": r.data.get("spent") or 0} if boss else None}}
 
 
 def music_facts(db: Session, boss: bool) -> dict:
@@ -460,6 +496,8 @@ def stage_rule(r: Record, user: User) -> None:
 
 
 def public_ok(k: dict, r: Record) -> bool:
+    if any(x["key"] == "consent" for x in k["fields"]) and r.data.get("consent") != "Yes":
+        return False
     has_rights = any(x["key"] == "rights" for x in k["fields"])
     return bool(k.get("public")) and r.status in OPEN and (not has_rights or r.data.get("rights") in FREE)
 
@@ -487,7 +525,7 @@ def note(db: Session, r: Record, user: User | None, kind: str, text: str = "", b
     db.add(m.RecordNote(record_id=r.id, user_id=user.id if user else None, kind=kind, text=text, before=before))
 
 
-STRAIGHT = {"support", "idea", "booking", "repair"}  # there is no draft: the request goes to the leaders at once
+STRAIGHT = {"support", "idea", "booking", "repair", "milestone", "game"}  # there is no draft: the request goes to the leaders at once
 
 
 @router.post("/centres/{centre}/records", status_code=201)
@@ -644,7 +682,7 @@ def state(centre: str, rid: UUID, body: StateIn, request: Request, user: User = 
         raise HTTPException(409, f"This venue is already booked at that time: {c.title}.")
     if body.is_public is not None and boss:
         if body.is_public and not public_ok(k, r):
-            raise HTTPException(409, "It can be public only after it is accepted, and when the rights allow it.")
+            raise HTTPException(409, "It can be public only after it is accepted, and when the rights and the person allow it.")
         if body.is_public and not r.is_public and r.kind == "partner":
             emit(db, "partner.published", {"id": str(r.id), "name": r.title, "country": r.data.get("country", ""), "city": r.data.get("city", "")})
         r.is_public = body.is_public
@@ -854,7 +892,7 @@ def drop_file(centre: str, rid: UUID, fid: UUID, user: User = Depends(member), d
 def public_out(db: Session, r: Record, titles: dict) -> dict:
     k = kind_of(r.centre, r.kind)
     d = out(r, k, {}, titles)
-    inner = ("steps", "guide", "needs", "verified", "translator") if r.kind != "project" else ("steps",)
+    inner = ("steps", "guide", "needs", "verified", "translator", "consent") if r.kind != "project" else ("steps",)
     return {**{x: d[x] for x in ("id", "kind", "title", "status", "starts_at", "ends_at", "parent", "event", "song")}, "data": {a: b for a, b in d["data"].items() if a not in inner}, "image": media_by_id(db, r.image_id)}
 
 

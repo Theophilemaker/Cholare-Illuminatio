@@ -155,6 +155,11 @@
 | Vocal academy and leadership academy: courses, lessons, exercises checked by a teacher, verification, certificate | 20.0 | Tested | Read the example courses and open them |
 | Musical Excellence Centre: goals, song targets, reviews, private personal plans, report as PDF | 20.0 | Tested | |
 | Annual Music Production Centre: board with eight steps, permissions, approval by a second leader, albums | 20.0 | Tested | |
+| Family Day Centre: programme, preparation, games, mixed teams, invitation of former members | 21.0 | Tested | |
+| Alumni Legacy Centre with a public page; publication only with the consent of the person | 21.0 | Tested | Add the first memories |
+| Community Service Centre: community, steps, helpers needed, consent for pictures, report as PDF | 21.0 | Tested | |
+| Wellness and belonging: companion and steps for new members, good news, ideas | 21.0 | Tested | Choose companions |
+| Recognition: numbers, coming milestones, courses and hours of service, former members | 21.0 | Tested | |
 
 ## Not in this version
 

@@ -345,6 +345,11 @@ P, Vol = m.OutreachProject, m.OutreachVolunteer
 LEAD = require("outreach.manage")
 
 
+class Step(In):
+    label: str = Field(min_length=1, max_length=200)
+    done: bool = False
+
+
 class ProjectIn(In):
     title: str = Field(min_length=3, max_length=160)
     kind: Literal["visit", "charity", "hospital", "education", "singing", "environment", "other"] = "other"
@@ -354,6 +359,10 @@ class ProjectIn(In):
     ends_on: date | None = None
     budget: int = Field(default=0, ge=0, le=1_000_000_000)
     coordinator_id: UUID | None = None
+    target: str = Field(default="", max_length=300)
+    resources: str = Field(default="", max_length=3000)
+    helpers: int = Field(default=0, ge=0, le=1000)
+    steps: list[Step] = Field(default=[], max_length=60)
 
     @model_validator(mode="after")
     def days(self):
@@ -367,6 +376,7 @@ class FinishIn(In):
     outcome: str = Field(min_length=10, max_length=6000)
     image_id: UUID | None = None
     is_public: bool = False
+    photo_consent: bool = False
     hours: dict[UUID, int] = {}
 
 
@@ -394,7 +404,7 @@ def outreach(user: User = Depends(member), db: Session = Depends(get_db)):
     n, boss = names_of(db), "outreach.manage" in permissions_of(user)
     rows = [p for p in db.scalars(select(P).order_by(P.created_at.desc()).limit(200)) if boss or p.status in ("running", "done") or user.id in (p.created_by, p.coordinator_id)]
     done = [p for p in rows if p.status == "done"]
-    return {"can_manage": boss, "currency": get_group(db, "system").currency, "items": [project_out(db, p, user, n) for p in rows], "totals": {"done": len(done), "helped": sum(p.helped for p in done), "hours": db.scalar(select(func.coalesce(func.sum(Vol.hours), 0)))},
+    return {"can_manage": boss, "currency": get_group(db, "system").currency, "items": [project_out(db, p, user, n) for p in rows], "totals": {"active": sum(p.status == "running" for p in rows), "coming": sum(p.status == "running" and bool(p.starts_on) and p.starts_on >= local_now(db).date() for p in rows), "volunteers": db.scalar(select(func.count(func.distinct(Vol.user_id)))), "done": len(done), "helped": sum(p.helped for p in done), "hours": db.scalar(select(func.coalesce(func.sum(Vol.hours), 0)))},
             "people": [{"id": u.id, "name": u.full_name} for u in sorted(active_members(db), key=lambda u: u.full_name)] if boss else []}
 
 
@@ -462,6 +472,60 @@ def join(pid: UUID, body: dict, user: User = Depends(member), db: Session = Depe
     return outreach(user, db)
 
 
+class TickIn(In):
+    index: int = Field(ge=0, le=60)
+    label: str = Field(max_length=200)
+    done: bool
+
+
+@router.post("/outreach/{pid}/tick")
+def tick(pid: UUID, body: TickIn, user: User = Depends(member), db: Session = Depends(get_db)):
+    """The coordinator and the helpers tick what is ready."""
+    p = db.scalar(select(P).where(P.id == pid).with_for_update())
+    if not p or p.status != "running" or not (runs(user, p) or db.get(Vol, (pid, user.id))):
+        raise HTTPException(403, "Your role does not allow this action.")
+    steps = [dict(x) for x in p.steps]
+    if body.index >= len(steps) or steps[body.index]["label"] != body.label:
+        raise HTTPException(409, "This list was changed. Refresh the page.")
+    steps[body.index]["done"] = body.done
+    p.steps = steps
+    db.commit()
+    return outreach(user, db)
+
+
+@router.get("/outreach/{pid}/pdf")
+def project_paper(pid: UUID, lang: str = "en", user: User = Depends(member), db: Session = Depends(get_db)):
+    """The report of one project. It never holds a name of a person who was helped."""
+    from ...services import pdf
+    p = first(db, P, pid)
+    if not (runs(user, p) or p.status in ("running", "done") or p.created_by == user.id):
+        raise HTTPException(404, "This entry was not found.")
+    lang = lang if lang in ("en", "fr", "rw", "sw") else "en"
+    say, d, cur = (lambda s, *a: pdf.say(lang, s, *a)), project_out(db, p, user, names_of(db)), get_group(db, "system").currency
+    small, story = pdf.style(10), []
+
+    def part(title, body):
+        if body:
+            story.extend([pdf.head(say(title)), pdf.text(str(body), small)])
+    when = " – ".join(pdf.day(lang, x) for x in (p.starts_on, p.ends_on) if x)
+    part("Goal", p.goal)
+    part("For which community", p.target)
+    part("Place", p.place)
+    part("Date", when)
+    part("Coordinator", d["coordinator"])
+    part("What we need", p.resources)
+    if p.steps:
+        story.append(pdf.head(say("Steps")))
+        story += [pdf.text(f"{'✓' if x['done'] else '–'} {x['label']}", small) for x in p.steps]
+    part("Helpers", f"{d['volunteers']}. {say('Hours')}: {d['hours']}")
+    if "money" in d:
+        part("Money", f"{say('Planned')}: {p.budget:,} {cur}. {say('Given')}: {int(float(d['money']['given'])):,} {cur}. {say('Spent')}: {int(float(d['money']['spent'])):,} {cur}")
+    if p.status == "done":
+        part("People helped", p.helped)
+        part("Result", p.outcome)
+    return pdf.paper(db, "cims-service-project", p.title, say("Service project"), story, lang)
+
+
 @router.post("/outreach/{pid}/finish")
 def finish(pid: UUID, body: FinishIn, request: Request, user: User = Depends(member), db: Session = Depends(get_db)):
     """The result: how many people were helped, never their names."""
@@ -470,6 +534,9 @@ def finish(pid: UUID, body: FinishIn, request: Request, user: User = Depends(mem
         raise HTTPException(403, "Your role does not allow this action.")
     if body.is_public and "outreach.manage" not in permissions_of(user):
         raise HTTPException(403, "A leader decides what visitors can read.")
+    if body.image_id and not body.photo_consent:
+        raise HTTPException(422, {"field": "photo_consent", "message": "Use the picture only if the people in it agreed."})
+    p.photo_consent = body.photo_consent
     p.status, p.helped, p.outcome, p.image_id, p.is_public = "done", body.helped, body.outcome, body.image_id, body.is_public
     for v in db.scalars(select(Vol).where(Vol.project_id == pid)):
         v.hours = min(max(body.hours.get(v.user_id, v.hours), 0), 1000)

@@ -1,6 +1,6 @@
 # API list
 
-599 addresses of version 20, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+608 addresses of version 21, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
@@ -675,6 +675,8 @@
 | PUT | `/api/outreach/{pid}` | Edit Project |
 | POST | `/api/outreach/{pid}/decide` | Decide Project |
 | POST | `/api/outreach/{pid}/join` | Join |
+| POST | `/api/outreach/{pid}/tick` | The coordinator and the helpers tick what is ready. |
+| GET | `/api/outreach/{pid}/pdf` | The report of one project. It never holds a name of a person who was helped. |
 | POST | `/api/outreach/{pid}/finish` | The result: how many people were helped, never their names. |
 | POST | `/api/outreach/{pid}/cancel` | Cancel Project |
 | GET | `/api/site/outreach` | Public Projects |
@@ -856,3 +858,15 @@
 | POST | `/api/course/{cid}/check` | Check |
 | POST | `/api/course/{cid}/finish` | The verification. Only then a certificate is possible. |
 | POST | `/api/course/{cid}/certificate` | Certificate |
+
+## Belonging
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/belonging` | Overview |
+| PUT | `/api/belonging/{uid}` | Companion |
+| POST | `/api/belonging/{uid}/step` | Step |
+| POST | `/api/belonging/all-known` | For a choir that has just started with CIMS: everybody on the list already knows the choir. |
+| POST | `/api/belonging/{uid}/finish` | Finish |
+| POST | `/api/belonging/family-day/{rid}/teams` | Teams |
+| POST | `/api/belonging/family-day/{rid}/invite` | Former members get one invitation. They answer in the alumni area. |

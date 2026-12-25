@@ -564,6 +564,15 @@ def institution_dates(db, p):
     return {"notices": n}
 
 
+@auto("welcome", "Members", "Welcome of new members", "Tells Suivi des membres once a week how many new members have no companion.", params=[Param("days", "Days after joining", 7, low=2, high=60)])
+def welcome(db, p):
+    from ..api.routes.belonging import newcomers
+    today = local_now(db).date()
+    alone = sum(not (w and w.companion_id) and (today - u.joined_on).days >= p["days"] for u, w in newcomers(db))
+    week = today - timedelta(days=today.weekday())  # one message in a week, never one for each person
+    return {"notices": tell_once(db, f"welcome:{week}", users_with(db, "members.follow"), f"New members need a companion: {alone}", "", "/dashboard/centre/wellness") if alone else 0}
+
+
 @auto("course_meetings", "Music", "Workshops of the academies", "Reminds the people of a course one day before a workshop or an assessment.")
 def course_meetings(db, p):
     from ..api.routes.training import remind

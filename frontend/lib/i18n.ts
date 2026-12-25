@@ -37,6 +37,7 @@ const W = {
   alumni: ['Alumni Portal', "Abahoze muri korali", 'Espace anciens', 'Wahitimu'],
   alumniHome: ['Alumni Portal Home', 'Ahabanza h’abahoze muri korali', 'Accueil des anciens', 'Nyumbani kwa wahitimu'],
   directory: ['Alumni Directory', 'Urutonde rw’abahoze muri korali', 'Annuaire des anciens', 'Orodha ya wahitimu'],
+  legacy: ['Alumni Legacy', 'Umurage w’abahoze muri korali', 'Héritage des anciens', 'Urithi wa waliokuwa wanachama'],
   stories: ['Alumni Stories & Achievements', 'Inkuru n’ibyagezweho', 'Parcours et réussites', 'Hadithi na mafanikio'],
   reunions: ['Alumni Events & Reunions', 'Ibirori n’amahuriro', 'Rencontres des anciens', 'Matukio na mikutano'],
   mentorship: ['Alumni Mentorship', 'Ubujyanama', 'Mentorat', 'Ushauri'],

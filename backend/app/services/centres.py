@@ -10,6 +10,7 @@ def f(key, label, type=T, *options, hint="", req=False, half=None, cols=(), priv
 
 
 RIGHTS = ("Not checked", "Free to share", "Permission given", "Only inside the choir")
+CONSENT = ("Yes", "Not yet", "No")
 LANGS = ("Kinyarwanda", "English", "French", "Kiswahili", "Latin", "Lingala", "Luganda", "Other")
 VOICES = ("Soprano", "Alto", "Tenor", "Bass")
 # The way of one song through the year. From READY on, the rights must be clear and a second leader must agree.
@@ -88,6 +89,23 @@ CENTRES: dict[str, dict] = {
                 f("person", "Name", req=True), f("office", "Office", req=True), f("how", "How was the person chosen?", "select", "Election", "Appointment", "For the time being", req=True), f("about", "Note", A)]},
             "interest": {"one": "Declaration of interests", "many": "Declarations of interests", "add": "Declare an interest", "make": "member", "see": "own", "secret": True, "fields": [
                 f("about", "Which decision could touch your own interest, your family or your work?", A, req=True, hint="For example: the choir wants to buy uniforms from the shop of my brother."), f("answer", "What did the leaders decide?", A)]}}},
+    "familyday": {"title": "Illuminatio Family Day Centre", "about": "One day in the year for all voices and all families together.", "need": "social.manage",
+        "kinds": {"game": {"one": "Game or activity", "many": "Games and activities", "add": "Propose a game or activity", "make": "member", "see": "member", "parent": "day", "people": "Helpers", "join": True, "fields": [
+                f("type", "Type", "select", "Game", "Sport", "Music", "Prayer", "Meal", "Celebration", "Thanks and awards", "For children", "Other", req=True), f("minutes", "Minutes", N), f("about", "How does it work?", A, req=True), f("need", "What do we need?")]},
+            "day": {"one": "Family Day", "many": "Family Days", "add": "Plan a Family Day", "make": "lead", "see": "member", "event": True, "need_event": True, "people": "Organisers", "files": "Photos and documents", "fields": [
+                f("about", "What is the idea of the day?", A, req=True), f("order", "Programme", "rows", cols=("Time", "What", "Who leads?")), f("tasks", "Preparation", "check", hint="For example: place, food, transport, sound, first aid, photographer"), f("teams", "Mixed teams", "rows", cols=("Team", "People")),
+                f("budget", "Planned money", N, private=True), f("spent", "Money spent", N, private=True), f("good", "What went well?", A), f("next", "What do we improve next year?", A)]}}},
+    "legacy": {"title": "Illuminatio Alumni Legacy Centre", "about": "What former members built, and what we continue together.", "need": "alumni.manage", "public": "/legacy", "browse": ["type"],
+        "kinds": {"moment": {"one": "Memory or achievement", "many": "Memories and achievements", "add": "Add a memory or achievement", "make": "member", "see": "member", "public": True, "files": "Pictures and documents", "fields": [
+                f("type", "Type", "select", "Achievement of a former member", "Memory", "First of its kind", "Thanks", req=True), f("person", "Who is it about?"), f("year", "Year or years", hint="For example: 2015 or 2012–2016"), f("about", "The story", A, req=True), f("source", "Source", hint="Where do these facts come from?", req=True),
+                f("consent", "Did the person agree?", "select", *CONSENT, req=True, hint="Visitors read it only when the person agreed.")]},
+            "project": {"one": "Legacy project", "many": "Legacy projects", "add": "Plan a legacy project", "make": "lead", "see": "member", "public": True, "dates": True, "progress": True, "people": "Team", "files": "Documents", "fields": [
+                f("type", "Type", "select", "Instruments", "Sheet music", "Scholarship", "Mentoring", "Recording", "Place for rehearsals", "Other", req=True), f("about", "What do we want to leave behind?", A, req=True), f("needs", "How can people help?", A), f("steps", "Steps", "check"), f("result", "Result", A)]}}},
+    "wellness": {"title": "Member Wellness & Belonging Centre", "about": "Nobody sings alone. New members find friends, and we celebrate and carry together.", "need": "members.follow",
+        "kinds": {"milestone": {"one": "Good news", "many": "Good news of members", "add": "Share good news", "make": "member", "see": "member", "fields": [
+                f("type", "Type", "select", "Studies finished", "New work", "Engagement", "Wedding", "Birth of a child", "Baptism or confirmation", "Concert or prize", "Other", req=True), f("on", "Date", D), f("about", "Tell us more", A), f("wish", "What would you like?", "select", "Only share it", "Please pray with me", "Please celebrate with me")]},
+            "idea": {"one": "Idea for togetherness", "many": "Ideas for togetherness", "add": "Propose something kind", "make": "member", "see": "member", "dates": True, "people": "Helpers", "join": True, "fields": [
+                f("type", "Type", "select", "Encouragement", "Prayer", "Visit", "Meal together", "Sport and walking", "Help with studies", "Thank you", "Other", req=True), f("about", "Description", A, req=True), f("steps", "Steps", "check"), f("result", "What was it like?", A)]}}},
     "excellence": {"title": "Musical Excellence Centre", "about": "What we want to improve in our music this year, together and fairly.", "need": "music.teach", "browse": ["voice"],
         "kinds": {"aim": {"one": "Musical goal", "many": "Musical goals", "add": "New musical goal", "make": "lead", "see": "member", "dates": True, "progress": True, "roadmap": True, "fields": [
                 f("voice", "For", "select", "Whole choir", *VOICES, req=True), f("area", "Subject", "select", "Pitch", "Rhythm", "Breathing", "Pronunciation", "Harmony", "Reading notes", "Expression", "Repertoire", "Rehearsal discipline", req=True), f("about", "What do we want to reach?", A, req=True),

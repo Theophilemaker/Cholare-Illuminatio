@@ -70,7 +70,7 @@ def test_recognition_belongs_to_the_member():
     assert "Helped at Easter" in wall(a) and a.post(f"/api/recognition/{i}/share", json={"shared": False}).status_code == 404
     b.post(f"/api/recognition/{i}/share", json={"shared": False})
     me = b.get("/api/recognition").json()
-    assert "Helped at Easter" not in wall(a) and me["mine"][0]["title"] == "Helped at Easter" and {x["kind"] for x in me["milestones"]} == {"years", "attendance", "lessons", "quizzes"}
+    assert "Helped at Easter" not in wall(a) and me["mine"][0]["title"] == "Helped at Easter" and {x["kind"] for x in me["milestones"]} == {"years", "attendance", "lessons", "quizzes", "courses", "hours"}
     assert s.get("/api/recognition/ideas").status_code == 200 and a.get("/api/recognition/ideas").status_code == 403 and b.get("/api/dashboard").json()["awards"]
 
 

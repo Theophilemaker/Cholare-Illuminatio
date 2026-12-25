@@ -5,11 +5,12 @@ import { Copy, Shirt, UserRound } from 'lucide-react';
 import { day, when } from '@/lib/format';
 import { Bar } from '../motion';
 import { Badge, Pic, useSite, useTx } from '../ui';
+import { FamilyDay, Legacy } from './community-panels';
 import { Excellence, Production } from './music-panels';
 
 /** Facts from other parts of CIMS: the look, the offices, the pillars and the risks. */
 export function Panel({ code, p, onOpen, lead, reload }: { code: string; p: any; onOpen: (id: string) => void; lead: boolean; reload: () => void }) {
-  if (!p) return null; return code === 'excellence' ? <Excellence p={p} lead={lead} /> : code === 'production' ? <Production p={p} lead={lead} onOpen={onOpen} reload={reload} /> : code === 'brand' ? <Look p={p} /> : code === 'governance' ? <Offices list={p.offices} /> : code === 'uniform' ? <Undressed list={p.undressed} /> : code === 'strategy' ? <Strategy p={p} onOpen={onOpen} /> : null;
+  if (!p) return null; return code === 'excellence' ? <Excellence p={p} lead={lead} /> : code === 'familyday' ? <FamilyDay p={p} lead={lead} onOpen={onOpen} reload={reload} /> : code === 'legacy' ? <Legacy p={p} /> : code === 'production' ? <Production p={p} lead={lead} onOpen={onOpen} reload={reload} /> : code === 'brand' ? <Look p={p} /> : code === 'governance' ? <Offices list={p.offices} /> : code === 'uniform' ? <Undressed list={p.undressed} /> : code === 'strategy' ? <Strategy p={p} onOpen={onOpen} /> : null;
 }
 function Look({ p }: { p: any }) {
   const tx = useTx(); const [said, setSaid] = useState(''); const { site } = useSite();

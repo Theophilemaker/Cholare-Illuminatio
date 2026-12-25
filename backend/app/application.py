@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from .api.routes import (agents, ai, alumni, appearance, auth, automation, birthdays, care, centre, centres, certificates, community, connect, custom_forms, daily, developer, documents, elections, finance, followup, forms, groups, guestbook, handover, info, inventory, languages, messages, music, oauth, offline, papers, people, plans, polls, recognition, report_builder, reports, resources, rules, search, social, spaces, statements, studio, training,
+from .api.routes import (agents, ai, alumni, appearance, auth, automation, belonging, birthdays, care, centre, centres, certificates, community, connect, custom_forms, daily, developer, documents, elections, finance, followup, forms, groups, guestbook, handover, info, inventory, languages, messages, music, oauth, offline, papers, people, plans, polls, recognition, report_builder, reports, resources, rules, search, social, spaces, statements, studio, training,
                          site, travel, videos, virtual, work)
 from .core.config import get_settings
 from .core.db import engine
@@ -89,5 +89,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router, videos.router, travel.router, custom_forms.router, search.router, followup.router, groups.router, social.router, appearance.router, daily.router, report_builder.router, messages.router, spaces.router, rules.router, statements.router, elections.router, studio.router, community.router, centre.router, centres.router, info.router, plans.router, virtual.router, offline.router, agents.router, connect.router, connect.api, papers.router, training.router, training.one):
+for r in (auth.router, oauth.router, site.router, resources.router, people.router, forms.router, birthdays.router, ai.router, work.router, finance.router, music.router, languages.router, documents.router, recognition.router, care.router, polls.router, inventory.router, guestbook.router, alumni.router, certificates.router, handover.router, reports.router, automation.router, developer.router, videos.router, travel.router, custom_forms.router, search.router, followup.router, groups.router, social.router, appearance.router, daily.router, report_builder.router, messages.router, spaces.router, rules.router, statements.router, elections.router, studio.router, community.router, centre.router, centres.router, info.router, plans.router, virtual.router, offline.router, agents.router, connect.router, connect.api, papers.router, training.router, training.one, belonging.router):
     app.include_router(r, prefix="/api")

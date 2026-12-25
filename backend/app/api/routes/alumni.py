@@ -71,6 +71,7 @@ def home(user: User = Depends(alum), db: Session = Depends(get_db)):
     return {"profile": {k: getattr(p, k) for k in MINE},
             "events": [{"id": e.id, "title": e.title, "starts_at": e.starts_at, "venue": e.venue, "summary": e.summary, "kind": e.kind, "answer": replies.get(e.id, "")} for e in
                        db.scalars(select(E).where(E.status == "published", E.starts_at > now(), or_(E.kind == "reunion", E.audience == "public")).order_by(E.starts_at).limit(10))],
+            "legacy": [{"id": r.id, "title": r.title, "about": r.data.get("about", ""), "type": r.data.get("type", ""), "kind": r.kind} for r in db.scalars(select(m.Record).where(m.Record.centre == "legacy", m.Record.is_public, m.Record.status.in_(["approved", "running", "done"])).order_by(m.Record.updated_at.desc()).limit(6))],
             "news": [{"title": n.title, "summary": n.summary, "slug": n.slug} for n in db.scalars(visible_news(db, alumni=True).where(m.NewsPost.kind != "story").limit(5))],
             "contributions": [{"kind": c.kind, "description": c.description, "given_on": c.given_on} for c in db.scalars(select(C).where(C.alumni_id == p.id).order_by(C.given_on.desc()))],
             "opportunities": db.scalar(select(func.count()).select_from(O).where(O.status == "approved", or_(O.closes_on.is_(None), O.closes_on >= today))),

@@ -15,7 +15,7 @@ export const NAV: NavItem[] = [
   { key: 'news', href: '/news', children: [
     { key: 'announcements', href: '/news/announcements' }, { key: 'latest', href: '/news' }, { key: 'achievements', href: '/news/achievements' }, { key: 'upcoming', href: '/activities/events' }] },
   { key: 'alumni', href: '/alumni', children: [
-    { key: 'alumniHome', href: '/alumni' }, { key: 'directory', href: '/alumni/directory' }, { key: 'stories', href: '/alumni/stories' }, { key: 'reunions', href: '/alumni/events' },
+    { key: 'alumniHome', href: '/alumni' }, { key: 'directory', href: '/alumni/directory' }, { key: 'stories', href: '/alumni/stories' }, { key: 'legacy', href: '/legacy' }, { key: 'reunions', href: '/alumni/events' },
     { key: 'mentorship', href: '/alumni/mentorship' }, { key: 'giveBack', href: '/alumni/give-back' }, { key: 'alumniRegister', href: '/alumni/register' }, { key: 'coordinator', href: '/alumni/contact' }] },
   { key: 'contact', href: '/contact', children: [{ key: 'sendMessage', href: '/contact' }, { key: 'office', href: '/contact#office' }] },
 ];

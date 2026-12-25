@@ -645,6 +645,15 @@ class FollowUp(Base):
     __table_args__ = (CheckConstraint("kind in ('call','visit','message','talk')", name="ck_follow_ups_kind"),)
 
 
+class WelcomePath(Base, Stamped):
+    """The first months of a new member: a companion and some steps. The person, the companion, the family leader and Suivi des membres see it."""
+    __tablename__ = "welcome_paths"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    companion_id: Mapped[uuid.UUID | None] = fk("users.id", index=True)
+    done: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # codes of the steps that people tick
+    finished_at: Mapped[datetime | None] = ts()
+
+
 class Automation(Base, Stamped):
     """What a leader chose for one automation. The work itself is described in services/automation.py."""
     __tablename__ = "automations"
@@ -2013,6 +2022,11 @@ class OutreachProject(Base, Stamped):
     coordinator_id: Mapped[uuid.UUID | None] = fk("users.id")
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     decided_by: Mapped[uuid.UUID | None] = fk("users.id")
+    target: Mapped[str] = mapped_column(String(300), default="", server_default="")  # which community, never names of people
+    resources: Mapped[str] = mapped_column(Text, default="", server_default="")
+    helpers: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # how many are needed; 0 = open
+    steps: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{label, done}]
+    photo_consent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     helped: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     outcome: Mapped[str] = mapped_column(Text, default="", server_default="")
     image_id: Mapped[uuid.UUID | None] = fk("media_assets.id")
