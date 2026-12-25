@@ -1,6 +1,6 @@
 # Institutional programme
 
-This page compares the 28 improvements and the 5 official documents of the institutional prompt with CIMS, and shows what comes next. The prompt asks for six phases. Version 19.0 is phase 1. Version 20.0 is phase 2. Version 21.0 is phase 3. Version 22.0 is phase 4.
+This page compares the 28 improvements and the 5 official documents of the institutional prompt with CIMS, and shows what comes next. The prompt asks for six phases. Version 19.0 is phase 1. Version 20.0 is phase 2. Version 21.0 is phase 3. Version 22.0 is phase 4. Version 23.0 is phase 5.
 
 **Done** means: built and tested. **Partly** means: a first form exists from an earlier version, and the missing points are named. Nothing is called done before it is tested.
 
@@ -21,19 +21,19 @@ This page compares the 28 improvements and the 5 official documents of the insti
 | 13 | Annual strategic planning | Done in 19.0 | Plans and places, Goals and strategy | 1 |
 | 14 | Leadership handover | Done in 22.0 | Documents and tools, Leadership handover: eight steps, the new leader confirms, report as PDF | 4 |
 | 15 | Financial transparency | Done in 22.0 | Our institution, Money, openly: report of a month, quarter or year, approved by a second leader | 4 |
-| 16 | Media and public relations | Partly | News, posters and notices exist. A content calendar with approval is missing | 5 |
-| 17 | Annual signature concert | Partly | The performance planner exists. The project of the year is missing | 5 |
-| 18 | Choir exchange | Partly | The network of choirs and travel exist. Exchange projects are missing | 5 |
-| 19 | Heritage publication | Partly | History and the heritage archive exist. A printed book is missing | 5 |
+| 16 | Media and public relations | Done in 23.0 | Our institution, Media and public relations: calendar, second person, planned publication. Posts to social networks are copied by hand | 5 |
+| 17 | Annual signature concert | Done in 23.0 | Performance and creation, Signature concert; public page `/signature-concert`. CIMS sells no tickets | 5 |
+| 18 | Choir exchange | Done in 23.0 | Heritage and partners, Choir exchange; public page `/exchange` | 5 |
+| 19 | Heritage publication | Done in 23.0 | Heritage and partners, Magazine and heritage book; public page `/publications`, PDF | 5 |
 | 20 | Performance scorecard | Done in 22.0 | Command centre, Scorecard: month, quarter, year, compared with the time before, PDF | 4 |
 | 21 | Engagement index | Done in 22.0 | My choir, My participation: own year, and the whole choir without names | 4 |
 | 22 | Annual activity planner | Partly | Plans and the calendar exist. The full year with clashes is missing | 6 |
 | 23 | Knowledge centre | Done in 19.0 | Documents and tools, Institutional knowledge | 1 |
 | 24 | Digital recognition | Done in 21.0 | My choir, Recognition: numbers, milestones, more reasons, former members | 3 |
-| 25 | Public statistics | Partly | Counts on the website exist. A page with approved numbers is missing | 5 |
+| 25 | Public statistics | Done in 23.0 | Website, Our journey in numbers; public page `/numbers` | 5 |
 | 26 | Risk management | Done in 22.0 | Our institution, Risks and incidents | 4 |
 | 27 | Feedback and evaluation | Done in 22.0 | My choir, Feedback and improvement; private requests get a responsible person | 4 |
-| 28 | Sponsorship and partners | Partly | Partners and forms exist. Agreements with dates and results are missing | 5 |
+| 28 | Sponsorship and partners | Done in 23.0 | Finance and reports, Sponsors and partners; public page `/sponsors` | 5 |
 
 ## The five official documents
 
@@ -135,3 +135,30 @@ There is no list that ranks members. Percentages of small groups are hidden. An 
 | Accessibility check (axe, WCAG 2.1 A and AA) | One problem found and repaired |
 
 Not tested: real money records of the choir, real phones, and a live Mass on the homepage with a real link.
+
+## How to start with phase 5
+
+1. **Numbers.** Open **Website**, **Our journey in numbers**. Look at each number and its source, then press **Approve**. Visitors see the approved number. When the real number grows, CIMS asks for a new approval. An own number, for example the years since 1968, needs a second leader.
+2. **Media.** Press **Prepare a publication**, choose the day, and press **Send to the leaders**. Another leader ticks the check, presses **Accept** and then **Publish on the website**. A later day is possible. For social networks, press **Copy the text for social media** and paste it yourself.
+3. **Signature concert.** First add the concert under **Programme**, **Manage activities**. Then press **Plan the concert of the year** and choose that activity. Choose the same activity in Concert production, Venues, Media and Sponsors: the concert page then shows all of it.
+4. **Magazine.** Press **Start a new edition**. Members press **Write an article or story**. A story is printed only when the person agreed, or when no person is named. Another leader accepts the edition. Then press **Show on the website**.
+5. **Exchange.** First add the partner choir under **International network**. Then propose the exchange. Members ask to take part, and a leader answers.
+6. **Sponsors.** Add the sponsor, then the offer, then the agreement with its last day. Another leader accepts the agreement. The Treasurer chooses the agreement when writing the income in Finance. A sponsor is named on the website only with a clear yes.
+
+The President and the Admin may approve their own entries. Everybody else needs a second person.
+
+## Test report for phase 5
+
+| What was tested | Result |
+| --- | --- |
+| All automatic server tests (188) | Passed |
+| Publication: written by one leader, checked and published by another, planned for a later day, taken back | Passed |
+| A text that changes after the approval must be read again | Passed |
+| Magazine with and without the consent of the person; website and PDF | Passed |
+| Signature concert joins venue, stage, media and sponsors; members do not see the budget or the sponsors | Passed |
+| Sponsor money comes only from approved records of Finance, and only people with access to Finance see it | Passed |
+| Public numbers change only after an approval | Passed |
+| New pages at 360, 390, 768 and 1400 pixels, in Kinyarwanda, Kiswahili, French and English | No page is too wide |
+| Accessibility check (axe, WCAG 2.1 A and AA) | No problem found |
+
+Not tested: real phones, a real print of the magazine, and a real sponsor.

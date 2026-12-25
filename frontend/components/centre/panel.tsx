@@ -8,10 +8,11 @@ import { Badge, Pic, useSite, useTx } from '../ui';
 import { FeedbackPanel, Risks } from './accountability-panels';
 import { FamilyDay, Legacy } from './community-panels';
 import { Excellence, Production } from './music-panels';
+import { ExchangePanel, MagazinePanel, MediaPanel, SignaturePanel, SponsorPanel } from './outward-panels';
 
 /** Facts from other parts of CIMS: the look, the offices, the pillars and the risks. */
 export function Panel({ code, p, onOpen, lead, reload }: { code: string; p: any; onOpen: (id: string) => void; lead: boolean; reload: () => void }) {
-  if (!p) return null; return code === 'excellence' ? <Excellence p={p} lead={lead} /> : code === 'risk' ? <Risks p={p} onOpen={onOpen} /> : code === 'feedback' ? <FeedbackPanel p={p} onOpen={onOpen} /> : code === 'familyday' ? <FamilyDay p={p} lead={lead} onOpen={onOpen} reload={reload} /> : code === 'legacy' ? <Legacy p={p} /> : code === 'production' ? <Production p={p} lead={lead} onOpen={onOpen} reload={reload} /> : code === 'brand' ? <Look p={p} /> : code === 'governance' ? <Offices list={p.offices} /> : code === 'uniform' ? <Undressed list={p.undressed} /> : code === 'strategy' ? <Strategy p={p} /> : null;
+  if (!p) return null; return code === 'media' ? <MediaPanel p={p} onOpen={onOpen} /> : code === 'magazine' ? <MagazinePanel p={p} onOpen={onOpen} /> : code === 'signature' ? <SignaturePanel p={p} onOpen={onOpen} /> : code === 'sponsors' ? <SponsorPanel p={p} onOpen={onOpen} /> : code === 'exchange' ? <ExchangePanel p={p} /> : code === 'excellence' ? <Excellence p={p} lead={lead} /> : code === 'risk' ? <Risks p={p} onOpen={onOpen} /> : code === 'feedback' ? <FeedbackPanel p={p} onOpen={onOpen} /> : code === 'familyday' ? <FamilyDay p={p} lead={lead} onOpen={onOpen} reload={reload} /> : code === 'legacy' ? <Legacy p={p} /> : code === 'production' ? <Production p={p} lead={lead} onOpen={onOpen} reload={reload} /> : code === 'brand' ? <Look p={p} /> : code === 'governance' ? <Offices list={p.offices} /> : code === 'uniform' ? <Undressed list={p.undressed} /> : code === 'strategy' ? <Strategy p={p} /> : null;
 }
 function Look({ p }: { p: any }) {
   const tx = useTx(); const [said, setSaid] = useState(''); const { site } = useSite();

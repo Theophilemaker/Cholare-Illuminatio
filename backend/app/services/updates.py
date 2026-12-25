@@ -44,9 +44,12 @@ def important(db: Session, most: int = 7) -> list[dict]:
     for p in db.scalars(select(O).where(O.is_public, O.status == "done", O.updated_at > t - timedelta(days=60)).order_by(O.updated_at.desc()).limit(2)):
         add(40, "service", p.title, "/service", p.updated_at, p.outcome, p.image_id, "Service to others")
     R = m.Record
-    for r in db.scalars(select(R).where(R.is_public, R.status.in_(["approved", "running", "done"]), R.centre.in_(["legacy", "projects"]), R.updated_at > t - timedelta(days=45)).order_by(R.updated_at.desc()).limit(4)):
-        mine = r.centre == "legacy"
-        add(28 if mine else 34, r.centre, r.title, "/legacy" if mine else "/global-choir", r.updated_at, r.data.get("about", ""), r.image_id, "Memory" if mine else "Global virtual choir")
+    page = {"legacy": (28, "/legacy", "Memory"), "projects": (34, "/global-choir", "Global virtual choir"), "magazine": (55, "/publications", "New edition"), "exchange": (38, "/exchange", "Exchange"), "signature": (58, "/signature-concert", "Signature concert")}
+    for r in db.scalars(select(R).where(R.is_public, R.status.in_(["approved", "running", "done"]), R.centre.in_(page), R.updated_at > t - timedelta(days=45)).order_by(R.updated_at.desc()).limit(8)):
+        level, url, badge = page[r.centre]
+        if r.centre == "signature" and r.status == "done":
+            continue
+        add(level, r.centre, r.title, f"{url}/{r.id}" if r.centre == "magazine" else url, r.updated_at if r.centre != "signature" else None, r.data.get("theme") or r.data.get("about", ""), r.image_id, badge)
     V = m.Video
     for v in db.scalars(select(V).where(V.is_published, V.created_at > t - timedelta(days=30)).order_by(V.created_at.desc()).limit(2)):
         add(36, "video", v.title, "/media/videos", v.created_at, v.description, None, "New video")

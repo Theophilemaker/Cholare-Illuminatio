@@ -38,7 +38,7 @@ export function ImagesField({ f, v, set, images }: { f: F; v: V; set: (p: V) => 
     {ids.length < most ? <div className="flex flex-wrap items-start gap-2.5"><UploadButton cat={f.cat ?? 'general'} many label="Upload pictures" onDone={add} /><button type="button" className="btn-soft" onClick={() => setOpen(true)}>{tx('Choose from the library')}</button></div> : <p className="text-sm text-muted">{tx('There can be up to {0} pictures here.', most)}</p>}
     {open && <Picker cat={f.cat ?? 'general'} onClose={() => setOpen(false)} onPick={(m) => { add(m); setOpen(false); }} />}</fieldset>;
 }
-function ImageField({ f, v, set, image }: { f: F; v: V; set: (p: V) => void; image: Media | null }) { const tx = useTx();
+export function ImageField({ f, v, set, image }: { f: F; v: V; set: (p: V) => void; image: Media | null }) { const tx = useTx();
   const [open, setOpen] = useState(false); const [m, setM] = useState(image);
   useEffect(() => { if (!v[f.k]) setM(null); else if (image && image.id === v[f.k]) setM(image); }, [v[f.k], image]); // eslint-disable-line
   const fb = v.fallback_image || f.fallback;

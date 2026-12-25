@@ -166,6 +166,12 @@
 | My participation, and the whole choir without names | 22.0 | Tested | |
 | Risks and incidents; feedback and improvement; responsible person for private requests | 22.0 | Tested | |
 | Handover in eight steps with confirmation of the new leader and PDF | 22.0 | Tested | |
+| Media centre: calendar, check by a second person, planned publication, text for social media | 23.0 | Tested | Posting to social networks is done by hand |
+| Signature concert: one page for all work, public page | 23.0 | Tested | No ticket sale |
+| Choir exchange with partner choirs | 23.0 | Tested | Real partner choirs |
+| Magazine and heritage book: articles, consent, website and PDF | 23.0 | Tested | First articles |
+| Our journey in numbers: approved numbers with their source | 23.0 | Tested | Approve the first numbers |
+| Sponsors: packages, offers, agreements, promises, money from Finance, reminder | 23.0 | Tested | Real sponsors |
 
 ## Not in this version
 

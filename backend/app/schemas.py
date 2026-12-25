@@ -149,6 +149,8 @@ class Home(In):
     show_service: bool = True
     show_papers: bool = True
     show_guestbook: bool = True
+    show_numbers: bool = True
+    show_sponsors: bool = True
     image_ids: Backgrounds | None = None  # the pictures behind the fixed words; None = the pictures of the older banners
     slide_seconds: Turn = 5
     transition: Effect = "mix"

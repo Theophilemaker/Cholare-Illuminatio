@@ -8,6 +8,7 @@ import { LiveNow } from '@/components/live';
 import { ICONS, Pillars } from '@/components/pillars';
 import { OfficialList } from '@/components/official';
 import { Pic } from '@/components/ui';
+import { NumbersStrip, SponsorStrip, type Sponsor, type Stat } from '@/components/journey';
 import { Guests, Updates, type Update } from '@/components/updates';
 import { when } from '@/lib/format';
 import { NewsletterForm } from '@/components/forms';
@@ -16,7 +17,7 @@ import { get, getSite, getTx } from '@/lib/server';
 import type { EventItem, Family, LeaderItem, Media, NewsItem, Slide, Stream, VideoItem } from '@/lib/types';
 
 type Service = { id: string; title: string; place: string; helped: number; outcome: string; image: Media | null };
-type Home = { updates: Update[]; guests: { name: string; place: string; message: string }[]; service: Service[];  slides: Slide[]; events: EventItem[]; news: NewsItem[]; sections: Family[]; families: Family[]; leaders: LeaderItem[]; gallery: Media[]; videos: VideoItem[]; streams: Stream[] };
+type Home = { updates: Update[]; guests: { name: string; place: string; message: string }[]; service: Service[]; numbers: Stat[]; sponsors: Sponsor[]; slides: Slide[]; events: EventItem[]; news: NewsItem[]; sections: Family[]; families: Family[]; leaders: LeaderItem[]; gallery: Media[]; videos: VideoItem[]; streams: Stream[] };
 
 export default async function HomePage() { const tx = await getTx();
   const [site, d, jar] = [await getSite(), (await get<Home>('/site/home'))!, await cookies()];
@@ -44,6 +45,7 @@ export default async function HomePage() { const tx = await getTx();
       <div><h2 className="text-[clamp(2rem,3.4vw,3rem)] leading-tight">{h.intro_title}</h2><p className="mt-4 max-w-[60ch] text-lg leading-relaxed">{h.intro_text}</p><Link href="/about/our-story" className="btn-gold mt-6">{t('story')}<ArrowRight size={18} aria-hidden /></Link></div>
       {h.values.length > 0 && <ul className="border-l-4 border-gold pl-7 font-serif text-2xl leading-relaxed text-heading">{h.values.map((v) => <li key={v}>{v}</li>)}</ul>}</div></section>}
     {h.show_pillars && h.pillars.length > 0 && <section className="wrap pt-16"><h2 className="text-3xl">{h.pillars_title}</h2>{h.pillars_text && <p className="mb-6 mt-2 max-w-[70ch] text-lg leading-relaxed text-muted">{h.pillars_text}</p>}<Pillars items={h.pillars} /></section>}
+    {d.numbers.length > 0 && <div className="pt-16"><NumbersStrip list={d.numbers} /></div>}
     {h.show_families && d.sections.length > 0 && <section className="wrap py-16"><Head title={t('voices')} href="/our-choir/voices" /><Families items={d.sections} /></section>}
     {h.show_families && d.families.length > 0 && <section className="wrap pb-16"><Head title={t('families')} href="/our-choir/families" /><Families items={d.families} /></section>}
     {h.show_leadership && d.leaders.length > 0 && <section className="wrap pb-16"><Head title={t('leadership')} href="/our-choir/leadership" /><Leaders items={d.leaders.slice(0, 5)} /></section>}
@@ -52,6 +54,7 @@ export default async function HomePage() { const tx = await getTx();
     {h.show_gallery && d.gallery.length > 0 && <section className="wrap pb-16"><Head title={t('gallery')} href="/media/gallery" /><Gallery items={d.gallery} /></section>}
     {h.show_videos && d.videos.length > 0 && <section className="wrap pb-16"><Head title={t('videos')} href="/media/videos" /><Videos items={d.videos} /></section>}
     {d.guests.length > 0 && <Guests list={d.guests} />}
+    {d.sponsors.length > 0 && <SponsorStrip list={d.sponsors} />}
     <section className="bg-tint"><div className={`wrap grid gap-10 py-14 ${h.show_alumni ? 'lg:grid-cols-2 lg:gap-16' : ''}`}>
       <div><h2 className="text-3xl">{h.join_title}</h2><p className="mt-3 max-w-[56ch] leading-relaxed">{h.join_text}</p><Link href="/register" className="btn-gold mt-5"><Users size={19} aria-hidden />{t('join')}</Link></div>
       {h.show_alumni && <div><h2 className="text-3xl">{h.alumni_title}</h2><p className="mt-3 max-w-[56ch] leading-relaxed">{h.alumni_text}</p><Link href="/alumni" className="btn-soft mt-5">{t('alumni')}<ArrowRight size={18} aria-hidden /></Link></div>}</div></section>

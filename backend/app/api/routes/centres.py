@@ -14,7 +14,7 @@ from ...core.deps import audit, client_ip, is_head, member, now, permissions_of,
 from ...models import Record, User
 from ...schemas import _safe_url
 from ...services import files
-from ...services.centres import CENTRES, FREE, OPEN, READY, STAGES, STATUS, VOICES, kind_of
+from ...services.centres import AGREED, CENTRES, FREE, OPEN, READY, STAGES, STATUS, VOICES, kind_of
 from ...services.hooks import emit
 from ...services.notify import active_members, notify, users_with
 from ...services.leaders import public_leaders
@@ -178,7 +178,7 @@ def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[
             return [card("Archived items", len(ok), "item"), card("Countries", many("country", ok)), card("Music traditions", many("tradition", ok)), card("Historical documents", sum(r.data.get("type") in ("Document", "Photograph", "Interview") for r in ok)), card("Recordings", sum(r.data.get("type") == "Recording" for r in ok) + sum(sounds.values())), card("Waiting for a decision", len(is_("item", "waiting")), "item", "waiting")]
         case "network":
             ok = is_("partner", *OPEN)
-            return [card("Partner choirs", len(ok), "partner"), card("Countries", many("country", ok)), card("Active partnerships", len(is_("partner", "running")), "partner", "running"), card("Requests to answer", len(is_("request", "waiting")), "request", "waiting"), card("Coming activities", len(soon(is_("exchange", *OPEN))), "exchange")]
+            return [card("Partner choirs", len(ok), "partner"), card("Countries", many("country", ok)), card("Active partnerships", len(is_("partner", "running")), "partner", "running"), card("Requests to answer", len(is_("request", "waiting")), "request", "waiting"), card("Exchanges", db.scalar(select(func.count()).select_from(Record).where(Record.centre == "exchange", Record.status.in_(OPEN))))]
         case "rehearsal":
             V = m.RoomVisit
             live = db.scalar(select(func.count(func.distinct(V.record_id))).where(V.last_seen_at > t - timedelta(seconds=45)))
@@ -234,6 +234,9 @@ def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[
             busy = {r.parent_id for r in is_("booking", "approved", "running") if r.starts_at and r.ends_at and r.starts_at <= t <= r.ends_at}
             v = is_("venue", *OPEN)
             return [card("Venues", len(v), "venue"), card("Free now", sum(r.id not in busy for r in v)), card("Coming bookings", len(soon(is_("booking", "approved", "running"))), "booking", "approved"), card("Requests to answer", len(is_("booking", "waiting")), "booking", "waiting"), card("Open repairs", len(is_("repair", "waiting", "approved", "running")), "repair")]
+        case "exchange" | "signature" | "media" | "magazine" | "sponsors":
+            from .outward import cards
+            return cards(db, centre, rows, is_, card, soon)
         case "brand":
             ok = is_("asset", *OPEN)
             return [card("Official brand files", len(ok), "asset", "approved"), card("Accepted templates", sum("template" in r.data.get("type", "") for r in ok)), card("Rules for the look", len(is_("rule", *OPEN)), "rule"), card("Waiting for a decision", len(is_("asset", "waiting")), "asset", "waiting")]
@@ -273,6 +276,9 @@ def panel(db: Session, centre: str, rows: list[Record], boss: bool, user: User) 
     if centre == "brand":
         i = get_group(db, "identity")
         return {"colours": [["Main colour", i.navy], ["Accent colour", i.gold], ["White", "#FFFFFF"], ["Light background", "#F7F8FC"]], "logo": media_by_id(db, i.logo_id), "words": [["Name", i.name], ["Motto", i.motto], ["Supporting phrase", i.phrase], ["Slogan", i.slogan]]}
+    if centre in ("exchange", "signature", "media", "magazine", "sponsors"):
+        from .outward import facts
+        return facts(db, centre, rows, boss, user)
     if centre == "governance":
         return {"offices": offices(db)}
     if centre == "uniform":
@@ -401,10 +407,11 @@ def dashboard(centre: str, user: User = Depends(member), db: Session = Depends(g
     events = db.execute(select(m.Event.id, m.Event.title, m.Event.starts_at).where(m.Event.starts_at >= now() - timedelta(days=30), m.Event.status.in_(["published", "private"])).order_by(m.Event.starts_at).limit(100)).all() if any(k.get("event") for k in c["kinds"].values()) else []
     songs = db.execute(select(m.Song.id, m.Song.title).order_by(m.Song.title).limit(500)).all() if any(k.get("song") for k in c["kinds"].values()) else []
     return {"code": centre, "title": c["title"], "about": c["about"], "public": c.get("public", ""), "map": c.get("map", False), "browse": c.get("browse", []), "lead": boss,
-            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form", "live", "need_event", "need_song")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
+            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form", "live", "need_event", "need_song", "need_dates", "second", "image", "parent_centre")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
             "status": STATUS, "numbers": numbers(db, centre, rows, user.id), "panel": panel(db, centre, rows, boss, user), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
             "activity": [{"id": x.id, "record_id": x.record_id, "title": ids[x.record_id].title, "kind": x.kind, "text": x.text if x.kind == "status" else "", "by": by.get(x.user_id, ""), "at": x.created_at} for x in log],
-            "events": [{"id": i, "title": t, "starts_at": s} for i, t, s in events], "songs": [{"id": i, "title": t} for i, t in songs]}
+            "events": [{"id": i, "title": t, "starts_at": s} for i, t, s in events], "songs": [{"id": i, "title": t} for i, t in songs],
+            "partners": [{"id": i, "title": t} for i, t in db.execute(select(Record.id, Record.title).where(Record.centre == "network", Record.kind == "partner", Record.status.in_(OPEN)).order_by(Record.title)).all()] if any(k.get("parent_centre") for k in c["kinds"].values()) else []}
 
 
 @router.get("/centres/excellence/report")
@@ -487,11 +494,16 @@ def fill(db: Session, r: Record, k: dict, b: RecordIn, user: User) -> None:
     if k.get("times") and not (b.starts_at and b.ends_at and b.ends_at > b.starts_at):
         raise HTTPException(422, {"field": "starts_at" if not b.starts_at else "ends_at", "message": "Write the start and the end."})
     r.starts_at, r.ends_at = (b.starts_at, b.ends_at) if dated else (None, None)
+    if k.get("need_dates") and not r.ends_at:
+        raise HTTPException(422, {"field": "ends_at", "message": "Write the last day. CIMS reminds you in time."})
     if k.get("parent"):
         p = db.get(Record, b.parent_id) if b.parent_id else None
-        if (b.parent_id and (not p or p.centre != r.centre or p.kind != k["parent"])) or (k.get("need_parent") and not p):
+        if (b.parent_id and (not p or p.centre != k.get("parent_centre", r.centre) or p.kind != k["parent"])) or (k.get("need_parent") and not p):
             raise HTTPException(422, {"field": "parent_id", "message": "Choose from the list."})
+        moved = r.parent_id != (p.id if p else None)
         r.parent_id = p.id if p else None
+        if moved and r.kind == "story" and r.status in OPEN:
+            closed(db, r)
     for flag, model, key in (("event", m.Event, "event_id"), ("song", m.Song, "song_id")):
         if k.get(flag):
             v = getattr(b, key)
@@ -527,7 +539,7 @@ def stage_rule(r: Record, user: User) -> None:
 
 
 def public_ok(k: dict, r: Record) -> bool:
-    if any(x["key"] == "consent" for x in k["fields"]) and r.data.get("consent") != "Yes":
+    if any(x["key"] == "consent" for x in k["fields"]) and r.data.get("consent") not in AGREED:
         return False
     has_rights = any(x["key"] == "rights" for x in k["fields"])
     return bool(k.get("public")) and r.status in OPEN and (not has_rights or r.data.get("rights") in FREE)
@@ -538,6 +550,33 @@ def clash(db: Session, r: Record) -> Record | None:
     if not (r.centre == "venues" and r.kind == "booking" and r.starts_at and r.ends_at):
         return None
     return db.scalar(select(Record).where(Record.centre == "venues", Record.kind == "booking", Record.parent_id == r.parent_id, Record.id != r.id, Record.status.in_(["approved", "running"]), Record.starts_at < r.ends_at, Record.ends_at > r.starts_at).limit(1))
+
+
+def last_hand(db: Session, r: Record):
+    """Who changed the content last. That person cannot approve it."""
+    N = m.RecordNote
+    return db.scalar(select(N.user_id).where(N.record_id == r.id, N.kind == "edit").order_by(N.created_at.desc()).limit(1))
+
+
+def ready(db: Session, r: Record) -> None:
+    """What must be true before a leader accepts a publication or an edition."""
+    if r.centre == "media" and r.kind == "post":
+        if r.data.get("people") == "Not asked yet":
+            raise HTTPException(422, "Ask the people in the pictures first. Then it can be approved.")
+        if any(not x["done"] for x in r.data.get("check", [])):
+            raise HTTPException(422, "Tick every point of the check first. Then it can be approved.")
+    if r.centre == "magazine" and r.kind == "edition":
+        from .outward import stories
+        if not stories(db, r):
+            raise HTTPException(422, "Accept at least one article first. Then the edition can be approved.")
+    if r.centre == "magazine" and r.kind == "story":
+        closed(db, r)
+
+
+def closed(db: Session, r: Record) -> None:
+    e = db.get(Record, r.parent_id) if r.parent_id else None
+    if e and e.is_public:
+        raise HTTPException(422, "This edition is already on the website. Take it off the website first, or choose another edition.")
 
 
 def tell(db: Session, r: Record, k: dict, user: User) -> None:
@@ -572,9 +611,9 @@ def create(centre: str, body: RecordIn, request: Request, user: User = Depends(m
     fill(db, r, k, body, user)
     if body.send:
         r.status = "waiting"
-    elif boss and (k["make"] == "lead" or body.kind in STRAIGHT):
+    elif boss and not k.get("second") and (k["make"] == "lead" or body.kind in STRAIGHT):
         r.data = {**r.data, **clean(k, body.data, {}, True, full=True)}
-        r.status = "running" if body.kind in ("project", "plan", "goal", "aim", "song", "piece", "personal") else "approved"
+        r.status = "running" if body.kind in ("project", "plan", "goal", "aim", "song", "piece", "personal", "concert", "offer") else "approved"
     if r.status == "approved" and (c := clash(db, r)):
         raise HTTPException(409, {"field": "starts_at", "message": f"This venue is already booked at that time: {c.title}."})
     db.add(r)
@@ -601,12 +640,15 @@ def detail(db: Session, r: Record, user: User) -> dict:
     kids = [x for x in visible(db, r.centre, user) if x.parent_id == r.id]
     programme = [{"title": x.title, "status": x.status} for x in db.scalars(select(m.ProgrammeItem).where(m.ProgrammeItem.event_id == r.event_id).order_by(m.ProgrammeItem.position))] if k.get("programme") and r.event_id else []
     c = clash(db, r) if r.status == "waiting" else None
-    return {**d, "definition": r.kind, "lead": boss, "can_edit": may_edit(db, r, user), "can_decide": boss and (r.created_by != user.id or k["make"] != "member" or is_head(user)), "can_publish": boss and bool(k.get("public")), "can_add_files": bool(k.get("files")) and inside,
+    from .outward import more
+    hidden = set() if boss or r.created_by == user.id else {x["key"] for x in k["fields"] if x["private"]}
+    old = lambda b: {**b, "data": {a: v for a, v in b.get("data", {}).items() if a not in hidden}} if b else None  # noqa: E731
+    return {**d, **more(db, r, user, boss), "definition": r.kind, "lead": boss, "can_edit": may_edit(db, r, user), "can_decide": boss and (is_head(user) or (r.created_by != user.id or k["make"] != "member" and not k.get("second")) and not (k.get("second") and last_hand(db, r) == user.id) or r.status in OPEN), "can_publish": boss and bool(k.get("public")), "can_add_files": bool(k.get("files")) and inside,
             "decided_by": who.get(r.decided_by, ""), "image": media_by_id(db, r.image_id), "clash": c.title if c else "", "programme": programme, "children": [out(x, kind_of(x.centre, x.kind), {}, {}, user) for x in kids],
             "me": next((p.status for p in people if p.user_id == user.id), ""),
             "people": [{"id": p.id, "user_id": p.user_id, "name": who.get(p.user_id) or p.name, "country": p.country, "role": p.role, "status": p.status} for p in people if p.status == "active" or boss],
             "files": [{"id": x.id, "label": x.label, "voice": x.voice, "status": x.status, "review": x.review, "sound": x.sound, "name": x.file_name, "mime": x.file_mime, "size": x.file_size, "by": who.get(x.created_by, ""), "mine": x.created_by == user.id, "at": x.created_at} for x in fs],
-            "log": [{"id": x.id, "kind": x.kind, "text": x.text, "by": who.get(x.user_id, ""), "at": x.created_at, "before": x.before if inside else None} for x in log if inside or x.kind == "status"]}
+            "log": [{"id": x.id, "kind": x.kind, "text": x.text, "by": who.get(x.user_id, ""), "at": x.created_at, "before": old(x.before) if inside else None} for x in log if inside or x.kind == "status"]}
 
 
 @router.get("/centres/{centre}/records/{rid}")
@@ -634,6 +676,11 @@ def change(centre: str, rid: UUID, body: RecordIn, request: Request, user: User 
     if r.data != before["data"] or r.title != before["title"]:
         r.version += 1
         note(db, r, user, "edit", f"{before['version']}", before)
+        # What a second leader approved cannot change in silence: it goes back to be read again.
+        core = lambda d: {x["key"]: d.get(x["key"]) for x in k["fields"] if not x["after"]}  # noqa: E731
+        if k.get("second") and r.status in OPEN and not is_head(user) and (r.title != before["title"] or core(r.data) != core(before["data"])):
+            r.status, r.is_public, r.decided_by = "waiting", False, None
+            tell(db, r, k, user)
     if r.status != old_status:
         note(db, r, user, "status", r.status)
     audit(db, user, "record.updated", "record", r.id, "" if hush(k) else r.title, request=request)
@@ -702,12 +749,14 @@ def state(centre: str, rid: UUID, body: StateIn, request: Request, user: User = 
     if not boss:
         if r.created_by != user.id or (old, body.status) not in {("draft", "waiting"), ("returned", "waiting"), ("waiting", "draft"), ("draft", "stopped"), ("waiting", "stopped"), ("returned", "stopped"), ("approved", "stopped")}:
             raise HTTPException(403, "Your role does not allow this action.")
-    elif r.created_by == user.id and k["make"] == "member" and body.status in OPEN and old not in OPEN and not is_head(user):
+    elif (r.created_by == user.id or k.get("second") and last_hand(db, r) == user.id) and (k["make"] == "member" or k.get("second")) and body.status in OPEN and old not in OPEN and not is_head(user):
         raise HTTPException(403, "Another leader must decide about your own proposal.")
     if body.status == "returned" and not body.note:
         raise HTTPException(422, {"field": "note", "message": "Write a short reason. The other person will see it."})
     if body.status in ("waiting", *OPEN):
         r.data = clean(k, r.data, r.data, True, full=True)
+    if body.status in OPEN and old not in OPEN:
+        ready(db, r)
     r.status = body.status
     if body.status in ("approved", "running") and (c := clash(db, r)):
         raise HTTPException(409, f"This venue is already booked at that time: {c.title}.")
@@ -719,6 +768,9 @@ def state(centre: str, rid: UUID, body: StateIn, request: Request, user: User = 
         r.is_public = body.is_public
     if r.status not in OPEN:
         r.is_public = False
+        if r.centre == "media":
+            for n in db.scalars(select(m.NewsPost).where(m.NewsPost.record_id == r.id)):
+                n.is_published = False
     if boss and body.status != old:
         r.decided_by = user.id
         if body.status == "done" and k.get("progress"):
@@ -924,7 +976,10 @@ def public_out(db: Session, r: Record, titles: dict) -> dict:
     k = kind_of(r.centre, r.kind)
     d = out(r, k, {}, titles)
     inner = ("steps", "guide", "needs", "verified", "translator", "consent") if r.kind != "project" else ("steps",)
-    return {**{x: d[x] for x in ("id", "kind", "title", "status", "starts_at", "ends_at", "parent", "event", "song")}, "data": {a: b for a, b in d["data"].items() if a not in inner}, "image": media_by_id(db, r.image_id)}
+    inner = {*inner, *(x["key"] for x in k["fields"] if x["inside"])}
+    e = db.get(m.Event, r.event_id) if r.event_id and r.centre == "signature" else None
+    seen = e if e and e.audience == "public" and e.status in ("published", "cancelled") else None
+    return {**{x: d[x] for x in ("id", "kind", "title", "status", "starts_at", "ends_at", "parent", "event", "song")}, "event_page": {"id": e.id, "starts_at": e.starts_at, "venue": e.venue, "cancelled": e.status == "cancelled"} if seen else None, "data": {a: b for a, b in d["data"].items() if a not in inner}, "image": media_by_id(db, r.image_id)}
 
 
 @router.get("/site/centres/{centre}")
@@ -935,7 +990,7 @@ def site_list(centre: str, db: Session = Depends(get_db)):
     rows = [r for r in db.scalars(select(Record).where(Record.centre == centre, Record.is_public, Record.status.in_(OPEN)).order_by(Record.starts_at.desc().nulls_last(), Record.title).limit(300)) if public_ok(kind_of(centre, r.kind), r)]
     titles = titles_of(db, rows)
     form = next(({"kind": code, "title": k["form"], "fields": k["fields"]} for code, k in c["kinds"].items() if k["make"] == "guest"), None)
-    return {"title": c["title"], "about": c["about"], "map": c.get("map", False), "browse": c.get("browse", []), "form": form, "fields": {code: [x for x in k["fields"] if not x["private"]] for code, k in c["kinds"].items() if k.get("public")}, "items": [public_out(db, r, titles) for r in rows]}
+    return {"title": c["title"], "about": c["about"], "map": c.get("map", False), "browse": c.get("browse", []), "form": form, "fields": {code: [x for x in k["fields"] if not x["private"] and not x["inside"]] for code, k in c["kinds"].items() if k.get("public")}, "items": [public_out(db, r, titles) for r in rows]}
 
 
 class GuestIn(In):

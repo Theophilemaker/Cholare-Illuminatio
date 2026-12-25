@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { ArrowRight, CalendarDays, FileText, Globe2, HandHeart, Hourglass, Newspaper, PlayCircle, Quote, Radio, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, Music4, CalendarDays, FileText, Globe2, HandHeart, Hourglass, Newspaper, PlayCircle, Quote, Radio, type LucideIcon } from 'lucide-react';
 import { day, when } from '@/lib/format';
 import { getTx } from '@/lib/server';
 import type { Media } from '@/lib/types';
 import { Pic } from './ui';
 
 export type Update = { kind: string; title: string; url: string; at: string | null; text: string; image: Media | null; badge: string; level: number };
-const I: Record<string, LucideIcon> = { live: Radio, event: CalendarDays, cancelled: CalendarDays, news: Newspaper, paper: FileText, service: HandHeart, legacy: Hourglass, projects: Globe2, video: PlayCircle };
+const I: Record<string, LucideIcon> = { live: Radio, event: CalendarDays, cancelled: CalendarDays, news: Newspaper, paper: FileText, service: HandHeart, legacy: Hourglass, projects: Globe2, exchange: Globe2, magazine: BookOpen, signature: Music4, video: PlayCircle };
 const HOT = ['Live now', 'Cancelled', 'Important'];
 /** The server puts the most urgent first. The first one is large, the others stand beside it. */
 export async function Updates({ title, list, tz }: { title: string; list: Update[]; tz: string }) {

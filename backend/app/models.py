@@ -301,6 +301,7 @@ class NewsPost(Base, Stamped):
     link_url: Mapped[str] = mapped_column(String(1500), default="", server_default="")  # a button, such as a form that everybody fills in
     link_label: Mapped[str] = mapped_column(String(60), default="", server_default="")
     is_important: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # stands first on the homepage
+    record_id: Mapped[uuid.UUID | None] = fk("records.id", index=True)  # made in the Media Centre, after a second person approved it
 
 
 class Faq(Base, Stamped):
@@ -1451,6 +1452,7 @@ class FinanceEntry(Base, Stamped):
     receipt_file_id: Mapped[uuid.UUID | None] = fk("private_files.id")
     project_id: Mapped[uuid.UUID | None] = fk("outreach_projects.id", index=True)
     travel_id: Mapped[uuid.UUID | None] = fk("travels.id", index=True)
+    sponsor_id: Mapped[uuid.UUID | None] = fk("records.id", index=True)  # the agreement of a sponsor
     status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     decided_by: Mapped[uuid.UUID | None] = fk("users.id")
@@ -1487,6 +1489,22 @@ class FinanceReport(Base, Stamped):
     approved_by: Mapped[uuid.UUID | None] = fk("users.id")
     approved_at: Mapped[datetime | None] = ts()
     __table_args__ = (UniqueConstraint("year", "part"), CheckConstraint("status in ('draft','review','returned','approved')", name="ck_finance_reports_status"), CheckConstraint("audience in ('leaders','members')", name="ck_finance_reports_audience"))
+
+
+class PublicStat(Base, Stamped):
+    """A number for visitors. The website shows only the value that a leader approved, never the live one."""
+    __tablename__ = "public_stats"
+    id: Mapped[uuid.UUID] = pk()
+    code: Mapped[str] = mapped_column(String(40), unique=True)  # a counted number, or own-… for a number that a leader wrote
+    label: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    source: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    draft: Mapped[int | None] = mapped_column(Integer)
+    value: Mapped[int | None] = mapped_column(Integer)  # approved
+    chart: Mapped[list | None] = mapped_column(JSONB)
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_at: Mapped[datetime | None] = ts()
 
 
 # ---------------------------------------------------------------- audit

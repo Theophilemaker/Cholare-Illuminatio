@@ -1,6 +1,6 @@
 # API list
 
-618 addresses of version 22, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+627 addresses of version 23, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
@@ -260,6 +260,7 @@
 | POST | `/api/finance/entries/{eid}/decision` | Decide |
 | POST | `/api/finance/receipts` | Receipt |
 | GET | `/api/finance/projects` | Projects |
+| GET | `/api/finance/sponsors` | Accepted agreements, so that a gift can be booked on the right one. |
 | GET | `/api/finance/journeys` | Journeys |
 | GET | `/api/finance/categories` | Categories |
 | POST | `/api/finance/categories` | Save Category |
@@ -885,3 +886,16 @@
 | PUT | `/api/transparency/reports` | Write Report |
 | POST | `/api/transparency/reports/{rid}` | Report Step |
 | GET | `/api/transparency/reports/{rid}/pdf` | Report Paper |
+
+## Media, partners and public numbers
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| POST | `/api/centres/media/records/{rid}/publish` | An approved publication becomes an article of the website, today or on a later day. A picture goes with it only when the people agreed. |
+| GET | `/api/site/publications/{rid}` | Read Edition |
+| GET | `/api/site/publications/{rid}/pdf` | Edition Paper |
+| GET | `/api/centres/magazine/records/{rid}/pdf` | Edition Proof |
+| GET | `/api/public-numbers` | Manage Numbers |
+| PUT | `/api/public-numbers/{code}` | A number that CIMS cannot count, with its source. The old value stays on the website until a second leader approves the new one. |
+| POST | `/api/public-numbers/{code}` | Decide Number |
+| GET | `/api/site/numbers` | Numbers Page |

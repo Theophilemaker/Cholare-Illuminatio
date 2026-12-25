@@ -1,6 +1,6 @@
 {
-  "version": "22.0",
-  "before": "21.0",
-  "needs": "backend/alembic/versions/0025_members_and_community.py",
-  "message": "accountability: finance reports, scorecard, risks, feedback, handover and a richer homepage"
+  "version": "23.0",
+  "before": "22.0",
+  "needs": "backend/alembic/versions/0026_accountability.py",
+  "message": "media centre, signature concert, exchange, magazine, public numbers and sponsors"
 }

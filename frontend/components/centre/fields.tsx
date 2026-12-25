@@ -3,7 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { COUNTRIES } from '@/lib/world';
 import { Field, useTx } from '../ui';
 
-export type F = { key: string; label: string; type: string; options: string[]; hint: string; required: boolean; half: boolean; cols: string[]; private: boolean };
+export type F = { key: string; label: string; type: string; options: string[]; hint: string; required: boolean; half: boolean; cols: string[]; private: boolean; tab: string; start: string[] };
 /** One field of a centre, drawn from its description on the server. */
 export function One({ f, v, set, error }: { f: F; v: any; set: (v: any) => void; error?: string }) {
   const tx = useTx();

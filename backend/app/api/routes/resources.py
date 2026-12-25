@@ -66,7 +66,7 @@ def resource(name: str, user: User = Depends(current_user)) -> Resource:
 
 
 # First parts of addresses that already belong to a page of the website.
-TAKEN = {"login", "official", "legacy", "register", "forgot-password", "reset-password", "verify-email", "dashboard", "offline", "api", "api-guide", "brand", "icons", "card", "certificate", "documents", "forms", "global-choir", "guestbook",
+TAKEN = {"login", "numbers", "publications", "signature-concert", "exchange", "sponsors", "official", "legacy", "register", "forgot-password", "reset-password", "verify-email", "dashboard", "offline", "api", "api-guide", "brand", "icons", "card", "certificate", "documents", "forms", "global-choir", "guestbook",
          "heritage", "info", "live", "network", "performance", "research", "search", "service", "site-map", "news", "announcements", "achievements", "upcoming", "about", "our-choir", "activities", "music", "media", "alumni", "contact", "join", "help", "privacy", "terms", "events", "sitemap", "robots"}
 
 

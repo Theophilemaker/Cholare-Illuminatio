@@ -9,7 +9,7 @@ export type Site = {
   register_page: { title: string; subtitle: string; headline: string; text: string; benefits: string[]; image: Media | null; images: Media[]; seconds: number; effect: Effect; focal_x: number; focal_y: number; overlay: number };
   home: {
     slide_seconds: number; transition: Effect; notice: string; notice_url: string; intro_title: string; intro_text: string; mission: string; vision: string; values: string[];
-    highlights: Highlight[]; updates_title: string; pillars: Highlight[]; pillars_title: string; pillars_text: string; alumni_title: string; alumni_text: string; join_title: string; join_text: string;
+    highlights: Highlight[]; show_numbers: boolean; show_sponsors: boolean; updates_title: string; pillars: Highlight[]; pillars_title: string; pillars_text: string; alumni_title: string; alumni_text: string; join_title: string; join_text: string;
   } & Record<`show_${string}`, boolean>;
   contact: { email: string; phone: string; location: string; map_url: string; rehearsal_place: string; rehearsal_map_url: string; tiktok: string; whatsapp: string; facebook: string; youtube: string; x: string; instagram: string; linkedin: string; more_social: { title: string; url: string }[]; office_name: string; office_hours: string; office_text: string; rehearsal_times: string; reply_text: string; map_embed: string; image: Media | null };
   menu: { order: string[]; hidden: string[]; extra: { title: string; url: string; under: string }[] }; video_groups: { items: { key: string; name: string }[] }; live_now: boolean;

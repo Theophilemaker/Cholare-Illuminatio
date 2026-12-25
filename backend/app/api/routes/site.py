@@ -74,10 +74,12 @@ def home(db: Session = Depends(get_db)):
     events = db.scalars(visible_events().where(E.starts_at >= now() - timedelta(hours=6), E.status == "published").order_by(E.starts_at).limit(3))
     words = db.scalar(select(m.HeroSlide).where(m.HeroSlide.is_active).order_by(m.HeroSlide.position).limit(1))
     from ...services.updates import important, words_of_guests
+    from .outward import public_numbers, public_sponsors
     h = get_group(db, "home")
     return {
         "updates": important(db) if h.show_updates else [], "guests": words_of_guests(db) if h.show_guestbook else [],
         "service": public_service(db)[:3] if h.show_service else [],
+        "numbers": public_numbers(db)[:6] if h.show_numbers else [], "sponsors": public_sponsors(db) if h.show_sponsors else [],
         # The words stay the same. Only the pictures behind them change.
         "slides": [{**out(db, words), "images": home_pictures(db)}] if words else [],
         "events": [out(db, e) for e in events],

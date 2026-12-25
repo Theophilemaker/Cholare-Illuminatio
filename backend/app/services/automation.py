@@ -552,13 +552,14 @@ def travel_reminders(db, p):
     return {"notices": n}
 
 
-@auto("institution_dates", "Leadership", "Terms, rules and risks", "Tells the leaders in time when a term of office ends, and when a rule, a risk or a goal must be checked again.", params=[Param("days", "Days before", 30, low=7, high=120)])
+@auto("institution_dates", "Leadership", "Terms, rules and risks", "Tells the leaders in time when a term of office or an agreement ends, and when a rule, a risk or a goal must be checked again.", params=[Param("days", "Days before", 30, low=7, high=120)])
 def institution_dates(db, p):
     today, limit, n = local_now(db).date(), local_now(db) + timedelta(days=p["days"]), 0
     for x in db.scalars(select(m.Leader).where(m.Leader.end_date.between(today, limit.date()))):
         n += tell_once(db, f"term:{x.id}:{x.end_date}", users_with(db, "governance.manage"), f"A term of office ends: {x.name}", f"{x.role_title}, {x.end_date:%d.%m.%Y}", "/dashboard/centre/governance")
     for centre, kinds, need, words in (("governance", ["policy"], "governance.manage", "To check again"), ("strategy", ["goal"], "reports.annual", "To check again"), ("risk", ["risk"], "reports.annual", "To check again"),
-                                       ("production", ["piece"], "music.manage", "To check again"), ("excellence", ["aim", "song"], "music.teach", "To check again")):
+                                       ("production", ["piece"], "music.manage", "To check again"), ("excellence", ["aim", "song"], "music.teach", "To check again"),
+                                       ("magazine", ["edition"], "history.manage", "To check again"), ("sponsors", ["agreement"], "sponsors.manage", "To renew"), ("sponsors", ["offer"], "sponsors.manage", "To check again")):
         for r in db.scalars(select(m.Record).where(m.Record.centre == centre, m.Record.kind.in_(kinds), m.Record.status.in_(["draft", "approved", "running"]), m.Record.ends_at.between(now(), limit))):
             n += tell_once(db, f"check:{r.id}:{r.ends_at:%Y%m%d}", users_with(db, need), f"{words}: {r.title}"[:160], f"{r.ends_at:%d.%m.%Y}", f"/dashboard/centre/{centre}?open={r.id}")
     return {"notices": n}

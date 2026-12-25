@@ -40,6 +40,7 @@ class EntryIn(BaseModel):
     receipt_file_id: UUID | None = None
     project_id: UUID | None = None
     travel_id: UUID | None = None
+    sponsor_id: UUID | None = None
 
 
 def out(e: E, n: dict, cats: dict) -> dict:
@@ -103,6 +104,10 @@ def check(db: Session, body: EntryIn, user: User) -> None:
         t = db.get(m.Travel, body.travel_id)
         if not t or t.status == "cancelled" and body.kind == "income":
             raise HTTPException(422, {"field": "travel_id", "message": "Choose a journey from the list."})
+    if body.sponsor_id:
+        a = db.get(m.Record, body.sponsor_id)
+        if body.kind != "income" or not a or (a.centre, a.kind) != ("sponsors", "agreement") or a.status not in ("approved", "running", "done"):
+            raise HTTPException(422, {"field": "sponsor_id", "message": "Choose an agreement from the list."})
     if body.receipt_file_id:
         f = db.get(m.PrivateFile, body.receipt_file_id)
         if not f or f.kind != "receipt":
@@ -189,6 +194,13 @@ class CategoryIn(BaseModel):
 def projects(_: User = Depends(require("finance.view")), db: Session = Depends(get_db)):
     P = m.OutreachProject
     return [{"id": p.id, "name": p.title} for p in db.scalars(select(P).where(P.status.in_(("running", "done"))).order_by(P.created_at.desc()).limit(200))]
+
+
+@router.get("/sponsors")
+def agreements(_: User = Depends(require("finance.view")), db: Session = Depends(get_db)):
+    """Accepted agreements, so that a gift can be booked on the right one."""
+    R = m.Record
+    return [{"id": r.id, "name": r.title} for r in db.scalars(select(R).where(R.centre == "sponsors", R.kind == "agreement", R.status.in_(("approved", "running", "done"))).order_by(R.created_at.desc()).limit(200))]
 
 
 @router.get("/journeys")
