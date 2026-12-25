@@ -25,7 +25,7 @@ from ...services.site import get_group
 
 router = APIRouter(prefix="/admin/developer", tags=["Developer"])
 CAN = require("developer.manage")
-VERSION = "18.1"
+VERSION = "18.2"
 
 
 @router.get("")
@@ -85,7 +85,7 @@ def opening(_: User = Depends(CAN), db: Session = Depends(get_db)):
     rows = [("Email works", c.smtp_configured and bool(n(m.EmailLog, m.EmailLog.status == "accepted")), "", "/dashboard/admin/developer"),
             ("Every leader has chosen an own password", not first, ", ".join(first[:12]), "/dashboard/admin/users"),
             ("The Admin uses two-step sign-in", bool(admins) and all(u.totp_enabled for u in admins), "", "/dashboard/security"),
-            ("Contact details and map link", bool(contact.email and contact.phone and contact.map_url), "", "/dashboard/admin/design"),
+            ("Contact details", bool(contact.email and contact.phone and contact.location), "", "/dashboard/admin/design"),
             ("Vocal sections have leaders", not n(m.VocalSection, m.VocalSection.leader_id.is_(None)), "", "/dashboard/admin/sections"),
             ("Choir families exist", bool(n(m.ChoirFamily)), "", "/dashboard/admin/families"),
             ("At least five pictures in the gallery", n(m.MediaAsset, m.MediaAsset.in_gallery, m.MediaAsset.is_public) >= 5, "", "/dashboard/admin/media"),

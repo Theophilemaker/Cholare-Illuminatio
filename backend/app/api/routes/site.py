@@ -306,6 +306,10 @@ def write_settings(group: str, request: Request, data: dict = Body(), user: User
     except ValidationError as e:
         err = e.errors()[0]
         raise HTTPException(422, {"field": str(err["loc"][0]) if err["loc"] else "", "message": err["msg"].removeprefix("Value error, ")})
+    if group == "contact":  # a new place needs a new map; without a saved link the website finds the place by its name
+        for place, link in (("location", "map_url"), ("rehearsal_place", "rehearsal_map_url")):
+            if value[place] != before[place] and value[link] == before[link]:
+                value[link] = ""
     if group == "system" and value["currency"] != before["currency"] and db.scalar(select(m.FinanceEntry.id).limit(1)):
         raise HTTPException(409, {"field": "currency", "message": "The currency cannot change after finance records exist, because the totals would be wrong."})
     if group == "system":

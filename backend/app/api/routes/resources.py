@@ -1,4 +1,6 @@
 """One tested create / edit / delete implementation for every kind of website content."""
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -61,6 +63,44 @@ def resource(name: str, user: User = Depends(current_user)) -> Resource:
     if r.permission not in permissions_of(user):
         raise HTTPException(403, "Your role does not allow this action.")
     return r
+
+
+# First parts of addresses that already belong to a page of the website.
+TAKEN = {"login", "register", "forgot-password", "reset-password", "verify-email", "dashboard", "offline", "api", "api-guide", "brand", "icons", "card", "certificate", "documents", "forms", "global-choir", "guestbook",
+         "heritage", "info", "live", "network", "performance", "research", "search", "service", "site-map", "news", "announcements", "achievements", "upcoming", "about", "our-choir", "activities", "music", "media", "alumni", "contact", "join", "help", "privacy", "terms", "events", "sitemap", "robots"}
+
+
+def address(db: Session, model: type, title: str) -> str:
+    """The web address of a page or an article, made from its title. It is always free."""
+    s = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"[^a-z0-9]+", "-", re.sub(r"['`]", "", s)).strip("-")[:80].strip("-")
+    base = s if len(s) > 1 and s not in TAKEN else f"{s}-page" if s else f"{model.__tablename__.split('_')[0]}-{local_now(db):%Y-%m-%d}"
+    slug, n = base, 2
+    while db.scalar(select(model.id).where(model.slug == slug)):
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+def opening(body: str) -> str:
+    """The first words of a text, without signs and links."""
+    t = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", body)
+    t = " ".join(re.sub(r"https?://\S+|[*_#>`]+|^\s*[-+] ", "", t, flags=re.M).split())
+    return t if len(t) <= 200 else t[:200].rsplit(" ", 1)[0].rstrip(".,;:") + "…"
+
+
+def fill_in(db: Session, name: str, v: dict, old=None) -> dict:
+    """What CIMS can find out by itself, nobody has to write."""
+    if name in ("pages", "news"):
+        if old is not None and not old.slug.startswith("draft-"):
+            v["slug"] = v["slug"] or old.slug
+        elif not v["slug"] or v["slug"].startswith("draft-"):
+            v["slug"] = address(db, RESOURCES[name].model, v["title"])
+    if name == "news":
+        if not v["summary"] or (old is not None and v["summary"] == old.summary == opening(old.body)):
+            v["summary"] = opening(v["body"])
+        if v["is_published"] and not v["published_on"]:
+            v["published_on"] = local_now(db).date()
+    return v
 
 
 def parse(r: Resource, data: dict) -> dict:
@@ -138,7 +178,7 @@ def list_items(q: str = "", page: int = 1, size: int = 50, r: Resource = Depends
 @router.post("/{name}", status_code=201)
 def create(name: str, request: Request, data: dict = Body(), r: Resource = Depends(resource), user: User = Depends(current_user),
            db: Session = Depends(get_db)):
-    obj = r.model(**parse(r, data))
+    obj = r.model(**fill_in(db, name, parse(r, data)))
     db.add(obj)
     save(db)
     follow_leaders(db, name, obj, {})
@@ -157,7 +197,7 @@ def update(name: str, item_id: UUID, request: Request, data: dict = Body(), r: R
     if name == "events" and obj.status in ("proposed", "declined", "private"):
         raise HTTPException(404, "This record no longer exists.")
     before = jsonable(obj)
-    for k, v in parse(r, data).items():
+    for k, v in fill_in(db, name, parse(r, data), obj).items():
         setattr(obj, k, v)
     save(db)
     follow_leaders(db, name, obj, before)

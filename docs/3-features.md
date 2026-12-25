@@ -145,6 +145,8 @@
 | Warning on the dashboard of the Admin when the registration is closed | 18 | Tested | |
 | Background pictures of the homepage, sign-in and registration pages: up to 20 for each, 3 to 5 seconds, movement, fade and ripple. The words stay | 18.1 | Tested | |
 | Photo gallery with symbols for full view, details and download. Each photo has title, caption, description, date, place and photographer | 18.1 | Tested | Fill in the information of older photos |
+| Simple forms: no web address, button address or map link. CIMS makes the address, the summary and the date. A pasted link becomes a link or a button. Buttons for bold, heading and list | 18.2 | Tested | |
+| Update with a double click on "Update CIMS" | 18.2 | Tested with PowerShell 7 on Linux | |
 
 ## Not in this version
 

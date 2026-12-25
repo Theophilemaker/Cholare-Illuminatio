@@ -6,6 +6,7 @@ import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { CalendarDays, MapPin } from 'lucide-react';
 import Markdown from 'react-markdown';
+import { easyLinks } from '@/lib/links';
 import { AlumniForm, ContactForm, EventForm, Reveal } from '@/components/forms';
 import { Ribbon } from '@/components/hero';
 import { Gallery } from '@/components/gallery';
@@ -42,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return x ? { title: x.title, description: ('subtitle' in x ? x.subtitle : x.summary) || undefined } : { title: 'Page not found' };
 }
 
-const Text = ({ children }: { children: string }) => <div className="prose"><Markdown components={{ h1: 'h2' }}>{children}</Markdown></div>;
+const Text = async ({ children }: { children: string }) => { const tx = await getTx(); return <div className="prose"><Markdown components={{ h1: 'h2', a: ({ href, title, children: c }) => <a href={href} className={title === 'button' ? 'btn-gold !no-underline' : undefined} {...(href?.startsWith('/') ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>{c}</a> }}>{easyLinks(children, tx)}</Markdown></div>; };
 
 async function Events({ kind, tz, empty }: { kind?: string; tz: string; empty: string }) { const tx = await getTx();
   const q = kind ? `&kind=${kind}` : '';

@@ -1,5 +1,14 @@
 # Move from an older version to this one
 
+## The easy way (from version 18.2)
+
+1. Save the file `CIMS-v….zip` in your Downloads folder. Do not open it.
+2. Open the folder `Cholare-Illuminatio` and double-click **Update CIMS**.
+3. Wait for the green word **DONE**. The website is new about 3 minutes later.
+
+If you see a red **STOP**, read the sentence behind it and correct that. Starting the program again is always safe. It never deletes your files, and it refuses to send passwords or secret files to GitHub.
+
+
 Your members, pictures and texts stay. Make a backup first (see the deployment guide, section 8).
 
 1. Stop both PowerShell windows with **Ctrl + C**.

@@ -1,14 +1,16 @@
 'use client';
+import { Goto } from './goto';
+import { Write } from './write';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus, Plus, Trash2, Upload} from 'lucide-react';
 import { api, ApiError, shrink } from '@/lib/api';
-import { fromLocalInput, slugify, toLocalInput } from '@/lib/format';
+import { fromLocalInput, toLocalInput } from '@/lib/format';
 import { SEASONS } from '@/lib/themes';
 import type { Media } from '@/lib/types';
 import { useData, Wait } from '../session';
 import { Check, Empty, Field, Modal, Notice, Pic, useSite, useTx } from '../ui';
 
-export type F = { k: string; label: string; type?: 'text' | 'area' | 'markdown' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'image' | 'color' | 'range' | 'list' | 'highlights' | 'links' | 'images' | 'slug' | 'remote' | 'season' | 'code'; hint?: string; req?: boolean; options?: [string, string][]; from?: string; max?: number; half?: boolean; dyn?: 'video_groups'; cat?: string; focal?: boolean; remote?: string; fallback?: string };
+export type F = { k: string; label: string; type?: 'text' | 'area' | 'markdown' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'image' | 'color' | 'range' | 'list' | 'highlights' | 'links' | 'images' | 'remote' | 'season' | 'code' | 'goto' | 'button'; more?: boolean; hint?: string; req?: boolean; options?: [string, string][]; max?: number; half?: boolean; dyn?: 'video_groups'; cat?: string; focal?: boolean; remote?: string; fallback?: string };
 type V = Record<string, any>;
 
 /* ---------- upload and choose ---------- */
@@ -54,11 +56,11 @@ function Items({ f, v, set }: { f: F; v: V; set: (p: V) => void }) { const tx = 
   const a: any[] = v[f.k] ?? []; const hi = f.type === 'highlights'; const li = f.type === 'links';
   const up = (x: any[]) => set({ [f.k]: x }); const swap = (i: number, j: number) => { const b = [...a]; [b[i], b[j]] = [b[j], b[i]]; up(b); };
   return <fieldset><legend className="label">{tx(f.label)}</legend><ul className="space-y-2">{a.map((x, i) => <li key={i} className="flex flex-wrap items-center gap-2">
-    {li ? <><input aria-label={`${tx('Name of the network')} ${i + 1}`} placeholder={tx('Name of the network')} value={x.title} maxLength={30} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, title: e.target.value } : y))} className="input w-44 grow sm:grow-0" /><input type="url" aria-label={`${tx('Link')} ${i + 1}`} placeholder="https://" value={x.url} maxLength={1500} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, url: e.target.value } : y))} className="input min-w-44 flex-1" /></> : hi ? <><select aria-label={tx('Icon')} value={x.icon} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, icon: e.target.value } : y))} className="input w-32">{ICONS.map((o) => <option key={o}>{o}</option>)}</select>
-      {(['title', 'text', 'url'] as const).map((k) => <input key={k} aria-label={k === 'url' ? tx('Link') : k === 'title' ? tx('Title') : tx('Text')} placeholder={k === 'url' ? tx('Link') : k === 'title' ? tx('Title') : tx('Text')} value={x[k]} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, [k]: e.target.value } : y))} className="input min-w-32 flex-1" />)}</>
+    {li ? <><input aria-label={`${tx('Name of the network')} ${i + 1}`} placeholder={tx('Name of the network')} value={x.title} maxLength={30} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, title: e.target.value } : y))} className="input w-44 grow sm:grow-0" /><input aria-label={`${tx('Link')} ${i + 1}`} placeholder={tx('Paste the link here')} value={x.url} maxLength={1500} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, url: e.target.value } : y))} className="input min-w-44 flex-1" /></> : hi ? <><select aria-label={tx('Icon')} value={x.icon} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, icon: e.target.value } : y))} className="input w-32">{ICONS.map((o) => <option key={o}>{o}</option>)}</select>
+      {(['title', 'text'] as const).map((k) => <input key={k} aria-label={k === 'title' ? tx('Title') : tx('Text')} placeholder={k === 'title' ? tx('Title') : tx('Text')} value={x[k]} onChange={(e) => up(a.map((y, j) => j === i ? { ...y, [k]: e.target.value } : y))} className="input min-w-32 flex-1" />)}<Goto label={tx('Opens the page')} value={x.url} set={(url) => up(a.map((y, j) => j === i ? { ...y, url } : y))} /></>
       : <input aria-label={`${f.label} ${i + 1}`} value={x} maxLength={80} onChange={(e) => up(a.map((y, j) => j === i ? e.target.value : y))} className="input flex-1" />}
     <button type="button" aria-label={tx('Move up')} disabled={!i} onClick={() => swap(i, i - 1)} className="grid size-11 place-items-center"><ArrowUp size={18} /></button><button type="button" aria-label={tx('Move down')} disabled={i === a.length - 1} onClick={() => swap(i, i + 1)} className="grid size-11 place-items-center"><ArrowDown size={18} /></button><button type="button" aria-label={tx('Remove')} onClick={() => up(a.filter((_, j) => j !== i))} className="grid size-11 place-items-center text-bad"><Trash2 size={18} /></button></li>)}</ul>
-    {a.length < (f.max ?? 8) && <button type="button" onClick={() => up([...a, li ? { title: '', url: 'https://' } : hi ? { icon: 'music', title: '', text: '', url: '' } : ''])} className="btn-soft btn-sm mt-2.5"><Plus size={16} aria-hidden />{tx('Add')}</button>}{f.hint && <p className="mt-1.5 text-sm text-muted">{tx(f.hint)}</p>}</fieldset>;
+    {a.length < (f.max ?? 8) && <button type="button" onClick={() => up([...a, li ? { title: '', url: '' } : hi ? { icon: 'music', title: '', text: '', url: '' } : ''])} className="btn-soft btn-sm mt-2.5"><Plus size={16} aria-hidden />{tx('Add')}</button>}{f.hint && <p className="mt-1.5 text-sm text-muted">{tx(f.hint)}</p>}</fieldset>;
 }
 function Remote({ f, p, v, set }: { f: F; p: any; v: V; set: (x: V) => void }) { const tx = useTx();
   const { data } = useData<any>(f.remote!); const list: any[] = data?.items ?? data?.people ?? data ?? [];
@@ -66,15 +68,16 @@ function Remote({ f, p, v, set }: { f: F; p: any; v: V; set: (x: V) => void }) {
 }
 
 /* ---------- one form for every kind of content ---------- */
-export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {}, onDirty, isNew }: { fields: F[]; value: V; onSave: (v: V) => Promise<unknown>; saveLabel?: string; images?: Record<string, Media>; onDirty?: () => void; isNew?: boolean }) { const tx = useTx();
+export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {}, onDirty }: { fields: F[]; value: V; onSave: (v: V) => Promise<unknown>; saveLabel?: string; images?: Record<string, Media>; onDirty?: () => void }) { const tx = useTx();
   const { timezone: tz, video_groups: { items: groups } } = useSite().site;
   const [v, setV] = useState<V>(value); const [busy, setBusy] = useState(false); const [err, setErr] = useState<ApiError | null>(null); const [ok, setOk] = useState(false); const [dirty, setDirty] = useState(false);
   useEffect(() => { if (!dirty) return; const w = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener('beforeunload', w); return () => removeEventListener('beforeunload', w); }, [dirty]);
-  const set = (p: V) => { setV((o) => { const n = { ...o, ...p }; if (isNew) for (const f of fields) if (f.type === 'slug' && f.from! in p && (!o[f.k] || o[f.k] === slugify(o[f.from!] ?? ''))) n[f.k] = slugify(p[f.from!]); return n; }); setOk(false); setDirty(true); onDirty?.(); };
+  const set = (p: V) => { setV((o) => ({ ...o, ...p })); setOk(false); setDirty(true); onDirty?.(); };
   const submit = async (e: FormEvent) => { e.preventDefault(); setBusy(true); setErr(null); try { await onSave(v); setOk(true); setDirty(false); } catch (x) { setErr(x as ApiError); } setBusy(false); };
   const known = fields.some((f) => f.k === err?.field);
-  return <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">{fields.map((f) => { const wide = f.half ? '' : 'sm:col-span-2'; const e = err?.field === f.k ? err.message : undefined;
+  const draw = (f: F) => { const wide = f.half ? '' : 'sm:col-span-2'; const e = err?.field === f.k ? err.message : undefined;
     if (f.type === 'image') return <div key={f.k} className={wide}><ImageField f={f} v={v} set={set} image={images[f.k] ?? null} />{e && <p className="text-sm text-bad">{e}</p>}</div>;
+    if (f.type === 'button') return v[f.k] ? <div key={f.k} className="flex flex-wrap items-center gap-3 rounded-lg bg-tint p-3 sm:col-span-2"><p>{tx('This article has a button: {0}', v.link_label ? tx(v.link_label) : tx('Open the form'))}</p><button type="button" className="btn-soft btn-sm" onClick={() => set({ [f.k]: '', link_label: '' })}>{tx('Remove the button')}</button></div> : null;
     if (f.type === 'images') return <div key={f.k} className={wide}><ImagesField f={f} v={v} set={set} images={images} />{e && <p role="alert" className="mt-1 text-sm font-medium text-bad">{e}</p>}</div>;
     if (f.type === 'list' || f.type === 'highlights' || f.type === 'links') return <div key={f.k} className={wide}><Items f={f} v={v} set={set} />{e && <p role="alert" className="mt-1 text-sm font-medium text-bad">{e}</p>}</div>;
     if (f.type === 'season') return <div key={f.k} className={wide}><span className="label">{tx(f.label)}</span><div className="flex flex-wrap gap-2.5">{SEASONS.map(([n, a, b]) => <button key={n} type="button" aria-pressed={v.navy === a && v.gold === b} onClick={() => set({ navy: a, gold: b })} className="flex min-h-11 items-center gap-2.5 rounded-full border-2 border-line py-1 pl-1.5 pr-4 font-semibold aria-pressed:border-ink"><span className="flex"><span className="size-8 rounded-l-full" style={{ background: a }} /><span className="size-8 rounded-r-full" style={{ background: b }} /></span>{tx(n)}</button>)}</div></div>;
@@ -84,7 +87,8 @@ export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {},
       switch (f.type) {
         case 'area': return <textarea {...c} rows={3} />;
         case 'code': return <textarea {...c} rows={14} spellCheck={false} className={`${c.className} font-mono text-sm`} />;
-        case 'markdown': return <textarea {...c} rows={14} className="input font-mono text-[.9375rem]" />;
+        case 'markdown': return <Write {...p} maxLength={f.max} value={v[f.k] ?? ''} set={(x) => set({ [f.k]: x })} />;
+        case 'goto': return <Goto id={p.id} value={v[f.k] ?? ''} set={(x) => set({ [f.k]: x })} />;
         case 'select': return <select {...c}>{(f.dyn ? groups.map((g): [string, string] => [g.key, g.name]) : f.options!).map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select>;
         case 'remote': return <Remote f={f} p={p} v={v} set={set} />;
         case 'number': return <input {...c} type="number" onChange={(x) => set({ [f.k]: x.target.value === '' ? (f.req ? 0 : null) : Number(x.target.value) })} />;
@@ -93,7 +97,9 @@ export function Editor({ fields, value, onSave, saveLabel = 'Save', images = {},
         case 'datetime': return <input {...c} type="datetime-local" value={toLocalInput(v[f.k], tz)} onChange={(x) => set({ [f.k]: fromLocalInput(x.target.value, tz) })} />;
         case 'color': return <div className="flex gap-2"><input type="color" aria-label={tx(f.label)} value={v[f.k]} onChange={c.onChange} className="h-11 w-14 rounded border border-line" /><input {...c} /></div>;
         default: return <input {...c} />;
-      } }}</Field></div>; })}
+      } }}</Field></div>; 
+  };
+  return <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">{fields.filter((f) => !f.more).map((f) => draw(f))}{fields.some((f) => f.more) && <details className="rounded-xl border border-line sm:col-span-2" open={fields.some((f) => f.more && f.k === err?.field) || undefined}><summary className="min-h-11 px-4 py-3 font-semibold">{tx('More choices (not needed)')}</summary><div className="grid gap-5 px-4 pb-5 pt-2 sm:grid-cols-2">{fields.filter((f) => f.more).map((f) => draw(f))}</div></details>}
     <div className="flex flex-wrap items-center gap-4 sm:col-span-2"><button disabled={busy} className="btn-gold">{busy ? tx('Saving…') : tx(saveLabel)}</button>{ok && <span role="status" className="font-semibold text-good">{tx('Saved. It is live now.')}</span>}{dirty && !busy && <span className="text-sm text-muted">{tx('You have unsaved changes.')}</span>}</div>
     {err && !known && <div className="sm:col-span-2"><Notice kind="bad">{err.message}</Notice></div>}</form>;
 }

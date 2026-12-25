@@ -1,4 +1,5 @@
 'use client';
+import { mapLink } from '@/lib/links';
 import { useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { Code2, ExternalLink, Mail, MapPin, MessageSquare, Phone } from 'lucide-react';
@@ -41,8 +42,8 @@ export function Footer() {
           <ul className="mt-2">
             {c.email && <li className={line}><Mail size={18} className="shrink-0 text-gold" aria-hidden /><a href={`mailto:${c.email}`} className={`break-all ${go}`}>{c.email}</a></li>}
             {c.phone && <li className={line}><Phone size={18} className="shrink-0 text-gold" aria-hidden /><a href={`tel:${c.phone.replace(/[^+\d]/g, '')}`} className={go}>{c.phone}</a></li>}
-            {c.location && <Place text={c.location} url={c.map_url} />}
-            {(c.rehearsal_place || c.rehearsal_map_url) && <Place label={tx('We rehearse at')} text={c.rehearsal_place || tx('See the map')} url={c.rehearsal_map_url} />}
+            {c.location && <Place text={c.location} url={mapLink(c.map_url, c.location)} />}
+            {c.rehearsal_place && <Place label={tx('We rehearse at')} text={c.rehearsal_place || tx('See the map')} url={mapLink(c.rehearsal_map_url, c.rehearsal_place)} />}
           </ul>
           <div className="flex flex-wrap gap-2 pt-3"><Reveal title={t('message')} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/60 px-3.5 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-gold hover:bg-gold hover:text-navy" label={<><MessageSquare size={14} aria-hidden />{t('message')}</>}><ContactForm /></Reveal><span id="install" className="scroll-mt-28"><InstallCard /></span></div></div>
       </div>

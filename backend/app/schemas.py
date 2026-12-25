@@ -37,8 +37,18 @@ def _clean_url(v: str) -> str:
     return v
 
 
-Url = Annotated[str, Field(max_length=300), AfterValidator(_safe_url)]
-Network = Annotated[str, Field(max_length=1500), AfterValidator(_safe_url), AfterValidator(_clean_url)]  # a long copied address is made short
+NAMES = {"facebook": "https://www.facebook.com/{}", "instagram": "https://www.instagram.com/{}", "tiktok": "https://www.tiktok.com/@{}", "youtube": "https://www.youtube.com/@{}", "x": "https://x.com/{}", "linkedin": "https://www.linkedin.com/company/{}"}
+
+
+def _easy_url(v):
+    """People write example.com without https:// in front. That is enough."""
+    if isinstance(v, str) and re.match(r"^[A-Za-z0-9][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}([/?#]\S*)?$", v.strip()):
+        return "https://" + v.strip()
+    return v
+
+
+Url = Annotated[str, Field(max_length=300), BeforeValidator(_easy_url), AfterValidator(_safe_url)]
+Network = Annotated[str, Field(max_length=1500), BeforeValidator(_easy_url), AfterValidator(_safe_url), AfterValidator(_clean_url)]  # a long copied address is made short
 PicId = Annotated[str, Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
 Pictures = Annotated[list[PicId], Field(max_length=12)]
 Backgrounds = Annotated[list[PicId], Field(max_length=20)]
@@ -47,7 +57,8 @@ Turn = Annotated[int, BeforeValidator(lambda v: max(3, min(5, v)) if isinstance(
 Effect = Annotated[Literal["mix", "fade", "ripple"], BeforeValidator(lambda v: "mix" if v in ("slide", "zoom") else v)]
 Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 Pct = Annotated[int, Field(ge=0, le=100)]
-Slug = Annotated[str, Field(min_length=2, max_length=120, pattern=r"^[a-z0-9]+([-/][a-z0-9]+)*$")]
+# The address of a page. Nobody has to write it: empty means that CIMS makes it from the title.
+Slug = Annotated[str, Field(max_length=120, pattern=r"^(|[a-z0-9]+([-/][a-z0-9]+)*)$")]
 
 
 def S(n: int, required: bool = False):
@@ -151,7 +162,7 @@ class Home(In):
 
 class SocialLink(In):
     title: S(30, True)
-    url: Annotated[str, Field(min_length=9, max_length=1500, pattern=r"^https://"), AfterValidator(_safe_url), AfterValidator(_clean_url)]
+    url: Annotated[str, Field(min_length=9, max_length=1500, pattern=r"^https://"), BeforeValidator(_easy_url), AfterValidator(_safe_url), AfterValidator(_clean_url)]
 
 
 class Contact(In):
@@ -177,6 +188,14 @@ class Contact(In):
     map_embed: S(1200) = ""
     image_id: UUID | None = None
 
+    @field_validator("facebook", "instagram", "tiktok", "youtube", "x", "linkedin", mode="before")
+    @classmethod
+    def name(cls, v, info):
+        """The name of the account is enough: @choraleilluminatio."""
+        if isinstance(v, str) and (m := re.fullmatch(r"@?([\w.-]{2,60})", v.strip())) and (v.strip()[0] == "@" or "." not in v):
+            return NAMES[info.field_name].format(m[1])
+        return v
+
     @field_validator("map_embed")
     @classmethod
     def frame(cls, v):
@@ -201,7 +220,7 @@ class Visitors(In):
 
 class MenuLink(In):
     title: S(40, True)
-    url: Annotated[str, Field(min_length=1, max_length=300), AfterValidator(_safe_url)]
+    url: Annotated[str, Field(min_length=1, max_length=300), BeforeValidator(_easy_url), AfterValidator(_safe_url)]
     under: Annotated[str, Field(pattern=r"^[a-zA-Z]{0,20}$")] = ""  # empty = in the first row
 
 
@@ -317,7 +336,7 @@ class HeroSlideIn(In):
 
 
 class PageIn(In):
-    slug: Slug
+    slug: Slug = ""
     title: S(160, True)
     subtitle: S(300) = ""
     body: S(40000) = ""
@@ -326,7 +345,7 @@ class PageIn(In):
 
 
 class NewsIn(In):
-    slug: Slug
+    slug: Slug = ""
     kind: Literal["news", "announcement", "achievement", "story"] = "news"
     audience: Literal["public", "members", "alumni"] = "public"
     title: S(160, True)

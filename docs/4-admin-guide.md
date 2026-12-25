@@ -463,7 +463,7 @@ Open **Plans and places**, then **Plans**. Choose day, week or month. The dates 
 
 ## Put a Google Form on the website
 
-Write a news article of the type **Announcement**. Paste the address in **Button: address** and write the words of the button.
+Write a news article of the type **Announcement**. Paste the link of the form alone on its own line. It becomes a button.
 
 ## The centres
 
@@ -505,6 +505,12 @@ The words are on their own tabs and do not change with the pictures.
 ## Photos in the gallery
 
 Open **Website**, then **Pictures**, and press **Edit** under a photo. A photo in the gallery needs a title, a caption and a description. Date, place and photographer are optional. Older photos without words show the sign "Information is missing".
+
+## Write an article
+
+Open **Website**, then **News**, and press **Add article**. Write the title and the text, choose a picture, tick **Publish** and save. CIMS makes the web address by itself, and it stays the same when you change the title later.
+
+To add a link, paste it into the text. Alone on its own line it becomes a button, for example "Open the form" for a Google Form.
 
 ## Good to know
 
