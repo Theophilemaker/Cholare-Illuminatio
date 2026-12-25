@@ -44,7 +44,7 @@ def website_texts(db: Session) -> dict[str, str]:
     for g in SETTING_GROUPS:
         if g != "system":
             for k, v in get_group(db, g).model_dump().items():
-                if k in FIELDS or k == "highlights":
+                if k in FIELDS or k in ("highlights", "pillars"):
                     add(v, "Settings: " + g.replace("_", " "))
     for model, place, label in ((m.HeroSlide, "Banner", "title"), (m.Page, "Page", "slug"), (m.Faq, "Question", "question"), (m.ChoirFamily, "Family", "name"), (m.Leader, "Leadership", "name"),
                                 (m.NewsPost, "News", "title"), (m.Event, "Activity", "title"), (m.Video, "Video", "title")):

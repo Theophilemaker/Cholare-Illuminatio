@@ -147,6 +147,11 @@
 | Photo gallery with symbols for full view, details and download. Each photo has title, caption, description, date, place and photographer | 18.1 | Tested | Fill in the information of older photos |
 | Simple forms: no web address, button address or map link. CIMS makes the address, the summary and the date. A pasted link becomes a link or a button. Buttons for bold, heading and list | 18.2 | Tested | |
 | Update with a double click on "Update CIMS" | 18.2 | Tested with PowerShell 7 on Linux | |
+| Five official documents: written part by part, open points, approval by a second leader, editions, PDF, page for visitors | 19.0 | Tested | The leaders decide the open points |
+| Brand centre, uniform centre, governance centre: files, rules, offices, appointments, declarations of interests | 19.0 | Tested | Add the first entries |
+| Yearly plan with ten pillars, reviews and a risk map | 19.0 | Tested | |
+| Institutional knowledge: keywords and numbers for documents | 19.0 | Tested | |
+| Five pillars on the homepage and on Motto and Values | 19.0 | Tested | |
 
 ## Not in this version
 

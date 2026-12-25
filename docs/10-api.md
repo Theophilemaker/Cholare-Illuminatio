@@ -1,6 +1,6 @@
 # API list
 
-571 addresses of version 18, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+582 addresses of version 19, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
@@ -605,6 +605,8 @@
 | GET | `/api/site/search` | Search |
 | GET | `/api/admin/settings/{group}` | Read Settings |
 | PUT | `/api/admin/settings/{group}` | Write Settings |
+| GET | `/api/admin/backgrounds` | The changing pictures of the homepage, the sign-in page and the registration page. Without any words. |
+| PUT | `/api/admin/backgrounds/{place}` | Only pictures, time and effect. The words of the page cannot change here. |
 | GET | `/api/media/{media_id}/{width}` | Serve |
 | GET | `/api/media/{media_id}/file/download` | The largest size as a file. By default only for approved members who are signed in. |
 | GET | `/api/admin/media` | List Media |
@@ -818,3 +820,17 @@
 | GET | `/api/v1/numbers` | Counts only. |
 | POST | `/api/v1/collaboration-requests` | Another platform sends the wish of a choir. A leader answers it in CIMS. |
 | GET | `/api/v1/calendar.ics` | Public activities for Google Calendar, Outlook or a phone. No key is needed. |
+
+## Official documents
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/papers` | Papers |
+| GET | `/api/papers/{code}` | Paper |
+| PUT | `/api/papers/{code}` | Write |
+| POST | `/api/papers/{code}` | Step |
+| GET | `/api/papers/{code}/pdf` | As Pdf |
+| GET | `/api/papers/{code}/editions/{number}` | Edition |
+| GET | `/api/site/papers` | Site Papers |
+| GET | `/api/site/papers/{code}` | Site Paper |
+| GET | `/api/site/papers/{code}/pdf` | Site Pdf |

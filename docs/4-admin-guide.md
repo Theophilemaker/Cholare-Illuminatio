@@ -512,6 +512,14 @@ Open **Website**, then **News**, and press **Add article**. Write the title and 
 
 To add a link, paste it into the text. Alone on its own line it becomes a button, for example "Open the form" for a Google Form.
 
+## Our institution
+
+Here are the official documents, the offices and rules, the look of the choir and the uniforms. The guide for the official documents is in `11-institution-programme.md`.
+
+**What to wear:** open **Uniform and appearance**, add a dress, then press **Choose the dress for an activity**. The people of that activity get a message.
+
+**The five pillars:** open **Website**, **Design**, **Homepage sections**. You can change the title, the text and each pillar, or hide the section.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

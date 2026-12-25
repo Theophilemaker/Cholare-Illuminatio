@@ -1,10 +1,11 @@
 """Document centre: categories, versions, approval by a second leader, who may read, and who opened."""
+from datetime import timedelta
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_, select
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import Text, cast, or_, select
 from sqlalchemy.orm import Session
 
 from ... import models as m
@@ -28,9 +29,15 @@ class DocIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     title: str = Field(min_length=2, max_length=200)
     category: Category = "other"
+    tags: list[str] = Field(default=[], max_length=12)
     description: str = Field(default="", max_length=2000)
     audience: Literal["people", "leaders", "members", "public"] = "leaders"
     people_ids: list[UUID] = Field(default=[], max_length=300)
+
+    @field_validator("tags")
+    @classmethod
+    def words(cls, v):
+        return list(dict.fromkeys(x.strip().lower()[:30] for x in v if x.strip()))
 
 
 def staff(user: User | None) -> bool:
@@ -54,7 +61,7 @@ def may_read(d: D, user: User | None) -> bool:
 
 def out(d: D, user: User | None, names: dict, full: bool = False) -> dict:
     cur, last, work = current(d), d.versions[-1] if d.versions else None, staff(user)
-    r = {"id": d.id, "title": d.title, "category": d.category, "description": d.description, "audience": d.audience, "is_archived": d.is_archived, "updated_at": d.updated_at,
+    r = {"id": d.id, "title": d.title, "category": d.category, "tags": d.tags, "description": d.description, "audience": d.audience, "is_archived": d.is_archived, "updated_at": d.updated_at,
          "current": {"id": cur.id, "number": cur.number, "file_name": cur.file_name, "file_size": cur.file_size, "date": cur.decided_at} if cur else None}
     if cur and d.summary and (work or d.summary_status == "checked"):
         r["summary"], r["summary_status"] = d.summary, d.summary_status
@@ -79,7 +86,7 @@ def find(db: Session, did: UUID, user: User | None) -> D:
 
 
 @router.get("/documents")
-def documents(category: str = "", q: str = "", status: str = "", user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+def documents(category: str = "", q: str = "", status: str = "", tag: str = "", user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     """Restricted documents never appear, not even their title."""
     if user and user.must_change_password:
         user = None
@@ -87,14 +94,19 @@ def documents(category: str = "", q: str = "", status: str = "", user: User | No
     if category:
         s = s.where(D.category == category)
     if q:
-        s = s.where(or_(D.title.icontains(q, autoescape=True), D.description.icontains(q, autoescape=True)))
+        s = s.where(or_(D.title.icontains(q, autoescape=True), D.description.icontains(q, autoescape=True), cast(D.tags, Text).icontains(q, autoescape=True)))
+    if tag:
+        s = s.where(D.tags.contains([tag]))
     s = s.where(D.is_archived == (status == "archived" and staff(user)))
     rows = [d for d in db.scalars(s.order_by(D.updated_at.desc()).limit(1000)) if may_read(d, user)]
     if status in ("draft", "review", "returned") and staff(user):
         rows = [d for d in rows if d.versions and d.versions[-1].status == status]
     if not user:
         rows = [d for d in rows if d.audience == "public"]
-    return {"items": [out(d, user, {}) for d in rows[:200]], "waiting": sum(1 for d in db.scalars(select(D).where(~D.is_archived)) if may_read(d, user) and any(v.status == "review" and v.created_by != user.id for v in d.versions)) if user and APPROVE in permissions_of(user) else 0}
+    open_ = [d for d in db.scalars(select(D).where(~D.is_archived)) if may_read(d, user) and (user or d.audience == "public")]
+    ok, new = [d for d in open_ if current(d)], now() - timedelta(days=30)
+    return {"items": [out(d, user, {}) for d in rows[:200]], "waiting": sum(1 for d in open_ if any(v.status == "review" and v.created_by != user.id for v in d.versions)) if staff(user) else 0,
+            "tags": sorted({t for d in ok for t in d.tags}), "numbers": {"approved": len(ok), "new": sum(bool((x := current(d)).decided_at and x.decided_at >= new) for d in ok), "history": sum(d.category == "history" for d in ok), "rules": sum(d.category in ("constitution", "policy") for d in ok)}}
 
 
 @router.get("/documents/{did}")

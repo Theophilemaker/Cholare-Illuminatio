@@ -51,7 +51,7 @@ function ImageField({ f, v, set, image }: { f: F; v: V; set: (p: V) => void; ima
     {open && <Picker cat={f.cat ?? 'general'} onClose={() => setOpen(false)} onPick={(x) => { setM(x); set({ [f.k]: x.id }); setOpen(false); }} />}</div>;
 }
 
-const ICONS = ['music', 'users', 'heart', 'trophy', 'book', 'calendar', 'star', 'mic', 'church', 'sparkles'];
+const ICONS = ['music', 'users', 'heart', 'trophy', 'book', 'calendar', 'star', 'mic', 'church', 'sparkles', 'globe'];
 function Items({ f, v, set }: { f: F; v: V; set: (p: V) => void }) { const tx = useTx();
   const a: any[] = v[f.k] ?? []; const hi = f.type === 'highlights'; const li = f.type === 'links';
   const up = (x: any[]) => set({ [f.k]: x }); const swap = (i: number, j: number) => { const b = [...a]; [b[i], b[j]] = [b[j], b[i]]; up(b); };

@@ -16,8 +16,9 @@ from ...schemas import _safe_url
 from ...services import files
 from ...services.centres import CENTRES, FREE, OPEN, STATUS, kind_of
 from ...services.hooks import emit
-from ...services.notify import notify, users_with
-from ...services.site import media_by_id
+from ...services.notify import active_members, notify, users_with
+from ...services.leaders import public_leaders
+from ...services.site import get_group, media_by_id
 from ...services.table import csv_file
 from .music import sniff as sniff_sound
 
@@ -192,7 +193,7 @@ def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[
         case "strategy":
             g = is_("goal", *OPEN)
             p = [progress(kind_of("strategy", "goal"), r) or 0 for r in g]
-            return [card("Active goals", len(is_("goal", "approved", "running")), "goal", "running"), card("Completed", len(is_("goal", "done")), "goal", "done"), card("Average progress (%)", round(sum(p) / len(p)) if p else 0), card("Goals that are late", sum(bool(r.ends_at and r.ends_at < t and r.status != "done") for r in g)), card("Open risks", len(is_("risk", "draft", "approved", "running")), "risk")]
+            return [card("Active goals", len(is_("goal", "approved", "running")), "goal", "running"), card("Completed", len(is_("goal", "done")), "goal", "done"), card("Average progress (%)", round(sum(p) / len(p)) if p else 0), card("Goals that are late", sum(bool(r.ends_at and r.ends_at < t and r.status != "done") for r in g)), card("Open risks", len(is_("risk", "draft", "approved", "running")), "risk"), card("Risks to check again", sum(bool(r.ends_at and r.ends_at < t) for r in is_("risk", "draft", "approved", "running")), "risk")]
         case "green":
             ok = is_("action", *OPEN)
             return [card("Active actions", len(is_("action", "approved", "running")), "action", "running"), card("Completed", len(is_("action", "done")), "action", "done"), card("Sheets of paper saved", total("sheets", ok)), card("Cars left at home", total("cars", ok)), card("Plastic bottles avoided", total("bottles", ok)), card("Trees planted", total("trees", ok))]
@@ -200,8 +201,61 @@ def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[
             busy = {r.parent_id for r in is_("booking", "approved", "running") if r.starts_at and r.ends_at and r.starts_at <= t <= r.ends_at}
             v = is_("venue", *OPEN)
             return [card("Venues", len(v), "venue"), card("Free now", sum(r.id not in busy for r in v)), card("Coming bookings", len(soon(is_("booking", "approved", "running"))), "booking", "approved"), card("Requests to answer", len(is_("booking", "waiting")), "booking", "waiting"), card("Open repairs", len(is_("repair", "waiting", "approved", "running")), "repair")]
+        case "brand":
+            ok = is_("asset", *OPEN)
+            return [card("Official brand files", len(ok), "asset", "approved"), card("Accepted templates", sum("template" in r.data.get("type", "") for r in ok)), card("Rules for the look", len(is_("rule", *OPEN)), "rule"), card("Waiting for a decision", len(is_("asset", "waiting")), "asset", "waiting")]
+        case "uniform":
+            I, L = m.InventoryItem, m.InventoryLoan
+            mine = lambda *c: select(func.coalesce(func.sum(L.quantity), 0)).join(I, I.id == L.item_id).where(I.category == "uniform", *c)  # noqa: E731
+            have, repair, gone = db.execute(select(func.coalesce(func.sum(I.quantity), 0), func.coalesce(func.sum(I.in_repair), 0), func.coalesce(func.sum(I.missing), 0)).where(I.category == "uniform", I.is_active)).one()
+            given = db.scalar(mine(L.status == "out"))
+            return [card("Official dress", len(is_("dress", *OPEN)), "dress"), card("Uniforms in the store", max(0, have - repair - gone - given)), card("Uniforms with members", given), card("Requests to answer", db.scalar(mine(L.status == "requested"))), card("Damaged or missing", repair + gone), card("Coming activities with a dress", len({r.event_id for r in is_("instruction", *OPEN)} & set(db.scalars(select(m.Event.id).where(m.Event.starts_at >= t)))), "instruction")]
+        case "governance":
+            o = offices(db)
+            soon_ends = sum(bool(h["until"] and h["until"] <= (t + timedelta(days=90)).date()) for x in o for h in x["people"])
+            return [card("Offices", len(o)), card("Leaders in office", sum(len(x["people"]) for x in o)), card("Free offices", sum(x["free"] for x in o)), card("Terms that end in 90 days", soon_ends), card("Active committees", db.scalar(select(func.count()).select_from(m.Committee).where(m.Committee.is_active))), card("Rules to check again", sum(bool(r.ends_at and r.ends_at < t + timedelta(days=30)) for r in is_("policy", "approved", "running")), "policy")]
         case _:
             return [card("Support requests", len(is_("support")), "support"), card("Waiting for an answer", len(is_("support", "waiting")), "support", "waiting"), card("Ideas", len(is_("idea")), "idea"), card("Improvements made", len(is_("idea", "done")), "idea", "done")]
+
+
+def offices(db: Session) -> list[dict]:
+    """Each office with the people who hold it today. The names come from the leadership page and from the accounts, never from two lists."""
+    today, L = now().date(), m.Leader
+    held = list(db.scalars(select(L).where(L.is_published, (L.end_date.is_(None)) | (L.end_date >= today), (L.start_date.is_(None)) | (L.start_date <= today))))
+    by_role: dict[str, list[str]] = {}
+    for x in public_leaders(db):
+        for role in x["role_title"].split(", "):
+            by_role.setdefault(role.lower(), []).append(x["name"])
+    rows = []
+    for o in db.scalars(select(m.LeadershipOffice).where(m.LeadershipOffice.is_active).order_by(m.LeadershipOffice.position, m.LeadershipOffice.name)):
+        people = {x.name: x.end_date for x in held if x.office_id == o.id or (not x.office_id and x.role_title.lower() == o.name.lower())}
+        for n in by_role.get(o.name.lower(), []):
+            people.setdefault(n, None)
+        rows.append({"id": o.id, "name": o.name, "about": o.responsibilities or o.description, "seats": o.seats, "people": [{"name": n, "until": e} for n, e in people.items()], "free": max(0, o.seats - len(people))})
+    return rows
+
+
+def panel(db: Session, centre: str, rows: list[Record], boss: bool) -> dict | None:
+    """Facts from other parts of CIMS that belong on this page."""
+    if centre == "brand":
+        i = get_group(db, "identity")
+        return {"colours": [["Main colour", i.navy], ["Accent colour", i.gold], ["White", "#FFFFFF"], ["Light background", "#F7F8FC"]], "logo": media_by_id(db, i.logo_id), "words": [["Name", i.name], ["Motto", i.motto], ["Supporting phrase", i.phrase], ["Slogan", i.slogan]]}
+    if centre == "governance":
+        return {"offices": offices(db)}
+    if centre == "uniform":
+        E = m.Event
+        dressed = {r.event_id for r in rows if r.kind == "instruction" and r.status in OPEN}
+        soon = db.execute(select(E.id, E.title, E.starts_at).where(E.starts_at >= now(), E.starts_at <= now() + timedelta(days=60), E.status == "published", E.kind.in_(["concert", "mass", "competition", "celebration", "reunion", "outreach", "event"])).order_by(E.starts_at).limit(20)).all()
+        return {"undressed": [{"id": a, "title": b, "starts_at": c} for a, b, c in soon if a not in dressed]} if boss else None
+    if centre == "strategy":
+        goals = [r for r in rows if r.kind == "goal" and r.status in OPEN]
+        k, areas = kind_of("strategy", "goal"), {}
+        for r in goals:
+            areas.setdefault(r.data.get("area", ""), []).append(progress(k, r) or 0)
+        return {"areas": [{"name": a, "goals": len(areas.get(a, [])), "progress": round(sum(areas[a]) / len(areas[a])) if areas.get(a) else 0} for a in next(x["options"] for x in k["fields"] if x["key"] == "area")],
+                "risks": [{"id": r.id, "title": r.title, "chance": r.data.get("chance"), "harm": r.data.get("harm")} for r in rows if r.kind == "risk" and r.status not in ("done", "stopped")] if boss else None,
+                "money": sum(r.data.get("budget") or 0 for r in goals) if boss else None}
+    return None
 
 
 def label_of(db: Session, r: Record) -> str:
@@ -220,8 +274,8 @@ def dashboard(centre: str, user: User = Depends(member), db: Session = Depends(g
     events = db.execute(select(m.Event.id, m.Event.title, m.Event.starts_at).where(m.Event.starts_at >= now() - timedelta(days=30), m.Event.status.in_(["published", "private"])).order_by(m.Event.starts_at).limit(100)).all() if any(k.get("event") for k in c["kinds"].values()) else []
     songs = db.execute(select(m.Song.id, m.Song.title).order_by(m.Song.title).limit(500)).all() if any(k.get("song") for k in c["kinds"].values()) else []
     return {"code": centre, "title": c["title"], "about": c["about"], "public": c.get("public", ""), "map": c.get("map", False), "browse": c.get("browse", []), "lead": boss,
-            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form", "live")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
-            "status": STATUS, "numbers": numbers(db, centre, rows, user.id), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
+            "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form", "live", "need_event")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
+            "status": STATUS, "numbers": numbers(db, centre, rows, user.id), "panel": panel(db, centre, rows, boss), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
             "activity": [{"id": x.id, "record_id": x.record_id, "title": ids[x.record_id].title, "kind": x.kind, "text": x.text if x.kind == "status" else "", "by": by.get(x.user_id, ""), "at": x.created_at} for x in log],
             "events": [{"id": i, "title": t, "starts_at": s} for i, t, s in events], "songs": [{"id": i, "title": t} for i, t in songs]}
 
@@ -281,6 +335,8 @@ def fill(db: Session, r: Record, k: dict, b: RecordIn, user: User) -> None:
     for flag, model, key in (("event", m.Event, "event_id"), ("song", m.Song, "song_id")):
         if k.get(flag):
             v = getattr(b, key)
+            if not v and k.get(f"need_{flag}"):
+                raise HTTPException(422, {"field": key, "message": "Choose from the list."})
             if v and not db.get(model, v):
                 raise HTTPException(422, {"field": key, "message": "Choose from the list."})
             setattr(r, key, v)
@@ -310,6 +366,13 @@ def clash(db: Session, r: Record) -> Record | None:
 def tell(db: Session, r: Record, k: dict, user: User) -> None:
     to = [u for u in users_with(db, CENTRES[r.centre]["need"]) if u.id != user.id]
     notify(db, to, f"To decide: {k['one'] if k.get('secret') else r.title}", "", f"/dashboard/centre/{r.centre}?open={r.id}")
+
+
+def tell_dress(db: Session, r: Record, user: User) -> None:
+    """The people of an activity hear what to wear. Nobody sees who wears what."""
+    e, dress = db.get(m.Event, r.event_id), db.get(Record, r.parent_id)
+    if e and dress and e.starts_at > now():
+        notify(db, [u for u in active_members(db, e.family_id, e.section_id) if u.id != user.id], f"What to wear: {e.title}"[:160], f"{dress.title}. {r.data.get('about', '')}"[:300], f"/dashboard/centre/uniform?open={r.id}")
 
 
 def note(db: Session, r: Record, user: User | None, kind: str, text: str = "", before: dict | None = None) -> None:
@@ -342,6 +405,8 @@ def create(centre: str, body: RecordIn, request: Request, user: User = Depends(m
     note(db, r, user, "status", r.status)
     if r.status == "waiting":
         tell(db, r, k, user)
+    if k.get("tells") and r.status in OPEN:
+        tell_dress(db, r, user)
     audit(db, user, "record.created", "record", r.id, f"{CENTRES[centre]['title']}: {'' if k.get('secret') else r.title}", request=request)
     db.commit()
     return detail(db, r, user)

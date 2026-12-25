@@ -1,17 +1,17 @@
 import Link from 'next/link';
-import { ArrowRight, BookOpen, CalendarDays, Church, Eye, HeartHandshake, Mic, Music, Radio, Sparkles, Star, Target, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { ArrowRight, CalendarDays, Eye, Music, Radio, Target, Users } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { Hero } from '@/components/hero';
 import { Gallery } from '@/components/gallery';
 import { EventRow, Families, Leaders, NewsRow, Videos } from '@/components/lists';
 import { LiveNow } from '@/components/live';
+import { ICONS, Pillars } from '@/components/pillars';
 import { when } from '@/lib/format';
 import { NewsletterForm } from '@/components/forms';
 import { asLang, translate } from '@/lib/i18n';
 import { get, getSite, getTx } from '@/lib/server';
 import type { EventItem, Family, LeaderItem, Media, NewsItem, Slide, Stream, VideoItem } from '@/lib/types';
 
-const ICONS: Record<string, LucideIcon> = { music: Music, users: Users, heart: HeartHandshake, trophy: Trophy, book: BookOpen, calendar: CalendarDays, star: Star, mic: Mic, church: Church, sparkles: Sparkles };
 type Home = { slides: Slide[]; events: EventItem[]; news: NewsItem[]; sections: Family[]; families: Family[]; leaders: LeaderItem[]; gallery: Media[]; videos: VideoItem[]; streams: Stream[] };
 
 export default async function HomePage() { const tx = await getTx();
@@ -38,6 +38,7 @@ export default async function HomePage() { const tx = await getTx();
     {h.show_intro && <section className="border-y border-line bg-card"><div className="wrap grid items-center gap-8 py-16 lg:grid-cols-[1.3fr_1fr] lg:gap-16">
       <div><h2 className="text-[clamp(2rem,3.4vw,3rem)] leading-tight">{h.intro_title}</h2><p className="mt-4 max-w-[60ch] text-lg leading-relaxed">{h.intro_text}</p><Link href="/about/our-story" className="btn-gold mt-6">{t('story')}<ArrowRight size={18} aria-hidden /></Link></div>
       {h.values.length > 0 && <ul className="border-l-4 border-gold pl-7 font-serif text-2xl leading-relaxed text-heading">{h.values.map((v) => <li key={v}>{v}</li>)}</ul>}</div></section>}
+    {h.show_pillars && h.pillars.length > 0 && <section className="wrap pt-16"><h2 className="text-3xl">{h.pillars_title}</h2>{h.pillars_text && <p className="mb-6 mt-2 max-w-[70ch] text-lg leading-relaxed text-muted">{h.pillars_text}</p>}<Pillars items={h.pillars} /></section>}
     {h.show_families && d.sections.length > 0 && <section className="wrap py-16"><Head title={t('voices')} href="/our-choir/voices" /><Families items={d.sections} /></section>}
     {h.show_families && d.families.length > 0 && <section className="wrap pb-16"><Head title={t('families')} href="/our-choir/families" /><Families items={d.families} /></section>}
     {h.show_leadership && d.leaders.length > 0 && <section className="wrap pb-16"><Head title={t('leadership')} href="/our-choir/leadership" /><Leaders items={d.leaders.slice(0, 5)} /></section>}

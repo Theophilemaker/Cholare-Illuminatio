@@ -12,6 +12,7 @@ from .core.db import SessionLocal
 from .core.deps import audit, now
 from .core.permissions import ROLES
 from .core.security import hash_password
+from .services.paper_texts import PAPERS
 from .seed_content import SECTIONS, FAQS, FINANCE_CATEGORIES, GREETINGS, PAGES, SLIDES, STAFF
 
 
@@ -28,6 +29,9 @@ def seed() -> None:
         if not voices:
             voices = {name: m.VocalSection(name=name, description=desc, position=i) for i, (name, desc) in enumerate(SECTIONS)}
             db.add_all(voices.values())
+        # The five official documents start as proposals. What the leaders wrote is never touched.
+        have = set(db.scalars(select(m.Paper.code)))
+        db.add_all(m.Paper(code=c, title=t, about=a, sections=[{"title": x, "body": b, "auto": auto} for x, b, auto in parts]) for c, (t, a, parts) in PAPERS.items() if c not in have)
         first_time = not db.scalar(select(m.Page.id).limit(1))
         if first_time:  # content is written once; later edits in the dashboard are never overwritten
             db.add_all(m.HeroSlide(position=i, **s) for i, s in enumerate(SLIDES))

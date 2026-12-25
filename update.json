@@ -1,6 +1,6 @@
 {
-  "version": "18.2",
-  "before": "18.1",
-  "needs": "backend/alembic/versions/0022_photo_information.py",
-  "message": "simple forms without web addresses, and an easy update"
+  "version": "19.0",
+  "before": "18.2",
+  "needs": "update-cims.ps1",
+  "message": "official documents, brand, uniform, governance and the five pillars"
 }

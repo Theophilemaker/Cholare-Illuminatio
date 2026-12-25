@@ -121,13 +121,29 @@ class RegisterPage(In):
 
 
 class Highlight(In):
-    icon: Literal["music", "users", "heart", "trophy", "book", "calendar", "star", "mic", "church", "sparkles"] = "music"
+    icon: Literal["music", "users", "heart", "trophy", "book", "calendar", "star", "mic", "church", "sparkles", "globe"] = "music"
     title: S(40, True)
     text: S(80) = ""
     url: Url = ""
 
 
+class Pillar(In):
+    icon: Literal["music", "users", "heart", "trophy", "book", "calendar", "star", "mic", "church", "sparkles", "globe"] = "star"
+    title: S(60, True)
+    text: S(160) = ""
+    url: Url = ""
+
+
 class Home(In):
+    pillars_title: S(120) = "Our five pillars"
+    pillars_text: S(500) = "We want to inspire people, keep our history, help singers to grow and serve society, also long after today's members and leaders have moved on."
+    pillars: list[Pillar] = Field(max_length=8, default=[
+        Pillar(icon="church", title="Faith", text="Glorifying God through sacred music and service."),
+        Pillar(icon="music", title="Excellence", text="Pursuing musical quality, discipline and creativity."),
+        Pillar(icon="users", title="Unity", text="Building a loving, supportive choir family."),
+        Pillar(icon="heart", title="Service", text="Serving communities with compassion and responsibility."),
+        Pillar(icon="globe", title="Legacy and innovation", text="Preserving heritage, developing future generations and connecting with the world.")])
+    show_pillars: bool = True
     image_ids: Backgrounds | None = None  # the pictures behind the fixed words; None = the pictures of the older banners
     slide_seconds: Turn = 5
     transition: Effect = "mix"

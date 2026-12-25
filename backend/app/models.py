@@ -1123,6 +1123,7 @@ class Document(Base, Stamped):
     id: Mapped[uuid.UUID] = pk()
     title: Mapped[str] = mapped_column(String(200))
     category: Mapped[str] = mapped_column(String(30), index=True)
+    tags: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     audience: Mapped[str] = mapped_column(String(10), default="leaders", server_default="leaders")
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
@@ -2293,3 +2294,35 @@ class WebhookDelivery(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
     __table_args__ = (CheckConstraint("status in ('waiting','sent','failed')", name="ck_webhook_deliveries_status"),)
+
+
+class Paper(Base, Stamped):
+    """One of the official documents that the leaders write inside CIMS, part by part. Members read only the approved copy."""
+    __tablename__ = "papers"
+    id: Mapped[uuid.UUID] = pk()
+    code: Mapped[str] = mapped_column(String(30), unique=True)
+    title: Mapped[str] = mapped_column(String(160))
+    about: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    sections: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # [{title, body, auto}]
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # counts every change, against two people who write at the same time
+    number: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # the approved edition
+    submitted_by: Mapped[uuid.UUID | None] = fk("users.id")
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    document_id: Mapped[uuid.UUID | None] = fk("documents.id")
+    __table_args__ = (CheckConstraint("status in ('draft','review','returned','approved')", name="ck_papers_status"),)
+
+
+class PaperEdition(Base):
+    """What was approved, word by word. It never changes."""
+    __tablename__ = "paper_editions"
+    id: Mapped[uuid.UUID] = pk()
+    paper_id: Mapped[uuid.UUID] = fk("papers.id", "CASCADE", False)
+    number: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(160))
+    sections: Mapped[list] = mapped_column(JSONB)
+    written_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (UniqueConstraint("paper_id", "number", name="uq_paper_editions_number"),)

@@ -10,7 +10,8 @@ Website: Next.js, React, TypeScript, Tailwind CSS (`frontend`). Server: Python, 
 6. For members: [docs/8-member-guide.md](docs/8-member-guide.md)
 7. Technical maintenance: [docs/9-maintenance.md](docs/9-maintenance.md)
 8. List of the API: [docs/10-api.md](docs/10-api.md)
-9. YouTube upload and private videos: [docs/7-youtube-and-videos.md](docs/7-youtube-and-videos.md)
+9. Institutional programme and its phases: [docs/11-institution-programme.md](docs/11-institution-programme.md)
+10. YouTube upload and private videos: [docs/7-youtube-and-videos.md](docs/7-youtube-and-videos.md)
 
 ## How the parts work together
 

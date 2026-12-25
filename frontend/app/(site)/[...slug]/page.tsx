@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 import { CalendarDays, MapPin } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { easyLinks } from '@/lib/links';
+import { OfficialList } from '@/components/official';
+import { Pillars } from '@/components/pillars';
 import { AlumniForm, ContactForm, EventForm, Reveal } from '@/components/forms';
 import { Ribbon } from '@/components/hero';
 import { Gallery } from '@/components/gallery';
@@ -89,7 +91,7 @@ async function extra(slug: string, q: Record<string, string | undefined>): Promi
   switch (slug) {
     case 'about/mission-and-vision': return <div className="grid max-w-4xl gap-10 md:grid-cols-2"><div className="border-t-4 border-gold pt-5"><h2 className="text-2xl">{tx('Our Mission')}</h2><p className="mt-2 text-lg leading-relaxed">{site.home.mission}</p></div><div className="border-t-4 border-gold pt-5"><h2 className="text-2xl">{tx('Our Vision')}</h2><p className="mt-2 text-lg leading-relaxed">{site.home.vision}</p></div></div>;
     case 'about/history': return <Timeline kind={q.kind} />;
-    case 'about/motto-and-values': return <><h2 className="mb-3 text-2xl">{tx('Our values')}</h2><ul className="font-serif text-xl leading-loose">{site.home.values.map((v) => <li key={v}>{v}</li>)}</ul></>;
+    case 'about/motto-and-values': return <><h2 className="mb-3 text-2xl">{tx('Our values')}</h2><ul className="font-serif text-xl leading-loose">{site.home.values.map((v) => <li key={v}>{v}</li>)}</ul>{site.home.pillars.length > 0 && <section className="mt-12"><h2 className="mb-5 text-2xl">{site.home.pillars_title}</h2><Pillars items={site.home.pillars} /></section>}</>;
     case 'our-choir/leadership': { const l = (await get<LeaderItem[]>('/site/leaders'))!; return l.length ? <Leaders items={l} /> : <Empty>{tx('The leadership team will be presented here soon.')}</Empty>; }
     case 'our-choir/voices': return <><Families items={(await get<Family[]>('/site/sections'))!} /><p className="mt-8"><Link href="/our-choir/families" className="link">{tx('Meet our mixed families')}</Link></p></>;
     case 'our-choir/families': { const f = (await get<Family[]>('/site/families'))!; return <>{f.length ? <Families items={f} /> : <Empty>{tx('Our families will be presented here soon.')}</Empty>}<p className="mt-8">{tx('A family has members of every voice.')} <Link href="/our-choir/voices" className="link">{tx('Meet the four voices')}</Link></p></>; }
@@ -140,5 +142,5 @@ export default async function CmsPage({ params, searchParams }: Props) { const t
   const more = await extra(page.slug, await searchParams);
   return <><Banner title={page.title} subtitle={page.subtitle} image={page.image}>
     {section && <nav aria-label={t(section.key)} className="mt-6 flex flex-wrap gap-x-6 gap-y-1">{section.children!.filter((c) => c.href !== '/join').map((c) => <Link key={c.href} href={c.href} aria-current={c.href === '/' + page.slug ? 'page' : undefined} className="border-b-2 border-transparent py-2 text-[.9375rem] font-semibold text-white/90 hover:text-gold aria-[current]:border-gold aria-[current]:text-gold">{t(c.key as Word)}</Link>)}</nav>}</Banner>
-    <div className="wrap space-y-10 py-12">{page.slug === 'help' && more}{page.body && <Text>{page.body}</Text>}{page.slug !== 'help' && more && <div>{more}</div>}</div></>;
+    <div className="wrap space-y-10 py-12">{page.slug === 'help' && more}{page.body && <Text>{page.body}</Text>}{page.slug !== 'help' && more && <div>{more}</div>}{page.slug.startsWith('about/') && <OfficialList />}</div></>;
 }
