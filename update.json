@@ -1,6 +1,6 @@
 {
-  "version": "21.0",
-  "before": "20.0",
-  "needs": "backend/alembic/versions/0024_music_academies.py",
-  "message": "family day, alumni legacy, community service, wellness and recognition"
+  "version": "22.0",
+  "before": "21.0",
+  "needs": "backend/alembic/versions/0025_members_and_community.py",
+  "message": "accountability: finance reports, scorecard, risks, feedback, handover and a richer homepage"
 }

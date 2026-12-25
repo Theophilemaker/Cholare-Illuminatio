@@ -1,6 +1,6 @@
 # Institutional programme
 
-This page compares the 28 improvements and the 5 official documents of the institutional prompt with CIMS, and shows what comes next. The prompt asks for six phases. Version 19.0 is phase 1. Version 20.0 is phase 2. Version 21.0 is phase 3.
+This page compares the 28 improvements and the 5 official documents of the institutional prompt with CIMS, and shows what comes next. The prompt asks for six phases. Version 19.0 is phase 1. Version 20.0 is phase 2. Version 21.0 is phase 3. Version 22.0 is phase 4.
 
 **Done** means: built and tested. **Partly** means: a first form exists from an earlier version, and the missing points are named. Nothing is called done before it is tested.
 
@@ -19,20 +19,20 @@ This page compares the 28 improvements and the 5 official documents of the insti
 | 11 | Wellness and belonging | Done in 21.0 | My choir, Wellness and belonging: companion for new members, good news, ideas | 3 |
 | 12 | Leadership and governance | Done in 19.0 | Our institution, Leadership and governance | 1 |
 | 13 | Annual strategic planning | Done in 19.0 | Plans and places, Goals and strategy | 1 |
-| 14 | Leadership handover | Partly | The handover checklist exists. A printed transition report is missing | 4 |
-| 15 | Financial transparency | Partly | Money records with approval exist. A simple report for members is missing | 4 |
+| 14 | Leadership handover | Done in 22.0 | Documents and tools, Leadership handover: eight steps, the new leader confirms, report as PDF | 4 |
+| 15 | Financial transparency | Done in 22.0 | Our institution, Money, openly: report of a month, quarter or year, approved by a second leader | 4 |
 | 16 | Media and public relations | Partly | News, posters and notices exist. A content calendar with approval is missing | 5 |
 | 17 | Annual signature concert | Partly | The performance planner exists. The project of the year is missing | 5 |
 | 18 | Choir exchange | Partly | The network of choirs and travel exist. Exchange projects are missing | 5 |
 | 19 | Heritage publication | Partly | History and the heritage archive exist. A printed book is missing | 5 |
-| 20 | Performance scorecard | Partly | Insights exist. One scorecard is missing | 4 |
-| 21 | Engagement index | Partly | Attendance and follow-up exist. A private index with a clear formula is missing | 4 |
+| 20 | Performance scorecard | Done in 22.0 | Command centre, Scorecard: month, quarter, year, compared with the time before, PDF | 4 |
+| 21 | Engagement index | Done in 22.0 | My choir, My participation: own year, and the whole choir without names | 4 |
 | 22 | Annual activity planner | Partly | Plans and the calendar exist. The full year with clashes is missing | 6 |
 | 23 | Knowledge centre | Done in 19.0 | Documents and tools, Institutional knowledge | 1 |
 | 24 | Digital recognition | Done in 21.0 | My choir, Recognition: numbers, milestones, more reasons, former members | 3 |
 | 25 | Public statistics | Partly | Counts on the website exist. A page with approved numbers is missing | 5 |
-| 26 | Risk management | Partly | The risk register and the risk map exist since 19.0. The rest follows in phase 4 | 4 |
-| 27 | Feedback and evaluation | Partly | Polls, forms and messages to the leaders exist. An evaluation after each activity is missing | 4 |
+| 26 | Risk management | Done in 22.0 | Our institution, Risks and incidents | 4 |
+| 27 | Feedback and evaluation | Done in 22.0 | My choir, Feedback and improvement; private requests get a responsible person | 4 |
 | 28 | Sponsorship and partners | Partly | Partners and forms exist. Agreements with dates and results are missing | 5 |
 
 ## The five official documents
@@ -110,3 +110,28 @@ A family leader helps the new members of the own family. A voice leader does not
 | Accessibility check (axe, WCAG 2.1 A and AA) | No problem found |
 
 Not tested: real phones and a real invitation to former members.
+
+## How to start with phase 4
+
+1. **Money, openly.** The Treasurer opens **Our institution**, **Money, openly**, and presses **Write a report**. CIMS adds up the approved records. The Treasurer explains them, without names of people, and presses **Send for approval**. Another leader approves. Then the leaders, or all members, can read it.
+2. **Scorecard.** Open **Command centre**, **Scorecard**. Press **Where does this number come from?** under a number. "–" means that nothing was recorded, not zero.
+3. **Risks and incidents.** Every member can report an incident. Only the leaders see it. A leader writes down risks with steps and a date for the next check. Risks from 19.0 to 21.0 moved here by themselves.
+4. **Feedback and improvement.** Members propose, leaders answer, and "What changed?" shows the result. Under **Feedback and care**, a private request now has a subject, a responsible person and a result. The responsible person must already have the right to read it.
+5. **Handover.** The new leader presses **I have received everything**. The leaders still close the old access themselves under Staff accounts.
+
+There is no list that ranks members. Percentages of small groups are hidden. An absence has many reasons.
+
+## Test report for phase 4
+
+| What was tested | Result |
+| --- | --- |
+| All automatic server tests (182) | Passed |
+| Finance report: written by the Treasurer, approved by the President, read by a member, in the browser | Passed |
+| The writer cannot approve the own report; a member does not see the details of the finance team | Passed |
+| An incident of a member, a risk with steps, a private request with a responsible person | Passed in the browser |
+| Handover confirmed by the new leader; PDF in Kinyarwanda; scorecard PDF in French | Passed |
+| The order of the updates on the homepage | Passed |
+| New pages at 360, 390 and 1400 pixels, in Kinyarwanda, French and English | No page is too wide |
+| Accessibility check (axe, WCAG 2.1 A and AA) | One problem found and repaired |
+
+Not tested: real money records of the choir, real phones, and a live Mass on the homepage with a real link.

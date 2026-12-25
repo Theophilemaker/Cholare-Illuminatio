@@ -516,7 +516,7 @@ def project_paper(pid: UUID, lang: str = "en", user: User = Depends(member), db:
     part("What we need", p.resources)
     if p.steps:
         story.append(pdf.head(say("Steps")))
-        story += [pdf.text(f"{'✓' if x['done'] else '–'} {x['label']}", small) for x in p.steps]
+        story += [pdf.text(f"{'√' if x['done'] else '–'} {x['label']}", small) for x in p.steps]
     part("Helpers", f"{d['volunteers']}. {say('Hours')}: {d['hours']}")
     if "money" in d:
         part("Money", f"{say('Planned')}: {p.budget:,} {cur}. {say('Given')}: {int(float(d['money']['given'])):,} {cur}. {say('Spent')}: {int(float(d['money']['spent'])):,} {cur}")

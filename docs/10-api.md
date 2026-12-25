@@ -1,6 +1,6 @@
 # API list
 
-608 addresses of version 21, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+618 addresses of version 22, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
@@ -248,6 +248,7 @@
 | GET | `/api/care/inbox` | Inbox |
 | GET | `/api/care/inbox/{rid}` | One |
 | POST | `/api/care/inbox/{rid}` | Handle |
+| PUT | `/api/care/inbox/{rid}` | The subject, the responsible person and the result. Only somebody who may read this kind of request can become responsible. |
 
 ## Finance
 
@@ -358,6 +359,8 @@
 | PUT | `/api/handovers/{hid}` | Edit |
 | DELETE | `/api/handovers/{hid}` | Delete |
 | PUT | `/api/handovers/{hid}/report` | Write |
+| POST | `/api/handovers/{hid}/receive` | The new leader confirms: I have read the report and I have the papers and things. |
+| GET | `/api/handovers/{hid}/pdf` | The transition report with two lines to sign. After completion it never changes. |
 | POST | `/api/handovers/{hid}/complete` | Complete |
 
 ## Messages
@@ -870,3 +873,15 @@
 | POST | `/api/belonging/{uid}/finish` | Finish |
 | POST | `/api/belonging/family-day/{rid}/teams` | Teams |
 | POST | `/api/belonging/family-day/{rid}/invite` | Former members get one invitation. They answer in the alumni area. |
+
+## Accountability
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/scorecard` | Read Scorecard |
+| GET | `/api/scorecard/pdf` | Print Scorecard |
+| GET | `/api/engagement` | Engagement |
+| GET | `/api/transparency` | Members read the approved reports. People of the finance team also see what is still open. |
+| PUT | `/api/transparency/reports` | Write Report |
+| POST | `/api/transparency/reports/{rid}` | Report Step |
+| GET | `/api/transparency/reports/{rid}/pdf` | Report Paper |

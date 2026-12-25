@@ -1,5 +1,5 @@
 """Leadership handover: the leaving leader writes, the new leader reads, a senior leader completes and moves the open work."""
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -62,6 +62,12 @@ def out(db: Session, h: H, user: User, full: bool = False) -> dict:
     n = dict(db.execute(select(User.id, User.full_name)).all())
     d = {**jsonable(h, hide=("summary", "projects", "contacts", "advice", "items", "document_ids", "created_by")), "outgoing": n.get(h.outgoing_id, ""), "incoming": n.get(h.incoming_id, ""),
          "can_write": h.status != "completed" and user.id == h.outgoing_id, "can_manage": boss(user)}
+    old = db.get(User, h.outgoing_id) if h.outgoing_id else None
+    # The way of a handover. CIMS sees each step by itself.
+    closed = old is None or not any(r.role.is_leadership for r in old.roles)
+    d["steps"] = [{"label": a, "done": bool(b)} for a, b in (("The handover is started", True), ("The new leader is chosen", h.incoming_id), ("The report is written", h.status != "writing"), ("The papers are added", h.document_ids), ("The things are passed on", h.items and all(i.get("done") for i in h.items)),
+                                                            ("The new leader has received everything", h.received_at), ("The old access is closed", closed), ("The handover is completed and locked", h.status == "completed"))]
+    d["can_receive"] = user.id == h.incoming_id and h.status == "ready" and not h.received_at
     if full:
         d |= {k: getattr(h, k) for k in ("summary", "projects", "contacts", "advice", "items", "document_ids")}
         docs = {x.id: x for x in db.scalars(select(m.Document).where(m.Document.id.in_([UUID(i) for i in h.document_ids])))}
@@ -88,7 +94,14 @@ def handovers(user: User = Depends(current_user), db: Session = Depends(get_db))
     s = select(H).order_by(H.created_at.desc())
     if not boss(user):
         s = s.where(or_(H.outgoing_id == user.id, (H.incoming_id == user.id) & (H.status != "writing")))
-    return {"can_manage": boss(user), "items": [out(db, h, user) for h in db.scalars(s.limit(200))],
+    rows = list(db.scalars(s.limit(200)))
+    extra: dict = {}
+    if boss(user):
+        L, today = m.Leader, now().date()
+        open_ = [h for h in rows if h.status != "completed"]
+        extra = {"numbers": {"writing": sum(h.status == "writing" for h in rows), "ready": sum(h.status == "ready" for h in rows), "completed": sum(h.status == "completed" for h in rows), "work": sum(len(v) for h in open_ if h.outgoing_id for v in open_work(db, h.outgoing_id).values())},
+                 "ending": [{"name": x.name, "office": x.role_title, "until": x.end_date} for x in db.scalars(select(L).where(L.end_date >= today, L.end_date <= today + timedelta(days=120)).order_by(L.end_date))]}
+    return {**extra, "can_manage": boss(user), "items": [out(db, h, user) for h in rows],
             "people": [{"id": u.id, "name": u.full_name} for u in sorted(active_members(db), key=lambda u: u.full_name)] if boss(user) else []}
 
 
@@ -154,6 +167,41 @@ def write(hid: UUID, body: ReportIn, request: Request, user: User = Depends(curr
         audit(db, user, "handover.submitted", "handover", hid, h.office, request=request)
     db.commit()
     return out(db, h, user, True)
+
+
+@router.post("/{hid}/receive")
+def receive(hid: UUID, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The new leader confirms: I have read the report and I have the papers and things."""
+    h = find(db, hid, user, True)
+    if user.id != h.incoming_id or h.status != "ready" or h.received_at:
+        raise HTTPException(409, "This step is not possible now.")
+    h.received_at = now()
+    notify(db, [u for u in (db.get(User, i) for i in {h.outgoing_id, h.created_by} - {None, user.id}) if u], f"The new leader has received everything: {h.office}"[:160], "", "/dashboard/handover")
+    audit(db, user, "handover.received", "handover", hid, h.office, request=request)
+    db.commit()
+    return out(db, h, user, True)
+
+
+@router.get("/{hid}/pdf")
+def paper(hid: UUID, lang: str = "en", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The transition report with two lines to sign. After completion it never changes."""
+    from reportlab.lib.units import mm
+
+    from ...services import pdf
+    h = find(db, hid, user)
+    lang = lang if lang in ("en", "fr", "rw", "sw") else "en"
+    say, d, small = (lambda s: pdf.say(lang, s)), out(db, h, user, True), pdf.style(10)
+    story = [pdf.grid([[pdf.text(say(a), pdf.style(9, True)), pdf.text(b or "–", small)] for a, b in (("Leaving leader", d["outgoing"]), ("New leader", d["incoming"]), ("Completed on", pdf.day(lang, h.completed_at.date()) if h.completed_at else say("Not completed yet")))], [45 * mm, 135 * mm], header=False)]
+    for k, t in (("summary", "What I did"), ("projects", "Open projects and next steps"), ("contacts", "Important contacts"), ("advice", "Advice for the next leader")):
+        if getattr(h, k):
+            story += [pdf.head(say(t)), *(pdf.text(x, small) for x in getattr(h, k).split("\n") if x.strip())]
+    for t, rows in (("Things to hand over", [f"{'√' if i['done'] else '–'} {i['label']}" for i in h.items]), ("Documents to read", [x["title"] for x in d["documents"]]), ("Steps", [f"{'√' if x['done'] else '–'} {say(x['label'])}" for x in d["steps"]])):
+        if rows:
+            story += [pdf.head(say(t)), *(pdf.text(x, small) for x in rows)]
+    story += [pdf.text(" ", pdf.style(20)), pdf.grid([[pdf.text(f"{say('Signature')}: {d['outgoing']}", small), pdf.text(f"{say('Signature')}: {d['incoming']}", small)]], [90 * mm, 90 * mm], header=False, pad=16)]
+    audit(db, user, "handover.printed", "handover", hid, h.office)
+    db.commit()
+    return pdf.paper(db, "cims-handover", h.office, say("Leadership handover"), story, lang, foot=say("Private information. Keep this paper in a safe place."))
 
 
 class Finish(Strict):

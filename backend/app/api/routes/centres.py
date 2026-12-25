@@ -200,7 +200,14 @@ def numbers(db: Session, centre: str, rows: list[Record], user_id=None) -> list[
         case "strategy":
             g = is_("goal", *OPEN)
             p = [progress(kind_of("strategy", "goal"), r) or 0 for r in g]
-            return [card("Active goals", len(is_("goal", "approved", "running")), "goal", "running"), card("Completed", len(is_("goal", "done")), "goal", "done"), card("Average progress (%)", round(sum(p) / len(p)) if p else 0), card("Goals that are late", sum(bool(r.ends_at and r.ends_at < t and r.status != "done") for r in g)), card("Open risks", len(is_("risk", "draft", "approved", "running")), "risk"), card("Risks to check again", sum(bool(r.ends_at and r.ends_at < t) for r in is_("risk", "draft", "approved", "running")), "risk")]
+            return [card("Active goals", len(is_("goal", "approved", "running")), "goal", "running"), card("Completed", len(is_("goal", "done")), "goal", "done"), card("Average progress (%)", round(sum(p) / len(p)) if p else 0), card("Goals that are late", sum(bool(r.ends_at and r.ends_at < t and r.status != "done") for r in g))]
+        case "risk":
+            live = [r for r in is_("risk") if r.status not in ("done", "stopped")]
+            grade = {"Low": 0, "Medium": 1, "High": 2}
+            return [card("Open risks", len(live), "risk"), card("High risks", sum(grade.get(r.data.get("chance"), 0) + grade.get(r.data.get("harm"), 0) >= 3 for r in live)), card("Steps still to do", sum(not x["done"] for r in live for x in r.data.get("steps", []))), card("Late checks", sum(bool(r.ends_at and r.ends_at < t) for r in live)), card("Solved risks", len(is_("risk", "done")), "risk", "done"),
+                    card("Incidents in 12 months", sum(r.created_at > t - timedelta(days=365) for r in is_("incident")), "incident")]
+        case "feedback":
+            return [card("New proposals", len(is_("proposal", "waiting")), "proposal", "waiting"), card("Accepted proposals", len(is_("proposal", "approved", "running")), "proposal", "approved"), card("Steps still to do", sum(not x["done"] for r in is_("proposal", "approved", "running") for x in r.data.get("steps", []))), card("Improvements made", len(is_("proposal", "done")), "proposal", "done")]
         case "familyday":
             d = family_day(db, rows, False)["day"] or {}
             return [card("People who come", d.get("yes", 0)), card("Accepted games and activities", len(is_("game", *OPEN)), "game", "approved"), card("Waiting for a decision", len(is_("game", "waiting")), "game", "waiting"), card("Organisers", d.get("organisers", 0)), card("Family Days so far", len(is_("day", "done")), "day", "done")]
@@ -261,7 +268,7 @@ def offices(db: Session) -> list[dict]:
     return rows
 
 
-def panel(db: Session, centre: str, rows: list[Record], boss: bool) -> dict | None:
+def panel(db: Session, centre: str, rows: list[Record], boss: bool, user: User) -> dict | None:
     """Facts from other parts of CIMS that belong on this page."""
     if centre == "brand":
         i = get_group(db, "identity")
@@ -275,6 +282,13 @@ def panel(db: Session, centre: str, rows: list[Record], boss: bool) -> dict | No
         return {"undressed": [{"id": a, "title": b, "starts_at": c} for a, b, c in soon if a not in dressed]} if boss else None
     if centre == "excellence":
         return music_facts(db, boss)
+    if centre == "risk":
+        if not boss:
+            return None
+        t, live = now(), [r for r in rows if r.kind == "risk" and r.status not in ("done", "stopped")]
+        return {"risks": [{"id": r.id, "title": r.title, "chance": r.data.get("chance"), "harm": r.data.get("harm"), "who": r.data.get("who", ""), "until": r.ends_at, "late": bool(r.ends_at and r.ends_at < t), "progress": progress(kind_of("risk", "risk"), r)} for r in live]}
+    if centre == "feedback":
+        return feedback_facts(db, rows, user, boss)
     if centre == "familyday":
         return family_day(db, rows, boss)
     if centre == "legacy":
@@ -296,9 +310,26 @@ def panel(db: Session, centre: str, rows: list[Record], boss: bool) -> dict | No
         for r in goals:
             areas.setdefault(r.data.get("area", ""), []).append(progress(k, r) or 0)
         return {"areas": [{"name": a, "goals": len(areas.get(a, [])), "progress": round(sum(areas[a]) / len(areas[a])) if areas.get(a) else 0} for a in next(x["options"] for x in k["fields"] if x["key"] == "area")],
-                "risks": [{"id": r.id, "title": r.title, "chance": r.data.get("chance"), "harm": r.data.get("harm")} for r in rows if r.kind == "risk" and r.status not in ("done", "stopped")] if boss else None,
                 "money": sum(r.data.get("budget") or 0 for r in goals) if boss else None}
     return None
+
+
+def feedback_facts(db: Session, rows: list[Record], user: User, boss: bool) -> dict:
+    """What changed because somebody spoke, what I can still evaluate, and for the leaders the open requests as numbers only."""
+    E, A, R, C = m.Event, m.AttendanceRecord, m.EventRating, m.CareRequest
+    t, can = now(), permissions_of(user)
+    mine = db.execute(select(E.id, E.title, E.starts_at).join(A, A.event_id == E.id).where(A.user_id == user.id, A.status.in_(["present", "late"]), E.starts_at > t - timedelta(days=30), E.starts_at < t, E.id.not_in(select(R.event_id).where(R.user_id == user.id))).order_by(E.starts_at.desc()).limit(4)).all()
+    d = {"to_rate": [{"id": a, "title": b, "starts_at": c} for a, b, c in mine], "polls": db.scalar(select(func.count()).select_from(m.Poll).where(m.Poll.status == "open")),
+         "changed": [{"id": r.id, "title": r.title, "result": r.data["result"], "at": r.updated_at} for r in rows if r.kind == "proposal" and r.status == "done" and r.data.get("result")][:6]}
+    if boss:
+        mine_ = (C.kind.in_(["suggestion", "concern", "complaint"]), C.hidden_from.is_distinct_from(user.id), C.user_id.is_distinct_from(user.id))
+        by = dict(db.execute(select(C.status, func.count()).where(*mine_).group_by(C.status)).all())
+        d["requests"] = {"new": by.get("new", 0), "working": by.get("in_progress", 0), "closed": by.get("closed", 0), "me": db.scalar(select(func.count()).select_from(C).where(*mine_, C.assigned_id == user.id, C.status != "closed")),
+                         "topics": [{"name": a, "count": b} for a, b in db.execute(select(C.topic, func.count()).where(*mine_, C.topic != "").group_by(C.topic).order_by(func.count().desc())).all()]}
+    if "events.manage" in can:
+        rated = db.execute(select(E.id, E.title, E.starts_at, func.count(), func.avg(R.stars)).join(R, R.event_id == E.id).group_by(E.id).order_by(E.starts_at.desc()).limit(8)).all()
+        d["ratings"] = [{"id": a, "title": b, "starts_at": c, "answers": n, "average": round(float(x), 1) if n >= 3 else None} for a, b, c, n, x in rated]
+    return d
 
 
 def family_day(db: Session, rows: list[Record], boss: bool) -> dict:
@@ -371,7 +402,7 @@ def dashboard(centre: str, user: User = Depends(member), db: Session = Depends(g
     songs = db.execute(select(m.Song.id, m.Song.title).order_by(m.Song.title).limit(500)).all() if any(k.get("song") for k in c["kinds"].values()) else []
     return {"code": centre, "title": c["title"], "about": c["about"], "public": c.get("public", ""), "map": c.get("map", False), "browse": c.get("browse", []), "lead": boss,
             "kinds": [{"code": code, **{x: k.get(x) for x in ("one", "many", "add", "fields", "public", "dates", "times", "event", "song", "people", "files", "audio", "voices", "parent", "need_parent", "progress", "apply", "join", "roadmap", "secret", "form", "live", "need_event", "need_song")}, "may_add": boss or k["make"] in ("member",) or (k["make"] == "guest" and boss)} for code, k in c["kinds"].items()],
-            "status": STATUS, "numbers": numbers(db, centre, rows, user.id), "panel": panel(db, centre, rows, boss), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
+            "status": STATUS, "numbers": numbers(db, centre, rows, user.id), "panel": panel(db, centre, rows, boss, user), "items": [out(r, kind_of(centre, r.kind), who, titles, user) for r in rows[:400]],
             "activity": [{"id": x.id, "record_id": x.record_id, "title": ids[x.record_id].title, "kind": x.kind, "text": x.text if x.kind == "status" else "", "by": by.get(x.user_id, ""), "at": x.created_at} for x in log],
             "events": [{"id": i, "title": t, "starts_at": s} for i, t, s in events], "songs": [{"id": i, "title": t} for i, t in songs]}
 
@@ -525,7 +556,7 @@ def note(db: Session, r: Record, user: User | None, kind: str, text: str = "", b
     db.add(m.RecordNote(record_id=r.id, user_id=user.id if user else None, kind=kind, text=text, before=before))
 
 
-STRAIGHT = {"support", "idea", "booking", "repair", "milestone", "game"}  # there is no draft: the request goes to the leaders at once
+STRAIGHT = {"support", "idea", "booking", "repair", "milestone", "game", "proposal"}  # there is no draft: the request goes to the leaders at once
 
 
 @router.post("/centres/{centre}/records", status_code=201)

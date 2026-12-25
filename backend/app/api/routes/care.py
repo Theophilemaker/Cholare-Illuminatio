@@ -45,6 +45,16 @@ class NoteIn(BaseModel):
     status: Literal["", "new", "in_progress", "closed"] = ""
 
 
+TOPICS = ("Rehearsals", "Music", "Activities", "Communication", "Members", "Leaders", "Places", "Money", "CIMS", "Other")
+
+
+class SortIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    topic: str = Field(default="", max_length=30)
+    assigned_id: UUID | None = None
+    outcome: str = Field(default="", max_length=1000)
+
+
 class CodeIn(BaseModel):
     code: str = Field(min_length=8, max_length=40)
     text: str = Field(default="", max_length=4000)
@@ -171,12 +181,13 @@ def inbox(kind: str = "", status: str = "", user: User = Depends(current_user), 
     kinds = [k for k, p in NEED.items() if p in permissions_of(user)]
     if not kinds:
         raise HTTPException(403, "Your role does not allow this action.")
+    names_ = dict(db.execute(select(User.id, User.full_name)).all())
     s = select(C).where(C.kind.in_(kinds), C.hidden_from.is_distinct_from(user.id), C.user_id.is_distinct_from(user.id))
     if kind:
         s = s.where(C.kind == kind)
     if status:
         s = s.where(C.status == status)
-    return [{"id": r.id, "reference": r.reference, "kind": r.kind, "subject": r.subject, "status": r.status, "created_at": r.created_at, "anonymous": r.user_id is None} for r in db.scalars(s.order_by(C.status == "closed", C.created_at.desc()).limit(300))]
+    return [{"id": r.id, "reference": r.reference, "kind": r.kind, "subject": r.subject, "status": r.status, "created_at": r.created_at, "anonymous": r.user_id is None, "topic": r.topic, "assigned": names_.get(r.assigned_id, ""), "me": r.assigned_id == user.id} for r in db.scalars(s.order_by(C.status == "closed", C.created_at.desc()).limit(300))]
 
 
 def open_one(db: Session, rid: UUID, user: User) -> C:
@@ -190,7 +201,8 @@ def for_leader(db: Session, r: C) -> dict:
     n = dict(db.execute(select(User.id, User.full_name)).all())
     W = m.CareView
     return {"id": r.id, "reference": r.reference, "kind": r.kind, "subject": r.subject, "message": r.message, "status": r.status, "created_at": r.created_at, "file": r.file_name, "sender": n.get(r.user_id) if r.user_id else None,
-            "hidden_from": n.get(r.hidden_from) if r.hidden_from else None,
+            "hidden_from": n.get(r.hidden_from) if r.hidden_from else None, "topic": r.topic, "assigned_id": r.assigned_id, "outcome": r.outcome, "topics": TOPICS,
+            "can_help": [{"id": u.id, "name": u.full_name} for u in users_with(db, NEED[r.kind]) if u.id not in (r.hidden_from, r.user_id)],
             "notes": [{"text": x.text, "by": n.get(x.author_id, ""), "from_sender": x.from_sender, "to_sender": x.to_sender, "created_at": x.created_at} for x in r.notes],
             "seen_by": [{"name": n.get(v.user_id, ""), "at": v.last_at} for v in db.scalars(select(W).where(W.request_id == r.id).order_by(W.first_at))]}
 
@@ -218,6 +230,23 @@ def handle(rid: UUID, body: NoteIn, request: Request, user: User = Depends(curre
     if body.status:
         r.status, r.closed_at = body.status, now() if body.status == "closed" else None
     audit(db, user, "care.handled", "care", r.id, f"{r.reference}: {r.status}", request=request)
+    db.commit()
+    return for_leader(db, r)
+
+
+@router.put("/inbox/{rid}")
+def sort(rid: UUID, body: SortIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The subject, the responsible person and the result. Only somebody who may read this kind of request can become responsible."""
+    r = open_one(db, rid, user)
+    if body.topic and body.topic not in TOPICS:
+        raise HTTPException(422, {"field": "topic", "message": "Choose from the list."})
+    who = db.get(User, body.assigned_id) if body.assigned_id else None
+    if body.assigned_id and (not who or not handles(who, r)):
+        raise HTTPException(422, {"field": "assigned_id", "message": "Choose a person who may read this request."})
+    if who and who.id != r.assigned_id and who.id != user.id:
+        notify(db, [who], f"A request for you: {r.reference}", "", "/dashboard/care")
+    r.topic, r.assigned_id, r.outcome = body.topic, body.assigned_id, body.outcome
+    audit(db, user, "care.sorted", "care", r.id, r.reference, request=request)
     db.commit()
     return for_leader(db, r)
 

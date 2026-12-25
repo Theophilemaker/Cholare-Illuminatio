@@ -1,0 +1,22 @@
+import Link from 'next/link';
+import { ArrowRight, CalendarDays, FileText, Globe2, HandHeart, Hourglass, Newspaper, PlayCircle, Quote, Radio, type LucideIcon } from 'lucide-react';
+import { day, when } from '@/lib/format';
+import { getTx } from '@/lib/server';
+import type { Media } from '@/lib/types';
+import { Pic } from './ui';
+
+export type Update = { kind: string; title: string; url: string; at: string | null; text: string; image: Media | null; badge: string; level: number };
+const I: Record<string, LucideIcon> = { live: Radio, event: CalendarDays, cancelled: CalendarDays, news: Newspaper, paper: FileText, service: HandHeart, legacy: Hourglass, projects: Globe2, video: PlayCircle };
+const HOT = ['Live now', 'Cancelled', 'Important'];
+/** The server puts the most urgent first. The first one is large, the others stand beside it. */
+export async function Updates({ title, list, tz }: { title: string; list: Update[]; tz: string }) {
+  const tx = await getTx(); const [a, ...rest] = list; const timed = (x: Update) => ['event', 'cancelled', 'live'].includes(x.kind);
+  const date = (x: Update) => x.at && (timed(x) ? when(x.at, tz, 'full', tx.lang) : day(x.at.slice(0, 10), tx.lang)); const Tag = ({ x, dark }: { x: Update; dark?: boolean }) => <span className={`inline-block rounded-full px-2.5 py-0.5 text-sm font-semibold ${x.badge === 'Cancelled' || x.badge === 'Live now' ? 'bg-bad text-white' : HOT.includes(x.badge) || dark ? 'bg-gold text-navy' : 'bg-tint text-heading'}`}>{tx(x.badge)}</span>;
+  const A = I[a.kind] ?? Newspaper;
+  return <section className="wrap pb-12 pt-2" aria-label={title}><h2 className="mb-5 text-3xl">{title}</h2><div className={`grid gap-5 ${rest.length ? 'lg:grid-cols-[1.25fr_1fr]' : ''}`}>
+    <Link href={a.url} className="group relative flex min-h-80 flex-col justify-end overflow-hidden rounded-xl bg-navy text-white">{a.image ? <><Pic media={a.image} sizes="(min-width:1024px) 55vw, 100vw" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" /><span aria-hidden className="absolute inset-0 bg-gradient-to-t from-navy via-navy/85 to-navy/25" /></> : <A aria-hidden size={180} strokeWidth={0.8} className="absolute -right-6 -top-6 text-white/10" />}<span className="relative block p-6 sm:p-8"><Tag x={a} dark /><strong className={`mt-3 block font-serif text-[clamp(1.6rem,2.8vw,2.3rem)] leading-tight ${a.kind === 'cancelled' ? 'line-through' : ''}`}>{a.title}</strong>{a.at && <span className="mt-2 block text-gold">{date(a)}</span>}{a.text && <span className="mt-2 line-clamp-3 block max-w-[60ch] text-white/90">{a.text}</span>}<span className="mt-4 inline-flex items-center gap-2 font-semibold text-gold group-hover:underline">{tx('Read more')}<ArrowRight size={17} aria-hidden /></span></span></Link>
+    {rest.length > 0 && <ul className="card divide-y divide-line overflow-hidden">{rest.map((x) => { const X = I[x.kind] ?? Newspaper; return <li key={x.kind + x.url + x.title}><Link href={x.url} className="flex items-center gap-4 p-4 hover:bg-tint">{x.image ? <Pic media={x.image} sizes="72px" className="size-16 shrink-0 rounded-lg object-cover" /> : <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-lg bg-navy text-gold"><X size={26} /></span>}<span className="min-w-0 flex-1"><Tag x={x} /><strong className={`mt-1 line-clamp-2 block leading-snug text-heading ${x.kind === 'cancelled' ? 'line-through' : ''}`}>{x.title}</strong>{x.at && <span className="block text-sm text-muted">{date(x)}</span>}</span></Link></li>; })}</ul>}</div></section>;
+}
+export async function Guests({ list }: { list: { name: string; place: string; message: string }[] }) {
+  const tx = await getTx(); return <section className="border-y border-line bg-card"><div className="wrap py-14"><div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h2 className="text-3xl">{tx('What our guests say')}</h2><Link href="/guestbook" className="flex min-h-11 items-center gap-1.5 font-semibold text-link hover:underline">{tx('Write in the guestbook')}<ArrowRight size={17} aria-hidden /></Link></div><ul className="grid gap-8 md:grid-cols-3">{list.map((g, i) => <li key={i}><Quote aria-hidden size={28} className="text-warn" /><blockquote className="mt-2 font-serif text-lg leading-relaxed">{g.message}</blockquote><p className="mt-3 text-muted">{[g.name, g.place].filter(Boolean).join(', ')}</p></li>)}</ul></div></section>;
+}

@@ -520,6 +520,8 @@ Here are the official documents, the offices and rules, the look of the choir an
 
 **The five pillars:** open **Website**, **Design**, **Homepage sections**. You can change the title, the text and each pillar, or hide the section.
 
+**Important now (homepage):** this box fills itself. The order is: a live Mass, news with the tick **Important**, a cancelled activity, activities of this week, then notices, news and other new things. To put an article first, open **News**, edit it and tick **Important**. Take the tick away when it is over. The title and the on and off switches are under **Website**, **Design**, **Homepage sections**. A part with nothing in it does not show.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

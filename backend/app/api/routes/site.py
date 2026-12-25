@@ -22,6 +22,8 @@ from ...services.site import get_group, home_pictures, local_now, media_by_id, m
 from ...services.storage import get_storage
 from .resources import RESOURCES, out, parse, save
 
+from .community import public_projects as public_service  # noqa: E402
+
 router = APIRouter(tags=["Website"], route_class=LocalizedRoute)
 MEMBERS_ONLY = "Only approved members of the choir can download this. Please sign in."
 PRIVATE = ("profile", "receipt")  # never shown in the shared picture library
@@ -71,7 +73,11 @@ def home(db: Session = Depends(get_db)):
     E, L = m.Event, m.Leader
     events = db.scalars(visible_events().where(E.starts_at >= now() - timedelta(hours=6), E.status == "published").order_by(E.starts_at).limit(3))
     words = db.scalar(select(m.HeroSlide).where(m.HeroSlide.is_active).order_by(m.HeroSlide.position).limit(1))
+    from ...services.updates import important, words_of_guests
+    h = get_group(db, "home")
     return {
+        "updates": important(db) if h.show_updates else [], "guests": words_of_guests(db) if h.show_guestbook else [],
+        "service": public_service(db)[:3] if h.show_service else [],
         # The words stay the same. Only the pictures behind them change.
         "slides": [{**out(db, words), "images": home_pictures(db)}] if words else [],
         "events": [out(db, e) for e in events],

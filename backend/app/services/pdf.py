@@ -1,5 +1,6 @@
 """Printed papers of the choir: member list, member cards, development passport and plans. Made on the server, so they look the same on every phone."""
 import io
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
@@ -49,6 +50,7 @@ WORDS = {  # English | French | Kinyarwanda | Kiswahili
     "What we need": ("Ce qu’il nous faut", "Ibyo dukeneye", "Tunachohitaji"), "Steps": ("Étapes", "Intambwe", "Hatua"), "Helpers": ("Bénévoles", "Abafasha", "Wasaidizi"), "Hours": ("Heures", "Amasaha", "Saa"), "Money": ("Argent", "Amafaranga", "Fedha"), "Planned": ("Prévu", "Ateganyijwe", "Zilizopangwa"), "Given": ("Reçu", "Yatanzwe", "Zilizotolewa"), "Spent": ("Dépensé", "Yakoreshejwe", "Zilizotumika"),
     "People helped": ("Personnes aidées", "Abantu bafashijwe", "Watu waliosaidiwa"), "Result": ("Résultat", "Ibyavuyemo", "Matokeo"),
 }
+WORDS |= {k: tuple(v) for k, v in json.loads((Path(__file__).parent / "pdf_words.json").read_text("utf-8")).items() if k not in WORDS}
 DAYS = {"en": "Monday Tuesday Wednesday Thursday Friday Saturday Sunday", "fr": "lundi mardi mercredi jeudi vendredi samedi dimanche", "rw": "Ku_wa_mbere Ku_wa_kabiri Ku_wa_gatatu Ku_wa_kane Ku_wa_gatanu Ku_wa_gatandatu Ku_cyumweru", "sw": "Jumatatu Jumanne Jumatano Alhamisi Ijumaa Jumamosi Jumapili"}
 MONTHS = {"en": "January February March April May June July August September October November December", "fr": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre", "rw": "Mutarama Gashyantare Werurwe Mata Gicurasi Kamena Nyakanga Kanama Nzeri Ukwakira Ugushyingo Ukuboza", "sw": "Januari Februari Machi Aprili Mei Juni Julai Agosti Septemba Oktoba Novemba Desemba"}
 

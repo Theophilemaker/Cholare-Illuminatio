@@ -300,6 +300,7 @@ class NewsPost(Base, Stamped):
     expires_on: Mapped[date | None] = mapped_column(Date)
     link_url: Mapped[str] = mapped_column(String(1500), default="", server_default="")  # a button, such as a form that everybody fills in
     link_label: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    is_important: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # stands first on the homepage
 
 
 class Faq(Base, Stamped):
@@ -1170,6 +1171,7 @@ class Handover(Base, Stamped):
     items: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     document_ids: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     submitted_at: Mapped[datetime | None] = ts()
+    received_at: Mapped[datetime | None] = ts()  # the new leader says: I have the papers and things
     completed_at: Mapped[datetime | None] = ts()
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     __table_args__ = (CheckConstraint("status in ('writing','ready','completed')", name="ck_handovers_status"),)
@@ -1284,6 +1286,9 @@ class CareRequest(Base):
     status: Mapped[str] = mapped_column(String(20), default="new", server_default="new")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     closed_at: Mapped[datetime | None] = ts()
+    topic: Mapped[str] = mapped_column(String(30), default="", server_default="")  # chosen by the leaders
+    assigned_id: Mapped[uuid.UUID | None] = fk("users.id")  # who takes care of it; must be allowed to read it
+    outcome: Mapped[str] = mapped_column(String(1000), default="", server_default="")
     file_backend: Mapped[str] = mapped_column(String(20), default="", server_default="")
     file_key: Mapped[str] = mapped_column(String(300), default="", server_default="")
     file_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
@@ -1465,6 +1470,23 @@ class Budget(Base, Stamped):
     category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("finance_categories.id", ondelete="CASCADE"), primary_key=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     __table_args__ = (CheckConstraint("amount >= 0", name="ck_budgets_amount"),)
+
+
+class FinanceReport(Base, Stamped):
+    """A report for a month, a quarter or a year. The numbers are frozen when it is sent for approval. It never names a person or a company."""
+    __tablename__ = "finance_reports"
+    id: Mapped[uuid.UUID] = pk()
+    year: Mapped[int] = mapped_column(Integer)
+    part: Mapped[str] = mapped_column(String(4))  # year | q1…q4 | m01…m12
+    words: Mapped[str] = mapped_column(Text, default="", server_default="")
+    figures: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    audience: Mapped[str] = mapped_column(String(10), default="members", server_default="members")
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    created_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_by: Mapped[uuid.UUID | None] = fk("users.id")
+    approved_at: Mapped[datetime | None] = ts()
+    __table_args__ = (UniqueConstraint("year", "part"), CheckConstraint("status in ('draft','review','returned','approved')", name="ck_finance_reports_status"), CheckConstraint("audience in ('leaders','members')", name="ck_finance_reports_audience"))
 
 
 # ---------------------------------------------------------------- audit

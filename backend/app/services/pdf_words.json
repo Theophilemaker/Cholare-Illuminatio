@@ -1,0 +1,552 @@
+{
+"Activities that took place": [
+"Activités qui ont eu lieu",
+"Ibikorwa byabaye",
+"Shughuli zilizofanyika"
+],
+"Activities where a leader wrote what went well or what to improve.": [
+"Activités où un responsable a écrit ce qui allait bien ou ce qu’il faut améliorer.",
+"Ibikorwa umuyobozi yanditseho ibyagenze neza cyangwa ibyo kunoza.",
+"Shughuli ambazo kiongozi aliandika kilichokwenda vizuri au cha kuboresha."
+],
+"Activities with a review": [
+"Activités avec un bilan",
+"Ibikorwa byasuzumwe",
+"Shughuli zenye tathmini"
+],
+"Advice for the next leader": [
+"Conseils au prochain responsable",
+"Inama ku muyobozi ukurikira",
+"Ushauri kwa kiongozi anayefuata"
+],
+"Alumni": [
+"Anciens",
+"Abahoze muri korali",
+"Wahitimu"
+],
+"Amount": [
+"Montant",
+"Amafaranga",
+"Kiasi"
+],
+"Another leader must approve the report that you wrote.": [
+"Un autre responsable doit approuver le rapport que vous avez écrit.",
+"Undi muyobozi agomba kwemeza raporo wanditse.",
+"Kiongozi mwingine lazima aidhinishe ripoti uliyoandika."
+],
+"Another leader must complete your handover.": [
+"Un autre responsable doit terminer votre passation.",
+"Undi muyobozi ni we ugomba gusoza ihererekanyabubasha ryawe.",
+"Kiongozi mwingine lazima akamilishe makabidhiano yako."
+],
+"Approved by": [
+"Approuvé par",
+"Byemejwe na",
+"Imeidhinishwa na"
+],
+"Approved documents": [
+"Documents approuvés",
+"Inyandiko zemejwe",
+"Hati zilizoidhinishwa"
+],
+"Approved expenses with a file, divided by all approved expenses.": [
+"Dépenses approuvées avec un fichier, divisées par toutes les dépenses approuvées.",
+"Ayasohotse yemejwe afite dosiye, ugabanyije n’ayasohotse yose yemejwe.",
+"Matumizi yaliyoidhinishwa yenye faili, ikigawanywa na matumizi yote yaliyoidhinishwa."
+],
+"Balance at the end": [
+"Solde à la fin",
+"Asigaye ku musozo",
+"Salio la mwisho"
+],
+"Balance at the start": [
+"Solde au début",
+"Asigaye mu ntangiriro",
+"Salio la mwanzo"
+],
+"Before": [
+"Avant",
+"Mbere",
+"Kabla"
+],
+"Budget": [
+"Budget",
+"Ingengo y’imari",
+"Bajeti"
+],
+"Category": [
+"Catégorie",
+"Icyiciro",
+"Kundi"
+],
+"Choose an active member.": [
+"Choisissez un membre actif.",
+"Hitamo umunyamuryango ukora.",
+"Chagua mwanachama hai."
+],
+"Choose the new leader first.": [
+"Choisissez d’abord le nouveau responsable.",
+"Banza uhitemo umuyobozi mushya.",
+"Chagua kiongozi mpya kwanza."
+],
+"Choose two different people.": [
+"Choisissez deux personnes différentes.",
+"Hitamo abantu babiri batandukanye.",
+"Chagua watu wawili tofauti."
+],
+"Community service": [
+"Service à la communauté",
+"Gukorera abaturage",
+"Huduma kwa jamii"
+],
+"Completed": [
+"Terminé",
+"Byarangiye",
+"Imekamilika"
+],
+"Completed on": [
+"Terminé le",
+"Byarangiye ku wa",
+"Ilikamilika tarehe"
+],
+"Completed tasks, divided by the tasks that were due.": [
+"Tâches terminées, divisées par les tâches qui étaient dues.",
+"Imirimo yarangiye, ugabanyije n’iyagombaga kurangira.",
+"Kazi zilizokamilika, ikigawanywa na kazi zilizotakiwa."
+],
+"Courses of the academies that a teacher confirmed.": [
+"Cours des académies confirmés par un enseignant.",
+"Amasomo y’amashuri yemejwe n’umwarimu.",
+"Kozi za akademia zilizothibitishwa na mwalimu."
+],
+"Decided within 14 days": [
+"Décidé en 14 jours",
+"Byafatiwe icyemezo mu minsi 14",
+"Imeamuliwa ndani ya siku 14"
+],
+"Documents to read": [
+"Documents à lire",
+"Inyandiko zo gusoma",
+"Nyaraka za kusoma"
+],
+"Draft. Not approved.": [
+"Brouillon. Non approuvé.",
+"Umushinga. Ntiwemejwe.",
+"Rasimu. Haijaidhinishwa."
+],
+"Expenses": [
+"Dépenses",
+"Ayasohotse",
+"Matumizi"
+],
+"Expenses with a receipt": [
+"Dépenses avec un reçu",
+"Ayasohotse afite inyemezabwishyu",
+"Matumizi yenye risiti"
+],
+"Explanation": [
+"Explication",
+"Ibisobanuro",
+"Ufafanuzi"
+],
+"Finance report": [
+"Rapport financier",
+"Raporo y’imari",
+"Ripoti ya fedha"
+],
+"Finished courses": [
+"Cours terminés",
+"Amasomo yarangiye",
+"Kozi zilizokamilika"
+],
+"Finished projects": [
+"Projets terminés",
+"Imishinga yarangiye",
+"Miradi iliyokamilika"
+],
+"Goals": [
+"Objectifs",
+"Intego",
+"Malengo"
+],
+"Goals of the plan": [
+"Objectifs du plan",
+"Intego z’igenamigambi",
+"Malengo ya mpango"
+],
+"Hours of all helpers together.": [
+"Heures de tous les bénévoles ensemble.",
+"Amasaha y’abafasha bose hamwe.",
+"Saa za wasaidizi wote pamoja."
+],
+"Hours of service": [
+"Heures de service",
+"Amasaha yo gufasha",
+"Saa za huduma"
+],
+"Important contacts": [
+"Contacts importants",
+"Abantu b’ingenzi bo kuvugana na bo",
+"Mawasiliano muhimu"
+],
+"Income": [
+"Recettes",
+"Ayinjiye",
+"Mapato"
+],
+"Indicator": [
+"Indicateur",
+"Igipimo",
+"Kiashiria"
+],
+"Late": [
+"En retard",
+"Yakererewe",
+"Amechelewa"
+],
+"Leadership handover": [
+"Passation de pouvoir",
+"Ihererekanyabubasha",
+"Makabidhiano ya uongozi"
+],
+"Leaving leader": [
+"Responsable sortant",
+"Umuyobozi ucyuye igihe",
+"Kiongozi anayeondoka"
+],
+"Mass and concerts": [
+"Messe et concerts",
+"Misa n’ibitaramo",
+"Misa na matamasha"
+],
+"Meetings whose minutes a leader approved.": [
+"Réunions dont un responsable a approuvé le procès-verbal.",
+"Inama umuyobozi yemeje inyandikomvugo yazo.",
+"Mikutano ambayo kiongozi aliidhinisha kumbukumbu zake."
+],
+"Meetings with approved minutes": [
+"Réunions avec un procès-verbal approuvé",
+"Inama zifite inyandikomvugo yemejwe",
+"Mikutano yenye kumbukumbu zilizoidhinishwa"
+],
+"Members": [
+"Membres",
+"Abanyamuryango",
+"Wanachama"
+],
+"Members who came at least once": [
+"Membres venus au moins une fois",
+"Abanyamuryango baje nibura rimwe",
+"Wanachama waliokuja angalau mara moja"
+],
+"Members whose first day is in this time.": [
+"Membres dont le premier jour est dans cette période.",
+"Abanyamuryango binjiye muri iki gihe.",
+"Wanachama waliojiunga ndani ya kipindi hiki."
+],
+"Mentor and member both said yes.": [
+"Le mentor et le membre ont tous deux dit oui.",
+"Umujyanama n’umunyamuryango bombi bavuze yego.",
+"Mshauri na mwanachama wote walisema ndiyo."
+],
+"Mentorships started": [
+"Mentorats commencés",
+"Ubujyanama bwatangiye",
+"Ushauri ulioanza"
+],
+"Minutes of practice": [
+"Minutes d’exercice",
+"Iminota yo kwitoza",
+"Dakika za mazoezi"
+],
+"Money": [
+"Argent",
+"Amafaranga",
+"Fedha"
+],
+"Money records that a second leader decided in time.": [
+"Enregistrements décidés à temps par un deuxième responsable.",
+"Ibyanditswe umuyobozi wa kabiri yafatiye icyemezo ku gihe.",
+"Rekodi za fedha ambazo kiongozi wa pili aliamua kwa wakati."
+],
+"Music": [
+"Musique",
+"Umuziki",
+"Muziki"
+],
+"New former members on the list": [
+"Nouveaux anciens membres sur la liste",
+"Abahoze muri korali bashya ku rutonde",
+"Waliokuwa wanachama wapya kwenye orodha"
+],
+"New leader": [
+"Nouveau responsable",
+"Umuyobozi mushya",
+"Kiongozi mpya"
+],
+"New members": [
+"Nouveaux membres",
+"Abanyamuryango bashya",
+"Wanachama wapya"
+],
+"New versions in the knowledge centre.": [
+"Nouvelles versions dans le centre de connaissances.",
+"Inyandiko nshya mu kigo cy’ubumenyi.",
+"Matoleo mapya katika kituo cha maarifa."
+],
+"Not completed yet": [
+"Pas encore rempli",
+"Batarayuzuza",
+"Bado haijajazwa"
+],
+"Now": [
+"Maintenant",
+"Ubu",
+"Sasa"
+],
+"Only the leaving leader can write this report, before it is completed.": [
+"Seul le responsable qui part peut écrire ce rapport, avant qu’il soit terminé.",
+"Umuyobozi ugiye ni we wenyine wandika iyi raporo, mbere y’uko isozwa.",
+"Kiongozi anayeondoka tu ndiye anayeweza kuandika ripoti hii, kabla haijakamilishwa."
+],
+"Open projects and next steps": [
+"Projets en cours et prochaines étapes",
+"Imishinga itararangira n’intambwe zikurikira",
+"Miradi inayoendelea na hatua zinazofuata"
+],
+"Organisation": [
+"Organisation",
+"Ikigo",
+"Shirika"
+],
+"Participation in all activities": [
+"Participation à toutes les activités",
+"Ubwitabire mu bikorwa byose",
+"Ushiriki katika shughuli zote"
+],
+"Participation in rehearsals": [
+"Participation aux répétitions",
+"Ubwitabire mu myitozo",
+"Ushiriki katika mazoezi"
+],
+"People helped": [
+"Personnes aidées",
+"Abafashijwe",
+"Watu waliosaidiwa"
+],
+"People with one or more “present”, divided by all active members.": [
+"Personnes avec un « présent » ou plus, divisées par tous les membres actifs.",
+"Abafite “yaje” imwe cyangwa nyinshi, ugabanyije n’abanyamuryango bose bakora.",
+"Watu wenye “yupo” moja au zaidi, ikigawanywa na wanachama wote hai."
+],
+"Present or late, divided by all recorded answers for rehearsals.": [
+"Présents ou en retard, divisés par toutes les réponses notées des répétitions.",
+"Abaje cyangwa abatinze, ugabanyije n’ibisubizo byose byanditswe by’imyitozo.",
+"Waliokuwepo au waliochelewa, ikigawanywa na majibu yote ya mazoezi."
+],
+"Present or late, divided by all recorded answers.": [
+"Présents ou en retard, divisés par toutes les réponses notées.",
+"Abaje cyangwa abatinze, ugabanyije n’ibisubizo byose byanditswe.",
+"Waliokuwepo au waliochelewa, ikigawanywa na majibu yote yaliyoandikwa."
+],
+"Progress": [
+"Progrès",
+"Aho bigeze",
+"Maendeleo"
+],
+"Published activities in the calendar.": [
+"Activités publiées dans le calendrier.",
+"Ibikorwa byatangajwe ku ngengabihe.",
+"Shughuli zilizochapishwa kwenye kalenda."
+],
+"Record not found.": [
+"Enregistrement introuvable.",
+"Ibyanditswe ntibibonetse.",
+"Rekodi haikupatikana."
+],
+"Registrations that a leader checked.": [
+"Inscriptions vérifiées par un responsable.",
+"Ubwiyandikishe bwagenzuwe n’umuyobozi.",
+"Usajili uliokaguliwa na kiongozi."
+],
+"Rehearsals": [
+"Répétitions",
+"Imyitozo",
+"Mazoezi"
+],
+"Scorecard of the choir": [
+"Tableau de performance de la chorale",
+"Ikarita y’imikorere ya korali",
+"Kadi ya utendaji ya kwaya"
+],
+"Service and social life": [
+"Service et vie sociale",
+"Ubugiraneza n’imibanire",
+"Huduma na maisha ya kijamii"
+],
+"Service projects with a written result.": [
+"Projets de service avec un résultat écrit.",
+"Imishinga y’ubugiraneza ifite ibyavuyemo byanditswe.",
+"Miradi ya huduma yenye matokeo yaliyoandikwa."
+],
+"Signature": [
+"Signature",
+"Umukono",
+"Sahihi"
+],
+"Songs of the performance planner with “Rehearsal” or “Approved”.": [
+"Chants du planificateur avec « Répétition » ou « Approuvé ».",
+"Indirimbo zo mu itegura ry’ibitaramo zifite “Imyitozo” cyangwa “Yemejwe”.",
+"Nyimbo za mpangaji wa maonyesho zenye “Mazoezi” au “Imeidhinishwa”."
+],
+"Songs that are ready": [
+"Chants prêts",
+"Indirimbo zitunganye",
+"Nyimbo zilizo tayari"
+],
+"Steps": [
+"Étapes",
+"Intambwe",
+"Hatua"
+],
+"Tasks done": [
+"Tâches faites",
+"Imirimo yakozwe",
+"Kazi zilizofanywa"
+],
+"The handover is completed and locked": [
+"La passation est terminée et verrouillée",
+"Ihererekanyabubasha ryarangiye kandi ryafunzwe",
+"Makabidhiano yamekamilika na kufungwa"
+],
+"The handover is started": [
+"La passation est commencée",
+"Ihererekanyabubasha ryatangiye",
+"Makabidhiano yameanza"
+],
+"The leaving leader must finish the report first.": [
+"Le responsable qui part doit d’abord finir le rapport.",
+"Umuyobozi ugiye agomba kubanza kurangiza raporo.",
+"Kiongozi anayeondoka lazima amalize ripoti kwanza."
+],
+"The new leader has received everything": [
+"Le nouveau responsable a tout reçu",
+"Umuyobozi mushya yabonye byose",
+"Kiongozi mpya amepokea kila kitu"
+],
+"The new leader is chosen": [
+"Le nouveau responsable est choisi",
+"Umuyobozi mushya yatoranyijwe",
+"Kiongozi mpya amechaguliwa"
+],
+"The number that the coordinators wrote.": [
+"Le nombre écrit par les coordinateurs.",
+"Umubare wanditswe n’abahuzabikorwa.",
+"Idadi iliyoandikwa na waratibu."
+],
+"The numbers describe the choir. They never judge a person.": [
+"Les nombres décrivent la chorale. Ils ne jugent jamais une personne.",
+"Imibare isobanura korali. Ntacira umuntu urubanza na rimwe.",
+"Namba zinaeleza kwaya. Kamwe hazimhukumu mtu."
+],
+"The old access is closed": [
+"L’ancien accès est fermé",
+"Uburenganzira bwa kera bwafunzwe",
+"Ufikiaji wa zamani umefungwa"
+],
+"The papers are added": [
+"Les documents sont ajoutés",
+"Inyandiko zashyizweho",
+"Karatasi zimeongezwa"
+],
+"The report is already written, so the leaving leader cannot change.": [
+"Le rapport est déjà écrit, donc le responsable qui part ne peut plus changer.",
+"Raporo yamaze kwandikwa, bityo umuyobozi ugiye ntashobora guhindurwa.",
+"Ripoti tayari imeandikwa, hivyo kiongozi anayeondoka hawezi kubadilishwa."
+],
+"The report is written": [
+"Le rapport est écrit",
+"Raporo yanditswe",
+"Ripoti imeandikwa"
+],
+"The things are passed on": [
+"Les objets sont transmis",
+"Ibikoresho byatanzwe",
+"Vitu vimekabidhiwa"
+],
+"Things to hand over": [
+"Choses à remettre",
+"Ibigomba gutangwa",
+"Vitu vya kukabidhi"
+],
+"This handover is completed and locked.": [
+"Cette passation est terminée et verrouillée.",
+"Iri hererekanyabubasha ryarangiye kandi rirafunze.",
+"Makabidhiano haya yamekamilika na kufungwa."
+],
+"This handover is not available.": [
+"Cette passation n’est pas disponible.",
+"Iri hererekanyabubasha ntiriboneka.",
+"Makabidhiano haya hayapatikani."
+],
+"This report is already sent or approved.": [
+"Ce rapport est déjà envoyé ou approuvé.",
+"Iyi raporo yamaze koherezwa cyangwa kwemezwa.",
+"Ripoti hii tayari imetumwa au imeidhinishwa."
+],
+"This step is not possible now.": [
+"Cette étape n’est pas possible maintenant.",
+"Iyi ntambwe ntishoboka ubu.",
+"Hatua hii haiwezekani sasa."
+],
+"This time has not begun yet.": [
+"Cette période n’a pas encore commencé.",
+"Iki gihe ntikiratangira.",
+"Kipindi hiki bado hakijaanza."
+],
+"This was already decided. Refresh the page.": [
+"C’est déjà décidé. Actualisez la page.",
+"Byamaze gufatirwa icyemezo. Ongera ufungure urupapuro.",
+"Hii tayari imeamuliwa. Pakia ukurasa upya."
+],
+"Training": [
+"Formation",
+"Amahugurwa",
+"Mafunzo"
+],
+"What I did": [
+"Ce que j’ai fait",
+"Ibyo nakoze",
+"Nilichofanya"
+],
+"Where it comes from": [
+"D’où vient la réponse",
+"Aho byavuye",
+"Chanzo chake"
+],
+"Write a few sentences about the work first.": [
+"Écrivez d’abord quelques phrases sur le travail.",
+"Banza wandike interuro nke ku kazi.",
+"Andika sentensi chache kuhusu kazi kwanza."
+],
+"Write a short reason.": [
+"Écrivez une courte raison.",
+"Andika impamvu ngufi.",
+"Andika sababu fupi."
+],
+"Written down by the members themselves.": [
+"Notées par les membres eux-mêmes.",
+"Byanditswe n’abanyamuryango ubwabo.",
+"Zimeandikwa na wanachama wenyewe."
+],
+"Your role does not allow this action.": [
+"Votre rôle ne permet pas cette action.",
+"Uruhare rwawe ntirukwemerera iki gikorwa.",
+"Jukumu lako haliruhusu kitendo hiki."
+],
+"Your role does not allow this page.": [
+"Votre rôle ne donne pas accès à cette page.",
+"Uruhare rwawe ntirukwemerera kuri uru rupapuro.",
+"Jukumu lako haliruhusu ukurasa huu."
+]
+}

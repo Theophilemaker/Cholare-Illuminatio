@@ -86,10 +86,10 @@ def test_brand_governance_and_uniform():
 def test_ten_pillars_risks_and_reminders():
     p, t = staff("president"), staff("treasurer")
     g = ok(rec(p, "strategy", "goal", "Pray together", {"area": "Spiritual growth", "about": "x", "budget": 5000, "steps": [{"label": "a", "done": True}, {"label": "b", "done": False}]}, ends_at=(now() + timedelta(days=20)).isoformat()))
-    ok(rec(p, "strategy", "risk", "No bus", {"chance": "High", "harm": "High"}, parent_id=g["id"], ends_at=(now() + timedelta(days=5)).isoformat()))
+    ok(rec(p, "risk", "risk", "No bus", {"type": "Places and transport", "chance": "High", "harm": "High"}, ends_at=(now() + timedelta(days=5)).isoformat()))
     d, m = ok(p.get(f"{C}/strategy")), ok(t.get(f"{C}/strategy"))
-    assert len(d["panel"]["areas"]) == 10 and next(x for x in d["panel"]["areas"] if x["name"] == "Spiritual growth")["progress"] == 50 and d["panel"]["risks"][0]["title"] == "No bus" and d["panel"]["money"] == 5000
-    assert m["panel"]["risks"] is None and m["panel"]["money"] is None and "5000" not in str(m["items"]) and "No bus" not in str(m)
+    assert len(d["panel"]["areas"]) == 10 and next(x for x in d["panel"]["areas"] if x["name"] == "Spiritual growth")["progress"] == 50 and d["panel"]["money"] == 5000
+    assert m["panel"]["money"] is None and "5000" not in str(m["items"]) and "No bus" not in str(m)
     from app.core.db import SessionLocal
     from app.services.automation import run_one
     with SessionLocal() as db:

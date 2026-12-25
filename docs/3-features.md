@@ -160,6 +160,12 @@
 | Community Service Centre: community, steps, helpers needed, consent for pictures, report as PDF | 21.0 | Tested | |
 | Wellness and belonging: companion and steps for new members, good news, ideas | 21.0 | Tested | Choose companions |
 | Recognition: numbers, coming milestones, courses and hours of service, former members | 21.0 | Tested | |
+| Homepage: "Important now" with the most urgent updates first, service projects, official documents, words of guests | 22.0 | Tested | |
+| Finance reports for members, approved by a second leader | 22.0 | Tested | Real money records |
+| Scorecard of the choir by month, quarter and year, with the source of each number | 22.0 | Tested | |
+| My participation, and the whole choir without names | 22.0 | Tested | |
+| Risks and incidents; feedback and improvement; responsible person for private requests | 22.0 | Tested | |
+| Handover in eight steps with confirmation of the new leader and PDF | 22.0 | Tested | |
 
 ## Not in this version
 

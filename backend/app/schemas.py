@@ -144,6 +144,11 @@ class Home(In):
         Pillar(icon="heart", title="Service", text="Serving communities with compassion and responsibility."),
         Pillar(icon="globe", title="Legacy and innovation", text="Preserving heritage, developing future generations and connecting with the world.")])
     show_pillars: bool = True
+    updates_title: S(120) = "Important now"
+    show_updates: bool = True
+    show_service: bool = True
+    show_papers: bool = True
+    show_guestbook: bool = True
     image_ids: Backgrounds | None = None  # the pictures behind the fixed words; None = the pictures of the older banners
     slide_seconds: Turn = 5
     transition: Effect = "mix"
@@ -372,6 +377,7 @@ class NewsIn(In):
     published_on: date | None = None
     link_url: Network = ""
     link_label: S(60) = ""
+    is_important: bool = False
     expires_on: date | None = None
 
     @field_validator("slug")

@@ -10,6 +10,7 @@ def f(key, label, type=T, *options, hint="", req=False, half=None, cols=(), priv
 
 
 RIGHTS = ("Not checked", "Free to share", "Permission given", "Only inside the choir")
+RISKS = ("Money", "Daily work", "Music", "Activities", "Technology and security", "Personal data", "Change of leaders", "Places and transport", "Good name", "Safety of members")
 CONSENT = ("Yes", "Not yet", "No")
 LANGS = ("Kinyarwanda", "English", "French", "Kiswahili", "Latin", "Lingala", "Luganda", "Other")
 VOICES = ("Soprano", "Alto", "Tenor", "Bass")
@@ -64,8 +65,6 @@ CENTRES: dict[str, dict] = {
         "kinds": {"goal": {"one": "Goal", "many": "Goals", "add": "New goal", "make": "lead", "see": "member", "dates": True, "progress": True, "people": "Responsible people", "files": "Documents", "roadmap": True, "fields": [
                 f("area", "Area", "select", "Members and community", "Musical excellence", "Leadership", "Financial sustainability", "Digital work", "International partners", "Cultural heritage", "Youth and alumni", "Spiritual growth", "Community service", req=True), f("plan", "Plan", "select", "One year", "Five years"), f("about", "What do we want to reach?", A, req=True),
                 f("measure", "How do we measure it?"), f("target", "Target"), f("now", "Today"), f("team", "Committee or group"), f("budget", "Planned money", N, private=True), f("steps", "Steps", "check")]},
-            "risk": {"one": "Risk", "many": "Risks", "add": "Write down a risk", "make": "lead", "see": "lead", "parent": "goal", "dates": True, "fields": [
-                f("type", "Subject", "select", "Money", "Daily work", "Music", "Activities", "Technology and security", "Personal data", "Change of leaders", "Places and transport", "Good name", "Safety of members"), f("chance", "How likely?", "select", "Low", "Medium", "High", req=True), f("harm", "How serious?", "select", "Low", "Medium", "High", req=True), f("about", "What can happen?", A), f("answer", "What do we do about it?", A), f("steps", "Steps", "check"), f("happened", "Did it happen? What was done?", A)]},
             "review": {"one": "Review", "many": "Reviews of the plan", "add": "Write a review", "make": "lead", "see": "member", "dates": True, "files": "Reports", "fields": [
                 f("good", "What did we reach?", A, req=True), f("late", "What is late, and why?", A), f("next", "What do we change?", A)]}}},
     "brand": {"title": "Illuminatio Brand & Identity Centre", "about": "One choir, one look: logos, templates and rules that everybody may use.", "need": "brand.manage", "browse": ["type"],
@@ -106,6 +105,14 @@ CENTRES: dict[str, dict] = {
                 f("type", "Type", "select", "Studies finished", "New work", "Engagement", "Wedding", "Birth of a child", "Baptism or confirmation", "Concert or prize", "Other", req=True), f("on", "Date", D), f("about", "Tell us more", A), f("wish", "What would you like?", "select", "Only share it", "Please pray with me", "Please celebrate with me")]},
             "idea": {"one": "Idea for togetherness", "many": "Ideas for togetherness", "add": "Propose something kind", "make": "member", "see": "member", "dates": True, "people": "Helpers", "join": True, "fields": [
                 f("type", "Type", "select", "Encouragement", "Prayer", "Visit", "Meal together", "Sport and walking", "Help with studies", "Thank you", "Other", req=True), f("about", "Description", A, req=True), f("steps", "Steps", "check"), f("result", "What was it like?", A)]}}},
+    "risk": {"title": "Illuminatio Risk Management Centre", "about": "What could go wrong, how we prevent it, and what we learned.", "need": "reports.annual", "browse": ["type"],
+        "kinds": {"incident": {"one": "Incident", "many": "Incidents", "add": "Report an incident", "make": "member", "see": "own", "secret": True, "dates": True, "files": "Photos and documents", "fields": [
+                f("type", "Subject", "select", *RISKS, req=True), f("about", "What happened, when and where?", A, req=True, hint="Does it concern the safety of a child or another person? Use “Feedback and care” and choose the protection report."), f("first", "What was done at once?", A), f("answer", "What did the leaders decide?", A)]},
+            "risk": {"one": "Risk", "many": "Risks", "add": "Write down a risk", "make": "lead", "see": "lead", "dates": True, "files": "Documents", "fields": [
+                f("type", "Subject", "select", *RISKS, req=True), f("who", "Who is responsible?"), f("chance", "How likely?", "select", "Low", "Medium", "High", req=True), f("harm", "How serious?", "select", "Low", "Medium", "High", req=True), f("about", "What can happen?", A), f("answer", "What do we do about it?", A), f("steps", "Steps", "check"), f("happened", "Did it happen? What was done?", A)]}}},
+    "feedback": {"title": "Member Feedback & Improvement Centre", "about": "You say what could be better. We answer, and we show what changed.", "need": "care.feedback", "browse": ["area"],
+        "kinds": {"proposal": {"one": "Proposal", "many": "Proposals", "add": "Propose an improvement", "make": "member", "see": "member", "dates": True, "people": "Helpers", "join": True, "fields": [
+                f("area", "Subject", "select", "Rehearsals", "Music", "Activities", "Communication", "Members", "Places", "CIMS", "Other", req=True), f("about", "What should become better, and how?", A, req=True), f("who", "Who is responsible?"), f("steps", "Steps", "check"), f("result", "What changed?", A, hint="Write it when the work is done. All members can read it.")]}}},
     "excellence": {"title": "Musical Excellence Centre", "about": "What we want to improve in our music this year, together and fairly.", "need": "music.teach", "browse": ["voice"],
         "kinds": {"aim": {"one": "Musical goal", "many": "Musical goals", "add": "New musical goal", "make": "lead", "see": "member", "dates": True, "progress": True, "roadmap": True, "fields": [
                 f("voice", "For", "select", "Whole choir", *VOICES, req=True), f("area", "Subject", "select", "Pitch", "Rhythm", "Breathing", "Pronunciation", "Harmony", "Reading notes", "Expression", "Repertoire", "Rehearsal discipline", req=True), f("about", "What do we want to reach?", A, req=True),
