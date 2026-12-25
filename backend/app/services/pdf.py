@@ -52,6 +52,7 @@ WORDS = {  # English | French | Kinyarwanda | Kiswahili
 }
 WORDS |= {k: tuple(v) for k, v in json.loads((Path(__file__).parent / "pdf_words.json").read_text("utf-8")).items() if k not in WORDS}
 DAYS = {"en": "Monday Tuesday Wednesday Thursday Friday Saturday Sunday", "fr": "lundi mardi mercredi jeudi vendredi samedi dimanche", "rw": "Ku_wa_mbere Ku_wa_kabiri Ku_wa_gatatu Ku_wa_kane Ku_wa_gatanu Ku_wa_gatandatu Ku_cyumweru", "sw": "Jumatatu Jumanne Jumatano Alhamisi Ijumaa Jumamosi Jumapili"}
+SHORT = {k: v.split() for k, v in {"en": "Mon Tue Wed Thu Fri Sat Sun", "fr": "Lun Mar Mer Jeu Ven Sam Dim", "rw": "Mbe Kab Gat Kan Gnu Gnd Cyu", "sw": "Jtt Jnn Jtn Alh Iju Jms Jpl"}.items()}
 MONTHS = {"en": "January February March April May June July August September October November December", "fr": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre", "rw": "Mutarama Gashyantare Werurwe Mata Gicurasi Kamena Nyakanga Kanama Nzeri Ukwakira Ugushyingo Ukuboza", "sw": "Januari Februari Machi Aprili Mei Juni Julai Agosti Septemba Oktoba Novemba Desemba"}
 
 

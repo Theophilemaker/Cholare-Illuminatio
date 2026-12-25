@@ -565,6 +565,40 @@ def institution_dates(db, p):
     return {"notices": n}
 
 
+@auto("calendar_clashes", "Activities", "Activities at the same time", "Tells the organisers once a week how many activities of the next 30 days do not fit together.", "weekly", "events.manage", [WEEKDAY])
+def calendar_clashes(db, p):
+    from ..api.routes.planner import clashes, gather
+    today, bosses = local_now(db).date(), users_with(db, "events.manage")
+    n = len(clashes(gather(db, bosses[0], today, today + timedelta(days=30), deadlines=False))) if bosses else 0
+    return {"clashes": n, "notices": notify(db, bosses, f"Activities that do not fit together: {n}", "", "/dashboard/planner") if n else 0}
+
+
+@auto("year_planning", "Activities", "Plan the next year", "Reminds the organisers in October, November and December while the next year has fewer activities than the chosen number.", "monthly", "events.manage", [Param("least", "Activities in the new year", 6, low=1, high=60)])
+def year_planning(db, p):
+    t, E = local_now(db), m.Event
+    if t.month < 10:
+        return {"skipped": "Only from October"}
+    n = db.scalar(select(func.count()).select_from(E).where(E.status.in_(["draft", "published"]), E.kind.not_in(["rehearsal", "meeting"]), E.starts_at >= t.replace(year=t.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)))
+    return {"activities": n, "notices": notify(db, users_with(db, "events.manage"), f"Plan the next year: {t.year + 1}", "", "/dashboard/planner") if n < p["least"] else 0}
+
+
+@auto("handover_dates", "Leadership", "Handover of an office", "Reminds the leaving leader and the leaders some days before a handover must be ready.", need="handover.manage", params=[Param("days", "Days before", 7, low=1, high=30)])
+def handover_dates(db, p):
+    today, n, H = local_now(db).date(), 0, m.Handover
+    for h in db.scalars(select(H).where(H.status == "writing", H.due_on.between(today, today + timedelta(days=p["days"])))):
+        people = {u.id: u for u in [*users_with(db, "handover.manage"), db.get(User, h.outgoing_id) if h.outgoing_id else None] if u}
+        n += tell_once(db, f"handover:{h.id}:{h.due_on}", people.values(), f"Finish the handover: {h.office}"[:160], f"{h.due_on:%d.%m.%Y}", "/dashboard/handover")
+    return {"notices": n}
+
+
+@auto("requests_waiting", "Members", "Private requests that wait", "Tells the responsible leaders when suggestions, concerns or complaints wait longer than the chosen days. Only a number is shown, never the text.", need="care.feedback", params=[DAYS("Days to wait", 5)])
+def requests_waiting(db, p):
+    C, today = m.CareRequest, local_now(db).date()
+    old = db.scalar(select(func.count()).select_from(C).where(C.status == "new", C.kind.in_(["suggestion", "concern", "complaint"]), C.hidden_from.is_(None), C.created_at < now() - timedelta(days=int(p["days"]))))
+    y, w, _ = today.isocalendar()
+    return {"waiting": old, "notices": tell_once(db, f"requests:{y}-{w}", users_with(db, "care.feedback"), f"Private requests that wait: {old}", "", "/dashboard/care") if old else 0}
+
+
 @auto("welcome", "Members", "Welcome of new members", "Tells Suivi des membres once a week how many new members have no companion.", params=[Param("days", "Days after joining", 7, low=2, high=60)])
 def welcome(db, p):
     from ..api.routes.belonging import newcomers

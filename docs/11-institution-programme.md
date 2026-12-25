@@ -1,6 +1,6 @@
 # Institutional programme
 
-This page compares the 28 improvements and the 5 official documents of the institutional prompt with CIMS, and shows what comes next. The prompt asks for six phases. Version 19.0 is phase 1. Version 20.0 is phase 2. Version 21.0 is phase 3. Version 22.0 is phase 4. Version 23.0 is phase 5.
+This page compares the 28 improvements and the 5 official documents of the institutional prompt with CIMS, and shows what comes next. The prompt asks for six phases. Version 19.0 is phase 1. Version 20.0 is phase 2. Version 21.0 is phase 3. Version 22.0 is phase 4. Version 23.0 is phase 5. Version 24.0 is phase 6, the last one.
 
 **Done** means: built and tested. **Partly** means: a first form exists from an earlier version, and the missing points are named. Nothing is called done before it is tested.
 
@@ -27,7 +27,7 @@ This page compares the 28 improvements and the 5 official documents of the insti
 | 19 | Heritage publication | Done in 23.0 | Heritage and partners, Magazine and heritage book; public page `/publications`, PDF | 5 |
 | 20 | Performance scorecard | Done in 22.0 | Command centre, Scorecard: month, quarter, year, compared with the time before, PDF | 4 |
 | 21 | Engagement index | Done in 22.0 | My choir, My participation: own year, and the whole choir without names | 4 |
-| 22 | Annual activity planner | Partly | Plans and the calendar exist. The full year with clashes is missing | 6 |
+| 22 | Annual activity planner | Done in 24.0 | Activities, Year planner: day, week, month, year and list; clashes; what is still to prepare; repeated activities; copy of a year; phone calendar; year on paper | 6 |
 | 23 | Knowledge centre | Done in 19.0 | Documents and tools, Institutional knowledge | 1 |
 | 24 | Digital recognition | Done in 21.0 | My choir, Recognition: numbers, milestones, more reasons, former members | 3 |
 | 25 | Public statistics | Done in 23.0 | Website, Our journey in numbers; public page `/numbers` | 5 |
@@ -162,3 +162,41 @@ The President and the Admin may approve their own entries. Everybody else needs 
 | Accessibility check (axe, WCAG 2.1 A and AA) | No problem found |
 
 Not tested: real phones, a real print of the magazine, and a real sponsor.
+
+## How to start with phase 6
+
+1. Open **Activities**, **Year planner**. Church days and public holidays of Rwanda are already there. The two Muslim holidays follow the moon; add them when they are announced.
+2. Press **Repeat every week** for the rehearsals: choose the days, the time, the first and the last day. Look at the drafts, or tick **Publish now**. Members get one message, not one for each date.
+3. Press **Copy a year** to bring the activities of this year into the next one as drafts. Check each date, then press **Publish**.
+4. Press **Add an activity**. CIMS says at once when it does not fit: the same people, the same place or the same responsible person at the same time, or a celebration on Good Friday, Ash Wednesday or 7 April. It is a warning. The leader decides.
+5. Read **Still to prepare**: it names what is missing for each activity of the next 45 days.
+6. Everybody can take the calendar to the phone, or print the year. The paper shows no birthdays, meetings or deadlines.
+
+A member sees the activities for everybody, for the own voice and for the own family. Drafts, clashes and preparation are only for leaders who may manage activities. The planner keeps no second calendar: a date is changed in its own place.
+
+New automations: activities at the same time (weekly), plan the next year (October to December), handover of an office, and private requests that wait (only a number, never the text).
+
+## Test report for phase 6
+
+| What was tested | Result |
+| --- | --- |
+| All automatic server tests (194) | Passed |
+| Easter and the days around it in several years | Passed |
+| Each person sees only the own part; drafts and clashes stay with the leaders | Passed |
+| Clashes: same people, same place, day of silence; two voices in two halls do not clash | Passed |
+| Repeat, publish, copy of a year, phone file, year on paper in four languages | Passed |
+| The five views at 360, 390, 768 and 1400 pixels, in Kinyarwanda, Kiswahili, French and English | No page is too wide |
+| Accessibility check (axe, WCAG 2.1 A and AA) | No problem found |
+
+Not tested: the phone file on a real phone.
+
+## The whole programme
+
+All 28 improvements and the five documents are now built and tested. **Built does not mean decided.** These things are in the hands of the leaders:
+
+- Fill the open points of the five official documents, and approve them. A person who knows the law must read the constitution.
+- Write the real content: goals, risks, sponsors, courses, memories, numbers.
+- Check the Kinyarwanda and Kiswahili texts with a fluent speaker.
+- Set up email, a private file storage and an AI key, if they are wanted.
+
+CIMS does not do these things: post to social networks by itself, sell tickets, receive payments, and send private messages between members.

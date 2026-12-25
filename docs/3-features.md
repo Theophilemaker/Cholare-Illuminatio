@@ -172,6 +172,9 @@
 | Magazine and heritage book: articles, consent, website and PDF | 23.0 | Tested | First articles |
 | Our journey in numbers: approved numbers with their source | 23.0 | Tested | Approve the first numbers |
 | Sponsors: packages, offers, agreements, promises, money from Finance, reminder | 23.0 | Tested | Real sponsors |
+| Year planner: day, week, month, year, list; filters; church days and public holidays; clashes; preparation | 24.0 | Tested | |
+| Repeat an activity every week, copy a year as drafts, file for the phone, year on paper | 24.0 | Tested | Phone file on a real phone |
+| Reminders: clashes, next year, handover, private requests that wait | 24.0 | Tested | |
 
 ## Not in this version
 

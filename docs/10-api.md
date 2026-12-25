@@ -1,6 +1,6 @@
 # API list
 
-627 addresses of version 23, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+636 addresses of version 24, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
@@ -899,3 +899,17 @@
 | PUT | `/api/public-numbers/{code}` | A number that CIMS cannot count, with its source. The old value stays on the website until a second leader approves the new one. |
 | POST | `/api/public-numbers/{code}` | Decide Number |
 | GET | `/api/site/numbers` | Numbers Page |
+
+## Annual planner
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/planner` | Planner |
+| GET | `/api/planner/choices` | Choices |
+| POST | `/api/planner/check` | Before saving: does it fit? A warning, never a refusal. |
+| POST | `/api/planner/repeat` | The same activity on fixed days of the week. Members hear about it once, not for each date. |
+| POST | `/api/planner/copy` | Last year as a draft for the next one: same week, same day of the week. A leader checks each date before it is published. |
+| POST | `/api/planner/events/{eid}/publish` | Publish |
+| GET | `/api/planner/list.csv` | List File |
+| GET | `/api/planner/calendar.ics` | My activities for the calendar of the phone. No birthdays and no deadlines, because the file can be passed on. |
+| GET | `/api/planner/year.pdf` | The year on paper, for the wall: published activities of the whole choir. No birthdays, no meetings and no deadlines. |

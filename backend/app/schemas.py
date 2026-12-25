@@ -544,6 +544,8 @@ class EventIn(In):
     status: Literal["draft", "published", "cancelled", "archived"] = "draft"
     registration_open: bool = False
     capacity: int | None = Field(default=None, ge=1, le=100000)
+    coordinator_id: UUID | None = None
+    committee_id: UUID | None = None
 
     @model_validator(mode="after")
     def times(self):

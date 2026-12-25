@@ -526,6 +526,8 @@ Here are the official documents, the offices and rules, the look of the choir an
 
 **Who looks after sponsors:** the permission **Look after sponsors, offers and agreements** belongs to the President, the Vice President and the Secretary. You can change it under **Staff accounts and roles**.
 
+**The whole year:** open **Activities**, **Year planner**. **Repeat every week** makes all rehearsals at once. **Copy a year** prepares the next year as drafts. The guide is in `11-institution-programme.md`, phase 6.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

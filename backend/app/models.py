@@ -435,6 +435,7 @@ class Event(Base, Stamped):
     # Social activities (family gatherings, celebrations, visits) use the same table, calendar and attendance.
     category: Mapped[str] = mapped_column(String(60), default="", server_default="", index=True)  # empty = not a social activity
     coordinator_id: Mapped[uuid.UUID | None] = fk("users.id")
+    committee_id: Mapped[uuid.UUID | None] = fk("committees.id", index=True)  # who prepares it
     proposed_by: Mapped[uuid.UUID | None] = fk("users.id")
     budget: Mapped[int | None] = mapped_column(Integer)  # Rwandan francs, an estimate
     decision_note: Mapped[str] = mapped_column(String(500), default="", server_default="")

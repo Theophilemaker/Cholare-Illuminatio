@@ -157,6 +157,18 @@ def send_request(body: RequestIn, c: m.ApiClient = Depends(key("requests")), db:
     return {"id": r.id, "status": "waiting"}
 
 
+def fold(line: str) -> str:
+    """A line has at most 75 bytes; the rest continues on the next line."""
+    parts, cur = [], b""
+    for ch in line:
+        c = ch.encode()
+        if len(cur) + len(c) > 74:
+            parts.append(cur.decode())
+            cur = b" "
+        cur += c
+    return "\r\n".join([*parts, cur.decode()])
+
+
 @api.get("/calendar.ics")
 def ical(db: Session = Depends(get_db)):
     """Public activities for Google Calendar, Outlook or a phone. No key is needed."""
@@ -168,17 +180,6 @@ def ical(db: Session = Depends(get_db)):
     for e in db.scalars(visible_events().where(m.Event.starts_at >= now() - timedelta(days=60)).order_by(m.Event.starts_at).limit(300)):
         a = e.starts_at.astimezone(UTC)
         out += ["BEGIN:VEVENT", f"UID:{e.id}@cims", f"DTSTAMP:{z(e.updated_at.astimezone(UTC))}", f"DTSTART:{z(a)}", f"DTEND:{z((e.ends_at or e.starts_at + timedelta(hours=2)).astimezone(UTC))}", f"SUMMARY:{esc(e.title)}", f"LOCATION:{esc(e.venue)}", f"DESCRIPTION:{esc(e.summary)}", f"URL:{url}/activities/events/{e.id}", f"STATUS:{'CANCELLED' if e.status == 'cancelled' else 'CONFIRMED'}", "END:VEVENT"]
-
-    def fold(line: str) -> str:
-        """A line has at most 75 bytes; the rest continues on the next line."""
-        parts, cur = [], b""
-        for ch in line:
-            c = ch.encode()
-            if len(cur) + len(c) > 74:
-                parts.append(cur.decode())
-                cur = b" "
-            cur += c
-        return "\r\n".join([*parts, cur.decode()])
     return Response("\r\n".join(fold(x) for x in [*out, "END:VCALENDAR"]) + "\r\n", media_type="text/calendar; charset=utf-8", headers={"Cache-Control": "public, max-age=900"})
 
 

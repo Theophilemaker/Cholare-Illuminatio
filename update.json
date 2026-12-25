@@ -1,6 +1,6 @@
 {
-  "version": "23.0",
-  "before": "22.0",
-  "needs": "backend/alembic/versions/0026_accountability.py",
-  "message": "media centre, signature concert, exchange, magazine, public numbers and sponsors"
+  "version": "24.0",
+  "before": "23.0",
+  "needs": "backend/alembic/versions/0027_media_and_partners.py",
+  "message": "annual activity planner"
 }
