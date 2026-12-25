@@ -1,6 +1,6 @@
 # API list
 
-636 addresses of version 24, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
+643 addresses of version 24, made from the running code. Inside CIMS, **System > Developer > API list** always shows the newest list.
 
 - Every address begins with the address of the website. The website passes it to the server.
 - Sign-in uses a cookie that scripts cannot read. Other systems use only the addresses under `/api/v1`, with a key from **System > Connections and API**.
@@ -913,3 +913,15 @@
 | GET | `/api/planner/list.csv` | List File |
 | GET | `/api/planner/calendar.ics` | My activities for the calendar of the phone. No birthdays and no deadlines, because the file can be passed on. |
 | GET | `/api/planner/year.pdf` | The year on paper, for the wall: published activities of the whole choir. No birthdays, no meetings and no deadlines. |
+
+## Storage and start
+
+| Method | Address | What it does |
+| --- | --- | --- |
+| GET | `/api/admin/storage` | Storage |
+| POST | `/api/admin/storage/test` | Test |
+| POST | `/api/admin/storage/move` | Move |
+| POST | `/api/admin/storage/compact` | Compact |
+| POST | `/api/admin/storage/purge` | Purge |
+| GET | `/api/start` | Start |
+| POST | `/api/start` | Tick |

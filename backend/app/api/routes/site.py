@@ -528,6 +528,8 @@ def restore(log_id: int, request: Request, user: User = Depends(require("audit.v
         if "media.manage" not in permissions_of(user):
             raise HTTPException(403, "Your role does not allow this action.")
         asset = db.get(m.MediaAsset, UUID(a.target_id))
+        if not asset:
+            raise HTTPException(404, "This picture was removed forever. It cannot come back.")
         asset.deleted_at = None
         audit(db, user, "media.restored", "media", asset.id, asset.title, request=request)
         db.commit()

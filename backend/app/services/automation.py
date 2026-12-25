@@ -599,6 +599,18 @@ def requests_waiting(db, p):
     return {"waiting": old, "notices": tell_once(db, f"requests:{y}-{w}", users_with(db, "care.feedback"), f"Private requests that wait: {old}", "", "/dashboard/care") if old else 0}
 
 
+@auto("storage_space", "System", "Space in the database", "Warns the Admin when the database is 70% and 90% full, before it stops saving.", need="developer.manage")
+def storage_space(db, p):
+    from .notify import full_ids
+    from .space import FULL, WARN, percent
+    n, today = percent(db), local_now(db).date()
+    level = FULL if n >= FULL else WARN if n >= WARN else 0
+    if not level:
+        return {"percent": n}
+    part = f"{today}" if level == FULL else f"{today:%Y-%m}"  # 70%: once a month. 90%: every day
+    return {"percent": n, "notices": tell_once(db, f"space:{level}:{part}", list(db.scalars(select(User).where(User.id.in_(full_ids()), User.account_status == "active"))), f"The database is almost full: {n}%", "", "/dashboard/admin/storage")}
+
+
 @auto("welcome", "Members", "Welcome of new members", "Tells Suivi des membres once a week how many new members have no companion.", params=[Param("days", "Days after joining", 7, low=2, high=60)])
 def welcome(db, p):
     from ..api.routes.belonging import newcomers

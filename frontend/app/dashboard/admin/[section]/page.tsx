@@ -7,6 +7,7 @@ import { AutomationCentre } from '@/components/admin/automation';
 import { Emails } from '@/components/admin/emails';
 import { Developer } from '@/components/admin/developer';
 import { Backups } from '@/components/admin/backups';
+import { Storage } from '@/components/admin/storage';
 import { SecurityCentre } from '@/components/admin/security';
 import { FormBuilder } from '@/components/custom-forms';
 import { Evaluations } from '@/components/evaluations';
@@ -23,7 +24,7 @@ import { Notice, useTx } from '@/components/ui';
 
 const PAGES: Record<string, [string, ComponentType]> = {
   emails: ['content.manage', Emails], design: ['content.manage', Design], media: ['media.manage', MediaLibrary], members: ['members.view', Members], users: ['users.manage', Staff], messages: ['submissions.manage', Messages], reports: ['reports.view', Reports],
-  events: ['events.manage', EventsAdmin], evaluations: ['events.manage', Evaluations], security: ['audit.view', SecurityCentre], backups: ['developer.manage', Backups], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings], alumni: ['alumni.manage', AlumniAdmin], automation: ['automation.manage', AutomationCentre], developer: ['developer.manage', Developer], followup: ['members.follow', FollowUp], placement: ['families.manage', Placement], themes: ['themes.manage', ThemeAdmin], 'form-builder': ['forms.manage', FormBuilder],
+  events: ['events.manage', EventsAdmin], evaluations: ['events.manage', Evaluations], security: ['audit.view', SecurityCentre], backups: ['developer.manage', Backups], storage: ['developer.manage', Storage], languages: ['translations.manage', Languages], guestbook: ['submissions.manage', GuestbookAdmin], ai: ['ai.configure', AISettings], system: ['settings.manage', System], activity: ['audit.view', Activity], greetings: ['birthdays.manage', Greetings], alumni: ['alumni.manage', AlumniAdmin], automation: ['automation.manage', AutomationCentre], developer: ['developer.manage', Developer], followup: ['members.follow', FollowUp], placement: ['families.manage', Placement], themes: ['themes.manage', ThemeAdmin], 'form-builder': ['forms.manage', FormBuilder],
 };
 const ANY: Record<string, string[]> = { placement: ['families.manage', 'sections.manage'] };
 const NEED: Record<string, string> = { pages: 'content.manage', news: 'news.manage', faqs: 'news.manage', leaders: 'news.manage', songs: 'music.manage', videos: 'music.manage', families: 'families.manage', sections: 'sections.manage', history: 'history.manage', streams: 'events.manage' };

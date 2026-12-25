@@ -528,6 +528,17 @@ Here are the official documents, the offices and rules, the look of the choir an
 
 **The whole year:** open **Activities**, **Year planner**. **Repeat every week** makes all rehearsals at once. **Copy a year** prepares the next year as drafts. The guide is in `11-institution-programme.md`, phase 6.
 
+**Space in the database:** open **System**, **Storage**. The page shows how full the database is and what uses the space. CIMS warns the Admin at 70% (once a month) and at 90% (every day). The page has four steps:
+
+1. Open a private storage, for example Cloudflare R2: bucket `cims-files`, no public access, an API token with Object Read & Write for this bucket only.
+2. In Vercel, in the **server** project, add `STORAGE_BACKEND` = `s3`, `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_REGION` = `auto`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. Press **Redeploy**. Then press **Test the new storage** in CIMS.
+3. Press **Move the files now** and leave the page open. CIMS copies each file, reads the copy, and only then deletes the original.
+4. Press **Give the space back**.
+
+A deleted picture still uses space, because you can undo the deletion. **Remove them all forever** frees the space; nobody can undo that. If your plan is not 1024 MB, change the number under **System settings**. Do not delete the bucket or its keys after step 3: the pictures live there now.
+
+**Ready to start?** Under **Command centre**, the President and the Admin see what is still missing before the choir works with CIMS every day. CIMS counts most points by itself. Six points can be ticked only by a person.
+
 ## Good to know
 
 **When a leader changes:** edit the account with the new person's name and email, then choose **New password**. The old person is signed out at once. On the Leadership page, set an end date for the old leader and add the new one, so the history stays.

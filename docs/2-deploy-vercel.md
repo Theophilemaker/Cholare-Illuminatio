@@ -8,7 +8,7 @@ Create a **private** repository and push this folder. `.gitignore` already leave
 
 ## 2. Picture storage
 
-**Trial site:** set `STORAGE_BACKEND` to `database` and skip this section. Pictures are then kept in PostgreSQL and use its space, so change to `s3` when you have many. Pictures uploaded earlier keep working.
+**Trial site:** set `STORAGE_BACKEND` to `database` and skip this section. Pictures are then kept in PostgreSQL and use its space, so change to `s3` when you have many. Pictures uploaded earlier keep working, and **System > Storage** in CIMS moves them with one button.
 
 **Permanent site:** Vercel's disk is temporary, so uploaded pictures need outside storage. Create a **private** bucket at Cloudflare R2, Supabase Storage or any S3-compatible service. Make an access key limited to that bucket.
 

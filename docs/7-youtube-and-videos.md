@@ -34,7 +34,7 @@ An unlisted YouTube link is not private. Private videos need their own storage. 
 
 1. In Cloudflare, open **R2** and create a bucket, for example `cims-videos`. Leave public access **off**.
 2. Create an **API token** with **Object Read & Write** for this bucket only. Copy the key, the secret and the S3 address.
-3. In Vercel, add to the **server** project: `S3_ENDPOINT_URL` (https://ACCOUNT.r2.cloudflarestorage.com, without the bucket name), `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Leave `S3_REGION` as `auto`. Do **not** change `STORAGE_BACKEND`. Redeploy.
+3. In Vercel, add to the **server** project: `S3_ENDPOINT_URL` (https://ACCOUNT.r2.cloudflarestorage.com, without the bucket name), `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Leave `S3_REGION` as `auto`. If only videos should live there, leave `STORAGE_BACKEND` as it is. If pictures and files should live there too, set it to `s3` (see **System > Storage** in CIMS, or the Admin guide). Redeploy.
 4. In CIMS, open **Developer > Video storage** and press **Allow this website**. If the key may not do this, copy the rule on that page into the bucket: **Settings > CORS policy**.
 5. Add a first video under **Private videos** and watch it with a member account.
 

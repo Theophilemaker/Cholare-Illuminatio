@@ -175,6 +175,8 @@
 | Year planner: day, week, month, year, list; filters; church days and public holidays; clashes; preparation | 24.0 | Tested | |
 | Repeat an activity every week, copy a year as drafts, file for the phone, year on paper | 24.0 | Tested | Phone file on a real phone |
 | Reminders: clashes, next year, handover, private requests that wait | 24.0 | Tested | |
+| Storage: space used, steps, test, move of files to a private storage, removal of deleted pictures, warnings | 24.1 | Tested with a stand-in for the storage, not yet with a real Cloudflare account | A private S3 storage |
+| Ready to start? What is still missing, with links | 24.1 | Tested | |
 
 ## Not in this version
 

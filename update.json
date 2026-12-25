@@ -1,6 +1,6 @@
 {
-  "version": "24.0",
-  "before": "23.0",
-  "needs": "backend/alembic/versions/0027_media_and_partners.py",
-  "message": "annual activity planner"
+  "version": "24.1",
+  "before": "24.0",
+  "needs": "backend/alembic/versions/0028_planner.py",
+  "message": "storage page and start checklist"
 }

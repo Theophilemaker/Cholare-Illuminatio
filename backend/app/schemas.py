@@ -305,6 +305,7 @@ class System(In):
     ai_daily_public: int = Field(default=200, ge=0, le=10000)
     guestbook_open: bool = True
     anonymous_requests: bool = True
+    database_mb: int = Field(default=1024, ge=100, le=1_000_000)  # what the plan of the database allows
     care_keep_months: int = Field(default=24, ge=1, le=120)
     safety_note: S(600) = "If someone is in danger now, do not wait for an answer here. In Rwanda, call 112 (police), 3512 (gender-based violence) or 116 (child helpline)."
 
